@@ -113,5 +113,7 @@ export async function retimeAndReopen(
   await stubDialogs(again.app, { open: folder });
   await again.page.getByRole('button', { name: 'Open project…' }).click();
   await expect(again.page.getByTestId('timeline')).toBeVisible();
+  // Until the audio is loaded the duration is 0, so seeks would clamp to the start.
+  await expect(again.page.getByRole('button', { name: 'Play' })).toBeEnabled();
   return again;
 }
