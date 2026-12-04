@@ -1,0 +1,14 @@
+name: Release
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  actions: write
+  contents: write
+
+jobs:
+  # No build-workflow yet: building installers on the new tag comes with packaging (M5).
+  release:
+    uses: Kazuto/actions/.github/workflows/release.yml@v1
