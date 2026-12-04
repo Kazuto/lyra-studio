@@ -12,6 +12,7 @@ export * from './commands/timing';
 export * from './commands/lyrics';
 export * from './commands/project';
 export { MIN_SYLLABLE_MS } from './timing/constraints';
+export * from './timing/auto-timing';
 export * from './tap/tap';
 export * from './paging/paging';
 export { parseLyrics } from './syllabify/parse-lyrics';

@@ -1,12 +1,16 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { PRODUCT_NAME } from '@lyra/core';
 import type { ExportProgress } from '../shared/export-job';
-import { IPC, type LyraApi } from '../shared/ipc-contract';
+import { IPC, type AlignProgress, type DownloadProgress, type LyraApi } from '../shared/ipc-contract';
 
 let flushBeforeClose: (() => Promise<void>) | null = null;
 let exportProgress: ((progress: ExportProgress) => void) | null = null;
+let downloadProgress: ((progress: DownloadProgress) => void) | null = null;
+let alignProgress: ((progress: AlignProgress) => void) | null = null;
 
 ipcRenderer.on(IPC.exportProgress, (_event, progress: ExportProgress) => exportProgress?.(progress));
+ipcRenderer.on(IPC.mlDownloadProgress, (_event, progress: DownloadProgress) => downloadProgress?.(progress));
+ipcRenderer.on(IPC.mlAlignProgress, (_event, progress: AlignProgress) => alignProgress?.(progress));
 
 ipcRenderer.on(IPC.beforeClose, () => {
   void Promise.resolve()
@@ -26,6 +30,23 @@ const api: LyraApi = {
   audio: {
     import: () => ipcRenderer.invoke(IPC.audioImport),
     load: (path) => ipcRenderer.invoke(IPC.audioLoad, path),
+    importStem: (kind) => ipcRenderer.invoke(IPC.audioImportStem, kind),
+  },
+  ml: {
+    status: () => ipcRenderer.invoke(IPC.mlStatus),
+    models: () => ipcRenderer.invoke(IPC.mlModels),
+    download: (id) => ipcRenderer.invoke(IPC.mlDownload, id),
+    cancelDownload: (id) => ipcRenderer.invoke(IPC.mlCancelDownload, id),
+    onDownloadProgress(listener) {
+      downloadProgress = listener;
+    },
+    align: (request) => ipcRenderer.invoke(IPC.mlAlign, request),
+    cancelAlign: () => ipcRenderer.invoke(IPC.mlCancelAlign),
+    onAlignProgress(listener) {
+      alignProgress = listener;
+    },
+    loadFlags: () => ipcRenderer.invoke(IPC.mlLoadFlags),
+    saveFlags: (json) => ipcRenderer.invoke(IPC.mlSaveFlags, json),
   },
   settings: {
     get: () => ipcRenderer.invoke(IPC.settingsGet),

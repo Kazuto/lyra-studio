@@ -47,3 +47,26 @@ jobs:
           path: |
             apps/desktop/test-results/
             apps/desktop/playwright-report/
+
+  alignment:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v6
+        with:
+          path: apps/desktop/resources/bin
+          key: ffmpeg-${{ runner.os }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs') }}
+      - run: node scripts/fetch-ffmpeg.mjs
+      # The model and the benchmark song (downloads pinned by sha256).
+      - uses: actions/cache@v6
+        with:
+          path: .cache
+          key: ml-bench-${{ hashFiles('packages/ml/src/models.ts', 'packages/ml/bench/bench.ts') }}
+      - run: pnpm --filter @lyra/ml bench

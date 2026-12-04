@@ -73,6 +73,7 @@ test('editing one word of the lyrics only clears that word', async () => {
     void d.accept();
   });
   await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Start timing' }).click();
   expect(asked).toContain('1 timed syllable loses its timing');
   expect(await saved(page, folder)).toEqual(['one 1000-1500', 'two 1500-2000', 'tree ---', 'four 2500-3000']);

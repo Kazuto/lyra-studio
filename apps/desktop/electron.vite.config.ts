@@ -3,11 +3,14 @@ import { defineConfig } from 'electron-vite';
 import vue from '@vitejs/plugin-vue';
 
 export default defineConfig({
+  // `dependencies` (onnxruntime-node, a native module) stay external; everything else is bundled.
   main: {},
   preload: {
     build: {
-      // The editor preload is sandboxed and can't require() shared chunks: one standalone file per entry.
+      // The editor preload is sandboxed and can't require() shared chunks or packages: one standalone
+      // file per entry, with its dependencies bundled.
       isolatedEntries: true,
+      externalizeDeps: false,
       rolldownOptions: {
         input: { index: resolve('src/preload/index.ts'), export: resolve('src/preload/export.ts') },
       },

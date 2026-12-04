@@ -4,8 +4,9 @@ import { useProjectStore } from '../stores/project';
 import AudioStep from './AudioStep.vue';
 import LyricsStep from './LyricsStep.vue';
 import ReviewStep from './ReviewStep.vue';
+import TimingStep from './TimingStep.vue';
 
-export type WizardStep = 'audio' | 'lyrics' | 'review';
+export type WizardStep = 'audio' | 'lyrics' | 'review' | 'timing';
 
 const props = defineProps<{ initialStep?: WizardStep }>();
 const emit = defineEmits<{ done: [] }>();
@@ -14,6 +15,7 @@ const STEPS: { id: WizardStep; label: string }[] = [
   { id: 'audio', label: 'Song' },
   { id: 'lyrics', label: 'Lyrics' },
   { id: 'review', label: 'Syllables' },
+  { id: 'timing', label: 'Timing' },
 ];
 const project = useProjectStore();
 const step = ref<WizardStep>(props.initialStep ?? 'audio');
@@ -22,7 +24,7 @@ const lyricsStep = ref<InstanceType<typeof LyricsStep> | null>(null);
 
 const canContinue = computed(() => {
   if (step.value === 'audio') return project.doc?.audio.original != null;
-  if (step.value === 'review') return (project.doc?.lines.length ?? 0) > 0;
+  if (step.value === 'review' || step.value === 'timing') return (project.doc?.lines.length ?? 0) > 0;
   return true;
 });
 
@@ -52,7 +54,8 @@ function next(): void {
     </ol>
     <AudioStep v-if="step === 'audio'" />
     <LyricsStep v-else-if="step === 'lyrics'" ref="lyricsStep" />
-    <ReviewStep v-else />
+    <ReviewStep v-else-if="step === 'review'" />
+    <TimingStep v-else />
     <footer>
       <button :disabled="index === 0" @click="go(index - 1)">Back</button>
       <button class="primary" :disabled="!canContinue" @click="next">

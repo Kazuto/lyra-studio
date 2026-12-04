@@ -22,7 +22,9 @@ node src/compare.ts <ref.wav> <est.wav>           # SDR / correlation between tw
 cd python && python3 -m venv .bootstrap && .bootstrap/bin/pip install uv && .bootstrap/bin/uv sync
 .bootstrap/bin/uv run ref_separate.py cortez-feel                       # PyTorch htdemucs
 .bootstrap/bin/uv run ref_align.py cortez-feel vocals                   # torchaudio forced_align oracle
-.bootstrap/bin/uv run export_w2v2.py facebook/wav2vec2-large-960h-lv60-self
+.bootstrap/bin/uv run export_w2v2.py facebook/wav2vec2-large-960h-lv60-self [revision]
+# The app's models (thkzt/lyra-studio-models) are these exports, quantized:
+.bootstrap/bin/uv run --no-project --with onnxruntime==1.23.2 --with onnx python quantize_w2v2.py <model.onnx> <out.onnx>
 ```
 
 Songs come from JamendoLyrics, which has hand-annotated word onsets:
@@ -107,7 +109,7 @@ Inside an Electron 45 `utilityProcess` (`electron-check/`), both models load and
 
 ### Consequences for M2
 
-- **Separate before aligning.** Align to the vocal stem, never to the raw mix.
+- **Align to a vocal stem, not the raw mix.** After the spike, built-in separation was dropped: users bring their own stems (e.g. from Ultimate Vocal Remover). Alignment on the mix stays a fallback with a warning.
 - **Session options:** `enableCpuMemArena: false`. Prefer WebGPU when the adapter exists, with CPU as the fallback. WebGPU is 2.3× faster for separation and about 4× for alignment here. It still needs checking on Windows and macOS.
 - **Default to the large alignment model** when a GPU is available, or with 16 GB+ RAM; use the base model otherwise. Two follow-ups:
   - Try an int8-quantized large export to cut the 1.26 GB download.
@@ -129,7 +131,7 @@ Inside an Electron 45 `utilityProcess` (`electron-check/`), both models load and
 | JamendoLyrics annotations | MIT | Dataset LICENSE (excludes `lyrics/` and `mp3/`) |
 | JamendoLyrics songs and lyrics used here | CC BY / CC BY-SA | `JamendoLyrics.csv` `LicenseType` |
 
-## Still open
+## Follow-up
 
-- **Syllable-level accuracy.** Hand-time about 60 syllables of one song in Audacity: play, press `Ctrl+B` at each syllable onset, type the syllable as the label, and export labels to `reference/<song>.syllables.txt`. Label text must match the `hyphen` splits (for example `beau`, `ti`, `ful`). Then `node src/evaluate.ts --song <song>` reports syllable onsets too.
-- **htdemucs weight license.** Either ship it as an optional download with a "research use" notice and make bring-your-own-stems prominent, or look for a clearly licensed separation model.
+- **htdemucs weight license:** resolved by not shipping separation. Users import their own stems.
+- **Syllable-level accuracy** is measured in M2 against the maintainer's hand-timed projects with their own vocal stems (`packages/ml/eval`), instead of hand-labelling syllables here.
