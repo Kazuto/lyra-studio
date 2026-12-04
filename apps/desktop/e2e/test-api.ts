@@ -1,0 +1,19 @@
+// The renderer's test hooks (src/renderer/src/test-hooks.ts), as seen from page.evaluate(). Declared
+// here rather than imported, since that module pulls in Vite-only imports.
+
+export interface StretchCheck {
+  errorsMs: number[];
+  realtimeFactor: number;
+}
+
+declare global {
+  interface Window {
+    __lyraTest: {
+      stretchCheck(rate: number, engine: 'finer' | 'faster'): Promise<StretchCheck>;
+      timelineStats(): { frames: number; totalMs: number; maxMs: number };
+      resetTimelineStats(): void;
+      renderBench(width: number, height: number, fps: number, seconds: number): Promise<{ frames: number; drawn: number; fps: number }>;
+      renderStills(times: number[], width: number, height: number): Promise<string[]>;
+    };
+  }
+}
