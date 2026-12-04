@@ -1,0 +1,84 @@
+{
+  "song": "freifliegen-dick-duenn",
+  "source": "vocals",
+  "model": "wav2vec2-large-960h-lv60-self",
+  "wordOnsets": {
+    "n": 135,
+    "meanMs": 39,
+    "medianMs": 28,
+    "p90Ms": 84,
+    "maxMs": 192,
+    "within100": 95.6,
+    "within200": 100,
+    "within300": 100
+  },
+  "lineStarts": {
+    "n": 32,
+    "meanMs": 40,
+    "medianMs": 31,
+    "p90Ms": 84,
+    "maxMs": 93,
+    "within100": 100,
+    "within200": 100,
+    "within300": 100
+  },
+  "worstWords": [
+    {
+      "text": "klein",
+      "line": 25,
+      "aligned": 163.7,
+      "reference": 163.892,
+      "errorMs": -192
+    },
+    {
+      "text": "auch",
+      "line": 20,
+      "aligned": 136.1,
+      "reference": 135.933,
+      "errorMs": 167
+    },
+    {
+      "text": "eine",
+      "line": 30,
+      "aligned": 182.48,
+      "reference": 182.629,
+      "errorMs": -149
+    },
+    {
+      "text": "ich",
+      "line": 16,
+      "aligned": 87.46,
+      "reference": 87.34,
+      "errorMs": 120
+    },
+    {
+      "text": "ich",
+      "line": 29,
+      "aligned": 179,
+      "reference": 178.887,
+      "errorMs": 113
+    },
+    {
+      "text": "es",
+      "line": 9,
+      "aligned": 59.18,
+      "reference": 59.077,
+      "errorMs": 103
+    },
+    {
+      "text": "ersparen",
+      "line": 15,
+      "aligned": 84.46,
+      "reference": 84.363,
+      "errorMs": 97
+    },
+    {
+      "text": "es",
+      "line": 23,
+      "aligned": 155.18,
+      "reference": 155.083,
+      "errorMs": 97
+    }
+  ],
+  "syllableOnsets": "no reference/<song>.syllables.txt yet"
+}

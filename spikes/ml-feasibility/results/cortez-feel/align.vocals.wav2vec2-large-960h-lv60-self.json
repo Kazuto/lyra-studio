@@ -1,0 +1,4701 @@
+{
+ "stats": {
+  "song": "cortez-feel",
+  "source": "vocals",
+  "model": "wav2vec2-large-960h-lv60-self",
+  "star": null,
+  "lang": "en",
+  "ep": "webgpu",
+  "threads": 16,
+  "audioSec": 240.6,
+  "frames": 12027,
+  "tokens": 1569,
+  "words": 355,
+  "inferenceMs": 7703,
+  "viterbiMs": 165,
+  "scorePerFrame": -0.0793,
+  "maxRssMb": 1840
+ },
+ "words": [
+  {
+   "text": "yeah",
+   "line": 0,
+   "start": 19.64,
+   "end": 21.16,
+   "syllables": [
+    {
+     "text": "yeah",
+     "start": 19.64,
+     "end": 21.16
+    }
+   ]
+  },
+  {
+   "text": "oh",
+   "line": 0,
+   "start": 22.84,
+   "end": 23.06,
+   "syllables": [
+    {
+     "text": "oh",
+     "start": 22.84,
+     "end": 23.06
+    }
+   ]
+  },
+  {
+   "text": "please",
+   "line": 1,
+   "start": 25.72,
+   "end": 26.62,
+   "syllables": [
+    {
+     "text": "please",
+     "start": 25.72,
+     "end": 26.62
+    }
+   ]
+  },
+  {
+   "text": "don't",
+   "line": 1,
+   "start": 26.7,
+   "end": 27.18,
+   "syllables": [
+    {
+     "text": "don't",
+     "start": 26.7,
+     "end": 27.18
+    }
+   ]
+  },
+  {
+   "text": "stand",
+   "line": 1,
+   "start": 27.38,
+   "end": 27.68,
+   "syllables": [
+    {
+     "text": "stand",
+     "start": 27.38,
+     "end": 27.68
+    }
+   ]
+  },
+  {
+   "text": "over",
+   "line": 1,
+   "start": 27.84,
+   "end": 28.08,
+   "syllables": [
+    {
+     "text": "over",
+     "start": 27.84,
+     "end": 28.08
+    }
+   ]
+  },
+  {
+   "text": "here",
+   "line": 1,
+   "start": 28.3,
+   "end": 28.74,
+   "syllables": [
+    {
+     "text": "here",
+     "start": 28.3,
+     "end": 28.74
+    }
+   ]
+  },
+  {
+   "text": "act",
+   "line": 2,
+   "start": 29.06,
+   "end": 29.2,
+   "syllables": [
+    {
+     "text": "act",
+     "start": 29.06,
+     "end": 29.2
+    }
+   ]
+  },
+  {
+   "text": "like",
+   "line": 2,
+   "start": 29.34,
+   "end": 29.52,
+   "syllables": [
+    {
+     "text": "like",
+     "start": 29.34,
+     "end": 29.52
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 2,
+   "start": 29.58,
+   "end": 29.66,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 29.58,
+     "end": 29.66
+    }
+   ]
+  },
+  {
+   "text": "care",
+   "line": 2,
+   "start": 29.84,
+   "end": 30.24,
+   "syllables": [
+    {
+     "text": "care",
+     "start": 29.84,
+     "end": 30.24
+    }
+   ]
+  },
+  {
+   "text": "so",
+   "line": 2,
+   "start": 30.62,
+   "end": 30.7,
+   "syllables": [
+    {
+     "text": "so",
+     "start": 30.62,
+     "end": 30.7
+    }
+   ]
+  },
+  {
+   "text": "self",
+   "line": 2,
+   "start": 30.84,
+   "end": 31.1,
+   "syllables": [
+    {
+     "text": "self",
+     "start": 30.84,
+     "end": 31.1
+    }
+   ]
+  },
+  {
+   "text": "aware",
+   "line": 2,
+   "start": 31.2,
+   "end": 31.74,
+   "syllables": [
+    {
+     "text": "aware",
+     "start": 31.2,
+     "end": 31.74
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 3,
+   "start": 32.32,
+   "end": 32.34,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 32.32,
+     "end": 32.34
+    }
+   ]
+  },
+  {
+   "text": "know",
+   "line": 3,
+   "start": 33.02,
+   "end": 33.32,
+   "syllables": [
+    {
+     "text": "know",
+     "start": 33.02,
+     "end": 33.32
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 3,
+   "start": 33.72,
+   "end": 33.84,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 33.72,
+     "end": 33.84
+    }
+   ]
+  },
+  {
+   "text": "were",
+   "line": 3,
+   "start": 34,
+   "end": 34.18,
+   "syllables": [
+    {
+     "text": "were",
+     "start": 34,
+     "end": 34.18
+    }
+   ]
+  },
+  {
+   "text": "not",
+   "line": 3,
+   "start": 34.3,
+   "end": 34.44,
+   "syllables": [
+    {
+     "text": "not",
+     "start": 34.3,
+     "end": 34.44
+    }
+   ]
+  },
+  {
+   "text": "scared",
+   "line": 3,
+   "start": 34.56,
+   "end": 35.1,
+   "syllables": [
+    {
+     "text": "scared",
+     "start": 34.56,
+     "end": 35.1
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 4,
+   "start": 35.48,
+   "end": 35.5,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 35.48,
+     "end": 35.5
+    }
+   ]
+  },
+  {
+   "text": "could've",
+   "line": 4,
+   "start": 35.66,
+   "end": 36.1,
+   "syllables": [
+    {
+     "text": "could've",
+     "start": 35.66,
+     "end": 36.1
+    }
+   ]
+  },
+  {
+   "text": "died",
+   "line": 4,
+   "start": 36.2,
+   "end": 36.66,
+   "syllables": [
+    {
+     "text": "died",
+     "start": 36.2,
+     "end": 36.66
+    }
+   ]
+  },
+  {
+   "text": "but",
+   "line": 4,
+   "start": 36.8,
+   "end": 36.9,
+   "syllables": [
+    {
+     "text": "but",
+     "start": 36.8,
+     "end": 36.9
+    }
+   ]
+  },
+  {
+   "text": "that",
+   "line": 4,
+   "start": 37,
+   "end": 37.2,
+   "syllables": [
+    {
+     "text": "that",
+     "start": 37,
+     "end": 37.2
+    }
+   ]
+  },
+  {
+   "text": "isn't",
+   "line": 4,
+   "start": 37.36,
+   "end": 37.64,
+   "syllables": [
+    {
+     "text": "is",
+     "start": 37.36,
+     "end": 37.5
+    },
+    {
+     "text": "n't",
+     "start": 37.54,
+     "end": 37.64
+    }
+   ]
+  },
+  {
+   "text": "fair",
+   "line": 4,
+   "start": 37.76,
+   "end": 38.1,
+   "syllables": [
+    {
+     "text": "fair",
+     "start": 37.76,
+     "end": 38.1
+    }
+   ]
+  },
+  {
+   "text": "huh",
+   "line": 4,
+   "start": 38.46,
+   "end": 38.8,
+   "syllables": [
+    {
+     "text": "huh",
+     "start": 38.46,
+     "end": 38.8
+    }
+   ]
+  },
+  {
+   "text": "but",
+   "line": 5,
+   "start": 39.88,
+   "end": 40,
+   "syllables": [
+    {
+     "text": "but",
+     "start": 39.88,
+     "end": 40
+    }
+   ]
+  },
+  {
+   "text": "what",
+   "line": 5,
+   "start": 40.12,
+   "end": 40.3,
+   "syllables": [
+    {
+     "text": "what",
+     "start": 40.12,
+     "end": 40.3
+    }
+   ]
+  },
+  {
+   "text": "am",
+   "line": 5,
+   "start": 40.4,
+   "end": 40.48,
+   "syllables": [
+    {
+     "text": "am",
+     "start": 40.4,
+     "end": 40.48
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 5,
+   "start": 40.66,
+   "end": 40.68,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 40.66,
+     "end": 40.68
+    }
+   ]
+  },
+  {
+   "text": "supposed",
+   "line": 5,
+   "start": 40.84,
+   "end": 41.34,
+   "syllables": [
+    {
+     "text": "sup",
+     "start": 40.84,
+     "end": 40.96
+    },
+    {
+     "text": "posed",
+     "start": 41.02,
+     "end": 41.34
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 5,
+   "start": 41.4,
+   "end": 41.46,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 41.4,
+     "end": 41.46
+    }
+   ]
+  },
+  {
+   "text": "think",
+   "line": 5,
+   "start": 41.62,
+   "end": 42.08,
+   "syllables": [
+    {
+     "text": "think",
+     "start": 41.62,
+     "end": 42.08
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 6,
+   "start": 42.82,
+   "end": 42.9,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 42.82,
+     "end": 42.9
+    }
+   ]
+  },
+  {
+   "text": "weren't",
+   "line": 6,
+   "start": 43.02,
+   "end": 43.3,
+   "syllables": [
+    {
+     "text": "weren't",
+     "start": 43.02,
+     "end": 43.3
+    }
+   ]
+  },
+  {
+   "text": "there",
+   "line": 6,
+   "start": 43.4,
+   "end": 43.68,
+   "syllables": [
+    {
+     "text": "there",
+     "start": 43.4,
+     "end": 43.68
+    }
+   ]
+  },
+  {
+   "text": "for",
+   "line": 6,
+   "start": 43.82,
+   "end": 44.1,
+   "syllables": [
+    {
+     "text": "for",
+     "start": 43.82,
+     "end": 44.1
+    }
+   ]
+  },
+  {
+   "text": "me",
+   "line": 6,
+   "start": 44.42,
+   "end": 44.54,
+   "syllables": [
+    {
+     "text": "me",
+     "start": 44.42,
+     "end": 44.54
+    }
+   ]
+  },
+  {
+   "text": "cause",
+   "line": 7,
+   "start": 46.3,
+   "end": 46.44,
+   "syllables": [
+    {
+     "text": "cause",
+     "start": 46.3,
+     "end": 46.44
+    }
+   ]
+  },
+  {
+   "text": "i'm",
+   "line": 7,
+   "start": 46.58,
+   "end": 46.7,
+   "syllables": [
+    {
+     "text": "i'm",
+     "start": 46.58,
+     "end": 46.7
+    }
+   ]
+  },
+  {
+   "text": "not",
+   "line": 7,
+   "start": 46.78,
+   "end": 47,
+   "syllables": [
+    {
+     "text": "not",
+     "start": 46.78,
+     "end": 47
+    }
+   ]
+  },
+  {
+   "text": "who",
+   "line": 7,
+   "start": 47.1,
+   "end": 47.2,
+   "syllables": [
+    {
+     "text": "who",
+     "start": 47.1,
+     "end": 47.2
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 7,
+   "start": 47.54,
+   "end": 47.56,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 47.54,
+     "end": 47.56
+    }
+   ]
+  },
+  {
+   "text": "should",
+   "line": 7,
+   "start": 48.4,
+   "end": 48.58,
+   "syllables": [
+    {
+     "text": "should",
+     "start": 48.4,
+     "end": 48.58
+    }
+   ]
+  },
+  {
+   "text": "be",
+   "line": 7,
+   "start": 48.7,
+   "end": 48.82,
+   "syllables": [
+    {
+     "text": "be",
+     "start": 48.7,
+     "end": 48.82
+    }
+   ]
+  },
+  {
+   "text": "for",
+   "line": 7,
+   "start": 49.38,
+   "end": 49.52,
+   "syllables": [
+    {
+     "text": "for",
+     "start": 49.38,
+     "end": 49.52
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 7,
+   "start": 49.66,
+   "end": 49.82,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 49.66,
+     "end": 49.82
+    }
+   ]
+  },
+  {
+   "text": "you've",
+   "line": 8,
+   "start": 50.7,
+   "end": 50.88,
+   "syllables": [
+    {
+     "text": "you've",
+     "start": 50.7,
+     "end": 50.88
+    }
+   ]
+  },
+  {
+   "text": "got",
+   "line": 8,
+   "start": 51,
+   "end": 51.18,
+   "syllables": [
+    {
+     "text": "got",
+     "start": 51,
+     "end": 51.18
+    }
+   ]
+  },
+  {
+   "text": "a",
+   "line": 8,
+   "start": 51.28,
+   "end": 51.3,
+   "syllables": [
+    {
+     "text": "a",
+     "start": 51.28,
+     "end": 51.3
+    }
+   ]
+  },
+  {
+   "text": "record",
+   "line": 8,
+   "start": 51.42,
+   "end": 51.86,
+   "syllables": [
+    {
+     "text": "record",
+     "start": 51.42,
+     "end": 51.86
+    }
+   ]
+  },
+  {
+   "text": "and",
+   "line": 8,
+   "start": 52.64,
+   "end": 52.78,
+   "syllables": [
+    {
+     "text": "and",
+     "start": 52.64,
+     "end": 52.78
+    }
+   ]
+  },
+  {
+   "text": "a",
+   "line": 8,
+   "start": 52.86,
+   "end": 52.88,
+   "syllables": [
+    {
+     "text": "a",
+     "start": 52.86,
+     "end": 52.88
+    }
+   ]
+  },
+  {
+   "text": "past",
+   "line": 8,
+   "start": 53,
+   "end": 53.76,
+   "syllables": [
+    {
+     "text": "past",
+     "start": 53,
+     "end": 53.76
+    }
+   ]
+  },
+  {
+   "text": "guess",
+   "line": 9,
+   "start": 54.18,
+   "end": 54.34,
+   "syllables": [
+    {
+     "text": "guess",
+     "start": 54.18,
+     "end": 54.34
+    }
+   ]
+  },
+  {
+   "text": "that's",
+   "line": 9,
+   "start": 54.36,
+   "end": 54.5,
+   "syllables": [
+    {
+     "text": "that's",
+     "start": 54.36,
+     "end": 54.5
+    }
+   ]
+  },
+  {
+   "text": "what",
+   "line": 9,
+   "start": 54.56,
+   "end": 54.7,
+   "syllables": [
+    {
+     "text": "what",
+     "start": 54.56,
+     "end": 54.7
+    }
+   ]
+  },
+  {
+   "text": "makes",
+   "line": 9,
+   "start": 55.02,
+   "end": 55.28,
+   "syllables": [
+    {
+     "text": "makes",
+     "start": 55.02,
+     "end": 55.28
+    }
+   ]
+  },
+  {
+   "text": "me",
+   "line": 9,
+   "start": 55.42,
+   "end": 55.5,
+   "syllables": [
+    {
+     "text": "me",
+     "start": 55.42,
+     "end": 55.5
+    }
+   ]
+  },
+  {
+   "text": "the",
+   "line": 9,
+   "start": 55.8,
+   "end": 55.88,
+   "syllables": [
+    {
+     "text": "the",
+     "start": 55.8,
+     "end": 55.88
+    }
+   ]
+  },
+  {
+   "text": "ass",
+   "line": 9,
+   "start": 56.14,
+   "end": 56.66,
+   "syllables": [
+    {
+     "text": "ass",
+     "start": 56.14,
+     "end": 56.66
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 10,
+   "start": 57.2,
+   "end": 57.22,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 57.2,
+     "end": 57.22
+    }
+   ]
+  },
+  {
+   "text": "should've",
+   "line": 10,
+   "start": 57.34,
+   "end": 57.7,
+   "syllables": [
+    {
+     "text": "should've",
+     "start": 57.34,
+     "end": 57.7
+    }
+   ]
+  },
+  {
+   "text": "known",
+   "line": 10,
+   "start": 57.78,
+   "end": 58.22,
+   "syllables": [
+    {
+     "text": "known",
+     "start": 57.78,
+     "end": 58.22
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 10,
+   "start": 58.78,
+   "end": 58.8,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 58.78,
+     "end": 58.8
+    }
+   ]
+  },
+  {
+   "text": "should've",
+   "line": 10,
+   "start": 58.92,
+   "end": 59.3,
+   "syllables": [
+    {
+     "text": "should've",
+     "start": 58.92,
+     "end": 59.3
+    }
+   ]
+  },
+  {
+   "text": "cared",
+   "line": 10,
+   "start": 59.44,
+   "end": 60.02,
+   "syllables": [
+    {
+     "text": "cared",
+     "start": 59.44,
+     "end": 60.02
+    }
+   ]
+  },
+  {
+   "text": "how",
+   "line": 11,
+   "start": 60.54,
+   "end": 60.66,
+   "syllables": [
+    {
+     "text": "how",
+     "start": 60.54,
+     "end": 60.66
+    }
+   ]
+  },
+  {
+   "text": "could",
+   "line": 11,
+   "start": 60.74,
+   "end": 60.92,
+   "syllables": [
+    {
+     "text": "could",
+     "start": 60.74,
+     "end": 60.92
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 11,
+   "start": 61.06,
+   "end": 61.08,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 61.06,
+     "end": 61.08
+    }
+   ]
+  },
+  {
+   "text": "have",
+   "line": 11,
+   "start": 61.22,
+   "end": 61.36,
+   "syllables": [
+    {
+     "text": "have",
+     "start": 61.22,
+     "end": 61.36
+    }
+   ]
+  },
+  {
+   "text": "been",
+   "line": 11,
+   "start": 61.44,
+   "end": 61.6,
+   "syllables": [
+    {
+     "text": "been",
+     "start": 61.44,
+     "end": 61.6
+    }
+   ]
+  },
+  {
+   "text": "so",
+   "line": 11,
+   "start": 61.74,
+   "end": 61.84,
+   "syllables": [
+    {
+     "text": "so",
+     "start": 61.74,
+     "end": 61.84
+    }
+   ]
+  },
+  {
+   "text": "unprepared",
+   "line": 11,
+   "start": 62.02,
+   "end": 62.9,
+   "syllables": [
+    {
+     "text": "un",
+     "start": 62.02,
+     "end": 62.12
+    },
+    {
+     "text": "pre",
+     "start": 62.2,
+     "end": 62.3
+    },
+    {
+     "text": "pared",
+     "start": 62.4,
+     "end": 62.9
+    }
+   ]
+  },
+  {
+   "text": "now",
+   "line": 12,
+   "start": 63,
+   "end": 63.16,
+   "syllables": [
+    {
+     "text": "now",
+     "start": 63,
+     "end": 63.16
+    }
+   ]
+  },
+  {
+   "text": "where",
+   "line": 12,
+   "start": 63.24,
+   "end": 63.44,
+   "syllables": [
+    {
+     "text": "where",
+     "start": 63.24,
+     "end": 63.44
+    }
+   ]
+  },
+  {
+   "text": "does",
+   "line": 12,
+   "start": 63.56,
+   "end": 63.72,
+   "syllables": [
+    {
+     "text": "does",
+     "start": 63.56,
+     "end": 63.72
+    }
+   ]
+  },
+  {
+   "text": "the",
+   "line": 12,
+   "start": 63.78,
+   "end": 63.86,
+   "syllables": [
+    {
+     "text": "the",
+     "start": 63.78,
+     "end": 63.86
+    }
+   ]
+  },
+  {
+   "text": "good",
+   "line": 12,
+   "start": 64.18,
+   "end": 64.74,
+   "syllables": [
+    {
+     "text": "good",
+     "start": 64.18,
+     "end": 64.74
+    }
+   ]
+  },
+  {
+   "text": "boy",
+   "line": 12,
+   "start": 65,
+   "end": 65.28,
+   "syllables": [
+    {
+     "text": "boy",
+     "start": 65,
+     "end": 65.28
+    }
+   ]
+  },
+  {
+   "text": "go",
+   "line": 12,
+   "start": 65.82,
+   "end": 65.96,
+   "syllables": [
+    {
+     "text": "go",
+     "start": 65.82,
+     "end": 65.96
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 12,
+   "start": 66.58,
+   "end": 66.72,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 66.58,
+     "end": 66.72
+    }
+   ]
+  },
+  {
+   "text": "hide",
+   "line": 12,
+   "start": 67.44,
+   "end": 67.82,
+   "syllables": [
+    {
+     "text": "hide",
+     "start": 67.44,
+     "end": 67.82
+    }
+   ]
+  },
+  {
+   "text": "away",
+   "line": 12,
+   "start": 67.98,
+   "end": 68.24,
+   "syllables": [
+    {
+     "text": "away",
+     "start": 67.98,
+     "end": 68.24
+    }
+   ]
+  },
+  {
+   "text": "hide",
+   "line": 12,
+   "start": 68.62,
+   "end": 68.9,
+   "syllables": [
+    {
+     "text": "hide",
+     "start": 68.62,
+     "end": 68.9
+    }
+   ]
+  },
+  {
+   "text": "the",
+   "line": 12,
+   "start": 69,
+   "end": 69.08,
+   "syllables": [
+    {
+     "text": "the",
+     "start": 69,
+     "end": 69.08
+    }
+   ]
+  },
+  {
+   "text": "pain",
+   "line": 12,
+   "start": 69.18,
+   "end": 69.56,
+   "syllables": [
+    {
+     "text": "pain",
+     "start": 69.18,
+     "end": 69.56
+    }
+   ]
+  },
+  {
+   "text": "cause",
+   "line": 13,
+   "start": 70.3,
+   "end": 70.46,
+   "syllables": [
+    {
+     "text": "cause",
+     "start": 70.3,
+     "end": 70.46
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 13,
+   "start": 70.52,
+   "end": 70.64,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 70.52,
+     "end": 70.64
+    }
+   ]
+  },
+  {
+   "text": "won't",
+   "line": 13,
+   "start": 70.68,
+   "end": 70.88,
+   "syllables": [
+    {
+     "text": "won't",
+     "start": 70.68,
+     "end": 70.88
+    }
+   ]
+  },
+  {
+   "text": "see",
+   "line": 13,
+   "start": 70.94,
+   "end": 71.1,
+   "syllables": [
+    {
+     "text": "see",
+     "start": 70.94,
+     "end": 71.1
+    }
+   ]
+  },
+  {
+   "text": "me",
+   "line": 13,
+   "start": 71.18,
+   "end": 71.24,
+   "syllables": [
+    {
+     "text": "me",
+     "start": 71.18,
+     "end": 71.24
+    }
+   ]
+  },
+  {
+   "text": "cry",
+   "line": 13,
+   "start": 71.36,
+   "end": 71.52,
+   "syllables": [
+    {
+     "text": "cry",
+     "start": 71.36,
+     "end": 71.52
+    }
+   ]
+  },
+  {
+   "text": "when",
+   "line": 13,
+   "start": 73.12,
+   "end": 73.28,
+   "syllables": [
+    {
+     "text": "when",
+     "start": 73.12,
+     "end": 73.28
+    }
+   ]
+  },
+  {
+   "text": "i'm",
+   "line": 13,
+   "start": 73.46,
+   "end": 73.62,
+   "syllables": [
+    {
+     "text": "i'm",
+     "start": 73.46,
+     "end": 73.62
+    }
+   ]
+  },
+  {
+   "text": "done",
+   "line": 13,
+   "start": 73.8,
+   "end": 74.36,
+   "syllables": [
+    {
+     "text": "done",
+     "start": 73.8,
+     "end": 74.36
+    }
+   ]
+  },
+  {
+   "text": "what",
+   "line": 14,
+   "start": 76.96,
+   "end": 77.14,
+   "syllables": [
+    {
+     "text": "what",
+     "start": 76.96,
+     "end": 77.14
+    }
+   ]
+  },
+  {
+   "text": "is",
+   "line": 14,
+   "start": 77.24,
+   "end": 77.36,
+   "syllables": [
+    {
+     "text": "is",
+     "start": 77.24,
+     "end": 77.36
+    }
+   ]
+  },
+  {
+   "text": "it",
+   "line": 14,
+   "start": 77.86,
+   "end": 78.08,
+   "syllables": [
+    {
+     "text": "it",
+     "start": 77.86,
+     "end": 78.08
+    }
+   ]
+  },
+  {
+   "text": "that",
+   "line": 14,
+   "start": 78.64,
+   "end": 78.94,
+   "syllables": [
+    {
+     "text": "that",
+     "start": 78.64,
+     "end": 78.94
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 14,
+   "start": 79.42,
+   "end": 79.56,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 79.42,
+     "end": 79.56
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 14,
+   "start": 80.2,
+   "end": 80.44,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 80.2,
+     "end": 80.44
+    }
+   ]
+  },
+  {
+   "text": "from",
+   "line": 14,
+   "start": 80.56,
+   "end": 80.74,
+   "syllables": [
+    {
+     "text": "from",
+     "start": 80.56,
+     "end": 80.74
+    }
+   ]
+  },
+  {
+   "text": "me",
+   "line": 14,
+   "start": 80.88,
+   "end": 80.96,
+   "syllables": [
+    {
+     "text": "me",
+     "start": 80.88,
+     "end": 80.96
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 14,
+   "start": 81.4,
+   "end": 81.62,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 81.4,
+     "end": 81.62
+    }
+   ]
+  },
+  {
+   "text": "from",
+   "line": 14,
+   "start": 81.74,
+   "end": 81.92,
+   "syllables": [
+    {
+     "text": "from",
+     "start": 81.74,
+     "end": 81.92
+    }
+   ]
+  },
+  {
+   "text": "me",
+   "line": 14,
+   "start": 82.04,
+   "end": 82.14,
+   "syllables": [
+    {
+     "text": "me",
+     "start": 82.04,
+     "end": 82.14
+    }
+   ]
+  },
+  {
+   "text": "what",
+   "line": 15,
+   "start": 83.32,
+   "end": 83.58,
+   "syllables": [
+    {
+     "text": "what",
+     "start": 83.32,
+     "end": 83.58
+    }
+   ]
+  },
+  {
+   "text": "is",
+   "line": 15,
+   "start": 83.68,
+   "end": 83.78,
+   "syllables": [
+    {
+     "text": "is",
+     "start": 83.68,
+     "end": 83.78
+    }
+   ]
+  },
+  {
+   "text": "it",
+   "line": 15,
+   "start": 84.28,
+   "end": 84.46,
+   "syllables": [
+    {
+     "text": "it",
+     "start": 84.28,
+     "end": 84.46
+    }
+   ]
+  },
+  {
+   "text": "that",
+   "line": 15,
+   "start": 85,
+   "end": 85.28,
+   "syllables": [
+    {
+     "text": "that",
+     "start": 85,
+     "end": 85.28
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 15,
+   "start": 85.8,
+   "end": 85.94,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 85.8,
+     "end": 85.94
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 15,
+   "start": 86.6,
+   "end": 86.82,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 86.6,
+     "end": 86.82
+    }
+   ]
+  },
+  {
+   "text": "from",
+   "line": 15,
+   "start": 86.96,
+   "end": 87.12,
+   "syllables": [
+    {
+     "text": "from",
+     "start": 86.96,
+     "end": 87.12
+    }
+   ]
+  },
+  {
+   "text": "me",
+   "line": 15,
+   "start": 87.26,
+   "end": 87.34,
+   "syllables": [
+    {
+     "text": "me",
+     "start": 87.26,
+     "end": 87.34
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 15,
+   "start": 87.84,
+   "end": 88.06,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 87.84,
+     "end": 88.06
+    }
+   ]
+  },
+  {
+   "text": "from",
+   "line": 15,
+   "start": 88.14,
+   "end": 88.3,
+   "syllables": [
+    {
+     "text": "from",
+     "start": 88.14,
+     "end": 88.3
+    }
+   ]
+  },
+  {
+   "text": "me",
+   "line": 15,
+   "start": 88.44,
+   "end": 88.54,
+   "syllables": [
+    {
+     "text": "me",
+     "start": 88.44,
+     "end": 88.54
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 16,
+   "start": 89.06,
+   "end": 89.08,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 89.06,
+     "end": 89.08
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 16,
+   "start": 89.18,
+   "end": 89.36,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 89.18,
+     "end": 89.36
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 16,
+   "start": 89.44,
+   "end": 89.52,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 89.44,
+     "end": 89.52
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 16,
+   "start": 89.6,
+   "end": 89.66,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 89.6,
+     "end": 89.66
+    }
+   ]
+  },
+  {
+   "text": "feel",
+   "line": 16,
+   "start": 89.8,
+   "end": 90.22,
+   "syllables": [
+    {
+     "text": "feel",
+     "start": 89.8,
+     "end": 90.22
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 16,
+   "start": 92.12,
+   "end": 92.14,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 92.12,
+     "end": 92.14
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 16,
+   "start": 92.34,
+   "end": 92.54,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 92.34,
+     "end": 92.54
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 16,
+   "start": 92.62,
+   "end": 92.72,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 92.62,
+     "end": 92.72
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 16,
+   "start": 92.78,
+   "end": 92.86,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 92.78,
+     "end": 92.86
+    }
+   ]
+  },
+  {
+   "text": "feel",
+   "line": 16,
+   "start": 93.02,
+   "end": 93.46,
+   "syllables": [
+    {
+     "text": "feel",
+     "start": 93.02,
+     "end": 93.46
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 17,
+   "start": 95.38,
+   "end": 95.4,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 95.38,
+     "end": 95.4
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 17,
+   "start": 95.52,
+   "end": 95.7,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 95.52,
+     "end": 95.7
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 17,
+   "start": 95.8,
+   "end": 95.9,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 95.8,
+     "end": 95.9
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 17,
+   "start": 95.96,
+   "end": 96.04,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 95.96,
+     "end": 96.04
+    }
+   ]
+  },
+  {
+   "text": "feel",
+   "line": 17,
+   "start": 96.2,
+   "end": 96.68,
+   "syllables": [
+    {
+     "text": "feel",
+     "start": 96.2,
+     "end": 96.68
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 17,
+   "start": 98.52,
+   "end": 98.54,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 98.52,
+     "end": 98.54
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 17,
+   "start": 98.7,
+   "end": 98.9,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 98.7,
+     "end": 98.9
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 17,
+   "start": 99,
+   "end": 99.1,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 99,
+     "end": 99.1
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 17,
+   "start": 99.18,
+   "end": 99.26,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 99.18,
+     "end": 99.26
+    }
+   ]
+  },
+  {
+   "text": "feel",
+   "line": 17,
+   "start": 99.42,
+   "end": 99.84,
+   "syllables": [
+    {
+     "text": "feel",
+     "start": 99.42,
+     "end": 99.84
+    }
+   ]
+  },
+  {
+   "text": "i'm",
+   "line": 18,
+   "start": 105.44,
+   "end": 105.54,
+   "syllables": [
+    {
+     "text": "i'm",
+     "start": 105.44,
+     "end": 105.54
+    }
+   ]
+  },
+  {
+   "text": "a",
+   "line": 18,
+   "start": 105.64,
+   "end": 105.66,
+   "syllables": [
+    {
+     "text": "a",
+     "start": 105.64,
+     "end": 105.66
+    }
+   ]
+  },
+  {
+   "text": "feather",
+   "line": 18,
+   "start": 105.78,
+   "end": 106.18,
+   "syllables": [
+    {
+     "text": "feath",
+     "start": 105.78,
+     "end": 106.1
+    },
+    {
+     "text": "er",
+     "start": 106.12,
+     "end": 106.18
+    }
+   ]
+  },
+  {
+   "text": "in",
+   "line": 18,
+   "start": 106.28,
+   "end": 106.36,
+   "syllables": [
+    {
+     "text": "in",
+     "start": 106.28,
+     "end": 106.36
+    }
+   ]
+  },
+  {
+   "text": "the",
+   "line": 18,
+   "start": 106.44,
+   "end": 106.52,
+   "syllables": [
+    {
+     "text": "the",
+     "start": 106.44,
+     "end": 106.52
+    }
+   ]
+  },
+  {
+   "text": "wind",
+   "line": 18,
+   "start": 106.6,
+   "end": 107.08,
+   "syllables": [
+    {
+     "text": "wind",
+     "start": 106.6,
+     "end": 107.08
+    }
+   ]
+  },
+  {
+   "text": "carried",
+   "line": 19,
+   "start": 109,
+   "end": 109.46,
+   "syllables": [
+    {
+     "text": "car",
+     "start": 109,
+     "end": 109.2
+    },
+    {
+     "text": "ried",
+     "start": 109.26,
+     "end": 109.46
+    }
+   ]
+  },
+  {
+   "text": "away",
+   "line": 19,
+   "start": 109.6,
+   "end": 109.94,
+   "syllables": [
+    {
+     "text": "away",
+     "start": 109.6,
+     "end": 109.94
+    }
+   ]
+  },
+  {
+   "text": "by",
+   "line": 19,
+   "start": 110.18,
+   "end": 110.32,
+   "syllables": [
+    {
+     "text": "by",
+     "start": 110.18,
+     "end": 110.32
+    }
+   ]
+  },
+  {
+   "text": "all",
+   "line": 19,
+   "start": 110.7,
+   "end": 110.86,
+   "syllables": [
+    {
+     "text": "all",
+     "start": 110.7,
+     "end": 110.86
+    }
+   ]
+  },
+  {
+   "text": "that",
+   "line": 19,
+   "start": 110.96,
+   "end": 111.14,
+   "syllables": [
+    {
+     "text": "that",
+     "start": 110.96,
+     "end": 111.14
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 19,
+   "start": 111.22,
+   "end": 111.28,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 111.22,
+     "end": 111.28
+    }
+   ]
+  },
+  {
+   "text": "say",
+   "line": 19,
+   "start": 111.5,
+   "end": 111.8,
+   "syllables": [
+    {
+     "text": "say",
+     "start": 111.5,
+     "end": 111.8
+    }
+   ]
+  },
+  {
+   "text": "sitting",
+   "line": 20,
+   "start": 112.16,
+   "end": 112.68,
+   "syllables": [
+    {
+     "text": "sit",
+     "start": 112.16,
+     "end": 112.44
+    },
+    {
+     "text": "ting",
+     "start": 112.5,
+     "end": 112.68
+    }
+   ]
+  },
+  {
+   "text": "on",
+   "line": 20,
+   "start": 112.78,
+   "end": 112.86,
+   "syllables": [
+    {
+     "text": "on",
+     "start": 112.78,
+     "end": 112.86
+    }
+   ]
+  },
+  {
+   "text": "thin",
+   "line": 20,
+   "start": 113,
+   "end": 113.36,
+   "syllables": [
+    {
+     "text": "thin",
+     "start": 113,
+     "end": 113.36
+    }
+   ]
+  },
+  {
+   "text": "air",
+   "line": 20,
+   "start": 114.3,
+   "end": 115.3,
+   "syllables": [
+    {
+     "text": "air",
+     "start": 114.3,
+     "end": 115.3
+    }
+   ]
+  },
+  {
+   "text": "i'm",
+   "line": 21,
+   "start": 118.2,
+   "end": 118.28,
+   "syllables": [
+    {
+     "text": "i'm",
+     "start": 118.2,
+     "end": 118.28
+    }
+   ]
+  },
+  {
+   "text": "a",
+   "line": 21,
+   "start": 118.34,
+   "end": 118.36,
+   "syllables": [
+    {
+     "text": "a",
+     "start": 118.34,
+     "end": 118.36
+    }
+   ]
+  },
+  {
+   "text": "loss",
+   "line": 21,
+   "start": 118.4,
+   "end": 118.8,
+   "syllables": [
+    {
+     "text": "loss",
+     "start": 118.4,
+     "end": 118.8
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 21,
+   "start": 118.9,
+   "end": 118.98,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 118.9,
+     "end": 118.98
+    }
+   ]
+  },
+  {
+   "text": "my",
+   "line": 21,
+   "start": 119.1,
+   "end": 119.24,
+   "syllables": [
+    {
+     "text": "my",
+     "start": 119.1,
+     "end": 119.24
+    }
+   ]
+  },
+  {
+   "text": "friends",
+   "line": 21,
+   "start": 119.36,
+   "end": 120.9,
+   "syllables": [
+    {
+     "text": "friends",
+     "start": 119.36,
+     "end": 120.9
+    }
+   ]
+  },
+  {
+   "text": "too",
+   "line": 22,
+   "start": 121.78,
+   "end": 121.96,
+   "syllables": [
+    {
+     "text": "too",
+     "start": 121.78,
+     "end": 121.96
+    }
+   ]
+  },
+  {
+   "text": "unpersuaded",
+   "line": 22,
+   "start": 122.14,
+   "end": 123.24,
+   "syllables": [
+    {
+     "text": "un",
+     "start": 122.14,
+     "end": 122.24
+    },
+    {
+     "text": "per",
+     "start": 122.34,
+     "end": 122.46
+    },
+    {
+     "text": "suad",
+     "start": 122.56,
+     "end": 123.02
+    },
+    {
+     "text": "ed",
+     "start": 123.08,
+     "end": 123.24
+    }
+   ]
+  },
+  {
+   "text": "by",
+   "line": 22,
+   "start": 123.4,
+   "end": 123.52,
+   "syllables": [
+    {
+     "text": "by",
+     "start": 123.4,
+     "end": 123.52
+    }
+   ]
+  },
+  {
+   "text": "all",
+   "line": 22,
+   "start": 123.74,
+   "end": 123.92,
+   "syllables": [
+    {
+     "text": "all",
+     "start": 123.74,
+     "end": 123.92
+    }
+   ]
+  },
+  {
+   "text": "they're",
+   "line": 22,
+   "start": 123.94,
+   "end": 124.1,
+   "syllables": [
+    {
+     "text": "they're",
+     "start": 123.94,
+     "end": 124.1
+    }
+   ]
+  },
+  {
+   "text": "saying",
+   "line": 22,
+   "start": 124.2,
+   "end": 124.68,
+   "syllables": [
+    {
+     "text": "say",
+     "start": 124.2,
+     "end": 124.38
+    },
+    {
+     "text": "ing",
+     "start": 124.56,
+     "end": 124.68
+    }
+   ]
+  },
+  {
+   "text": "and",
+   "line": 23,
+   "start": 124.8,
+   "end": 124.88,
+   "syllables": [
+    {
+     "text": "and",
+     "start": 124.8,
+     "end": 124.88
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 23,
+   "start": 124.96,
+   "end": 125.08,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 124.96,
+     "end": 125.08
+    }
+   ]
+  },
+  {
+   "text": "can't",
+   "line": 23,
+   "start": 125.2,
+   "end": 125.44,
+   "syllables": [
+    {
+     "text": "can't",
+     "start": 125.2,
+     "end": 125.44
+    }
+   ]
+  },
+  {
+   "text": "pretend",
+   "line": 23,
+   "start": 125.5,
+   "end": 126.78,
+   "syllables": [
+    {
+     "text": "pre",
+     "start": 125.5,
+     "end": 125.6
+    },
+    {
+     "text": "tend",
+     "start": 125.76,
+     "end": 126.78
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 23,
+   "start": 127.76,
+   "end": 127.84,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 127.76,
+     "end": 127.84
+    }
+   ]
+  },
+  {
+   "text": "care",
+   "line": 23,
+   "start": 127.98,
+   "end": 129.42,
+   "syllables": [
+    {
+     "text": "care",
+     "start": 127.98,
+     "end": 129.42
+    }
+   ]
+  },
+  {
+   "text": "yeah",
+   "line": 23,
+   "start": 129.98,
+   "end": 130.34,
+   "syllables": [
+    {
+     "text": "yeah",
+     "start": 129.98,
+     "end": 130.34
+    }
+   ]
+  },
+  {
+   "text": "yeah",
+   "line": 24,
+   "start": 130.76,
+   "end": 130.92,
+   "syllables": [
+    {
+     "text": "yeah",
+     "start": 130.76,
+     "end": 130.92
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 24,
+   "start": 131.04,
+   "end": 131.06,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 131.04,
+     "end": 131.06
+    }
+   ]
+  },
+  {
+   "text": "was",
+   "line": 24,
+   "start": 131.2,
+   "end": 131.32,
+   "syllables": [
+    {
+     "text": "was",
+     "start": 131.2,
+     "end": 131.32
+    }
+   ]
+  },
+  {
+   "text": "reckless",
+   "line": 24,
+   "start": 131.44,
+   "end": 131.92,
+   "syllables": [
+    {
+     "text": "reck",
+     "start": 131.44,
+     "end": 131.66
+    },
+    {
+     "text": "less",
+     "start": 131.72,
+     "end": 131.92
+    }
+   ]
+  },
+  {
+   "text": "in",
+   "line": 24,
+   "start": 132.6,
+   "end": 132.68,
+   "syllables": [
+    {
+     "text": "in",
+     "start": 132.6,
+     "end": 132.68
+    }
+   ]
+  },
+  {
+   "text": "the",
+   "line": 24,
+   "start": 132.76,
+   "end": 132.84,
+   "syllables": [
+    {
+     "text": "the",
+     "start": 132.76,
+     "end": 132.84
+    }
+   ]
+  },
+  {
+   "text": "past",
+   "line": 24,
+   "start": 132.96,
+   "end": 133.66,
+   "syllables": [
+    {
+     "text": "past",
+     "start": 132.96,
+     "end": 133.66
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 25,
+   "start": 134.22,
+   "end": 134.24,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 134.22,
+     "end": 134.24
+    }
+   ]
+  },
+  {
+   "text": "was",
+   "line": 25,
+   "start": 134.32,
+   "end": 134.48,
+   "syllables": [
+    {
+     "text": "was",
+     "start": 134.32,
+     "end": 134.48
+    }
+   ]
+  },
+  {
+   "text": "see",
+   "line": 25,
+   "start": 134.58,
+   "end": 134.8,
+   "syllables": [
+    {
+     "text": "see",
+     "start": 134.58,
+     "end": 134.8
+    }
+   ]
+  },
+  {
+   "text": "through",
+   "line": 25,
+   "start": 134.98,
+   "end": 135.24,
+   "syllables": [
+    {
+     "text": "through",
+     "start": 134.98,
+     "end": 135.24
+    }
+   ]
+  },
+  {
+   "text": "just",
+   "line": 25,
+   "start": 135.36,
+   "end": 135.52,
+   "syllables": [
+    {
+     "text": "just",
+     "start": 135.36,
+     "end": 135.52
+    }
+   ]
+  },
+  {
+   "text": "like",
+   "line": 25,
+   "start": 135.6,
+   "end": 135.82,
+   "syllables": [
+    {
+     "text": "like",
+     "start": 135.6,
+     "end": 135.82
+    }
+   ]
+  },
+  {
+   "text": "glass",
+   "line": 25,
+   "start": 135.92,
+   "end": 136.5,
+   "syllables": [
+    {
+     "text": "glass",
+     "start": 135.92,
+     "end": 136.5
+    }
+   ]
+  },
+  {
+   "text": "did",
+   "line": 26,
+   "start": 137.18,
+   "end": 137.32,
+   "syllables": [
+    {
+     "text": "did",
+     "start": 137.18,
+     "end": 137.32
+    }
+   ]
+  },
+  {
+   "text": "all",
+   "line": 26,
+   "start": 137.4,
+   "end": 137.54,
+   "syllables": [
+    {
+     "text": "all",
+     "start": 137.4,
+     "end": 137.54
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 26,
+   "start": 137.6,
+   "end": 137.62,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 137.6,
+     "end": 137.62
+    }
+   ]
+  },
+  {
+   "text": "could",
+   "line": 26,
+   "start": 137.78,
+   "end": 138.58,
+   "syllables": [
+    {
+     "text": "could",
+     "start": 137.78,
+     "end": 138.58
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 26,
+   "start": 138.86,
+   "end": 138.92,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 138.86,
+     "end": 138.92
+    }
+   ]
+  },
+  {
+   "text": "make",
+   "line": 26,
+   "start": 139.04,
+   "end": 139.22,
+   "syllables": [
+    {
+     "text": "make",
+     "start": 139.04,
+     "end": 139.22
+    }
+   ]
+  },
+  {
+   "text": "this",
+   "line": 26,
+   "start": 139.26,
+   "end": 139.42,
+   "syllables": [
+    {
+     "text": "this",
+     "start": 139.26,
+     "end": 139.42
+    }
+   ]
+  },
+  {
+   "text": "last",
+   "line": 26,
+   "start": 139.58,
+   "end": 140.08,
+   "syllables": [
+    {
+     "text": "last",
+     "start": 139.58,
+     "end": 140.08
+    }
+   ]
+  },
+  {
+   "text": "so",
+   "line": 27,
+   "start": 140.36,
+   "end": 140.42,
+   "syllables": [
+    {
+     "text": "so",
+     "start": 140.36,
+     "end": 140.42
+    }
+   ]
+  },
+  {
+   "text": "how",
+   "line": 27,
+   "start": 140.56,
+   "end": 140.68,
+   "syllables": [
+    {
+     "text": "how",
+     "start": 140.56,
+     "end": 140.68
+    }
+   ]
+  },
+  {
+   "text": "could",
+   "line": 27,
+   "start": 140.76,
+   "end": 140.92,
+   "syllables": [
+    {
+     "text": "could",
+     "start": 140.76,
+     "end": 140.92
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 27,
+   "start": 141.04,
+   "end": 141.18,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 141.04,
+     "end": 141.18
+    }
+   ]
+  },
+  {
+   "text": "be",
+   "line": 27,
+   "start": 141.42,
+   "end": 141.52,
+   "syllables": [
+    {
+     "text": "be",
+     "start": 141.42,
+     "end": 141.52
+    }
+   ]
+  },
+  {
+   "text": "such",
+   "line": 27,
+   "start": 141.78,
+   "end": 142.02,
+   "syllables": [
+    {
+     "text": "such",
+     "start": 141.78,
+     "end": 142.02
+    }
+   ]
+  },
+  {
+   "text": "an",
+   "line": 27,
+   "start": 142.12,
+   "end": 142.22,
+   "syllables": [
+    {
+     "text": "an",
+     "start": 142.12,
+     "end": 142.22
+    }
+   ]
+  },
+  {
+   "text": "ass",
+   "line": 27,
+   "start": 142.52,
+   "end": 142.78,
+   "syllables": [
+    {
+     "text": "ass",
+     "start": 142.52,
+     "end": 142.78
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 28,
+   "start": 143.06,
+   "end": 143.08,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 143.06,
+     "end": 143.08
+    }
+   ]
+  },
+  {
+   "text": "know",
+   "line": 28,
+   "start": 143.26,
+   "end": 143.42,
+   "syllables": [
+    {
+     "text": "know",
+     "start": 143.26,
+     "end": 143.42
+    }
+   ]
+  },
+  {
+   "text": "where",
+   "line": 28,
+   "start": 143.6,
+   "end": 143.82,
+   "syllables": [
+    {
+     "text": "where",
+     "start": 143.6,
+     "end": 143.82
+    }
+   ]
+  },
+  {
+   "text": "the",
+   "line": 28,
+   "start": 143.88,
+   "end": 143.96,
+   "syllables": [
+    {
+     "text": "the",
+     "start": 143.88,
+     "end": 143.96
+    }
+   ]
+  },
+  {
+   "text": "good",
+   "line": 28,
+   "start": 144.2,
+   "end": 144.72,
+   "syllables": [
+    {
+     "text": "good",
+     "start": 144.2,
+     "end": 144.72
+    }
+   ]
+  },
+  {
+   "text": "boys",
+   "line": 28,
+   "start": 144.96,
+   "end": 145.58,
+   "syllables": [
+    {
+     "text": "boys",
+     "start": 144.96,
+     "end": 145.58
+    }
+   ]
+  },
+  {
+   "text": "go",
+   "line": 28,
+   "start": 145.74,
+   "end": 145.9,
+   "syllables": [
+    {
+     "text": "go",
+     "start": 145.74,
+     "end": 145.9
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 28,
+   "start": 146.52,
+   "end": 146.66,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 146.52,
+     "end": 146.66
+    }
+   ]
+  },
+  {
+   "text": "hide",
+   "line": 28,
+   "start": 147.4,
+   "end": 147.68,
+   "syllables": [
+    {
+     "text": "hide",
+     "start": 147.4,
+     "end": 147.68
+    }
+   ]
+  },
+  {
+   "text": "the",
+   "line": 28,
+   "start": 147.76,
+   "end": 147.84,
+   "syllables": [
+    {
+     "text": "the",
+     "start": 147.76,
+     "end": 147.84
+    }
+   ]
+  },
+  {
+   "text": "pain",
+   "line": 28,
+   "start": 147.98,
+   "end": 148.38,
+   "syllables": [
+    {
+     "text": "pain",
+     "start": 147.98,
+     "end": 148.38
+    }
+   ]
+  },
+  {
+   "text": "hide",
+   "line": 28,
+   "start": 148.58,
+   "end": 148.88,
+   "syllables": [
+    {
+     "text": "hide",
+     "start": 148.58,
+     "end": 148.88
+    }
+   ]
+  },
+  {
+   "text": "the",
+   "line": 28,
+   "start": 148.96,
+   "end": 149.02,
+   "syllables": [
+    {
+     "text": "the",
+     "start": 148.96,
+     "end": 149.02
+    }
+   ]
+  },
+  {
+   "text": "pain",
+   "line": 28,
+   "start": 149.14,
+   "end": 149.42,
+   "syllables": [
+    {
+     "text": "pain",
+     "start": 149.14,
+     "end": 149.42
+    }
+   ]
+  },
+  {
+   "text": "but",
+   "line": 29,
+   "start": 149.52,
+   "end": 149.64,
+   "syllables": [
+    {
+     "text": "but",
+     "start": 149.52,
+     "end": 149.64
+    }
+   ]
+  },
+  {
+   "text": "that",
+   "line": 29,
+   "start": 149.74,
+   "end": 149.92,
+   "syllables": [
+    {
+     "text": "that",
+     "start": 149.74,
+     "end": 149.92
+    }
+   ]
+  },
+  {
+   "text": "don't",
+   "line": 29,
+   "start": 149.98,
+   "end": 150.12,
+   "syllables": [
+    {
+     "text": "don't",
+     "start": 149.98,
+     "end": 150.12
+    }
+   ]
+  },
+  {
+   "text": "mean",
+   "line": 29,
+   "start": 150.18,
+   "end": 150.3,
+   "syllables": [
+    {
+     "text": "mean",
+     "start": 150.18,
+     "end": 150.3
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 29,
+   "start": 150.4,
+   "end": 150.42,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 150.4,
+     "end": 150.42
+    }
+   ]
+  },
+  {
+   "text": "die",
+   "line": 29,
+   "start": 150.58,
+   "end": 151.3,
+   "syllables": [
+    {
+     "text": "die",
+     "start": 150.58,
+     "end": 151.3
+    }
+   ]
+  },
+  {
+   "text": "when",
+   "line": 29,
+   "start": 153.12,
+   "end": 153.26,
+   "syllables": [
+    {
+     "text": "when",
+     "start": 153.12,
+     "end": 153.26
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 29,
+   "start": 153.38,
+   "end": 153.48,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 153.38,
+     "end": 153.48
+    }
+   ]
+  },
+  {
+   "text": "don't",
+   "line": 29,
+   "start": 153.8,
+   "end": 155.82,
+   "syllables": [
+    {
+     "text": "don't",
+     "start": 153.8,
+     "end": 155.82
+    }
+   ]
+  },
+  {
+   "text": "what",
+   "line": 30,
+   "start": 156.94,
+   "end": 157.16,
+   "syllables": [
+    {
+     "text": "what",
+     "start": 156.94,
+     "end": 157.16
+    }
+   ]
+  },
+  {
+   "text": "is",
+   "line": 30,
+   "start": 157.26,
+   "end": 157.36,
+   "syllables": [
+    {
+     "text": "is",
+     "start": 157.26,
+     "end": 157.36
+    }
+   ]
+  },
+  {
+   "text": "it",
+   "line": 30,
+   "start": 157.84,
+   "end": 158.02,
+   "syllables": [
+    {
+     "text": "it",
+     "start": 157.84,
+     "end": 158.02
+    }
+   ]
+  },
+  {
+   "text": "that",
+   "line": 30,
+   "start": 158.56,
+   "end": 158.88,
+   "syllables": [
+    {
+     "text": "that",
+     "start": 158.56,
+     "end": 158.88
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 30,
+   "start": 159.42,
+   "end": 159.56,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 159.42,
+     "end": 159.56
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 30,
+   "start": 160.22,
+   "end": 160.42,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 160.22,
+     "end": 160.42
+    }
+   ]
+  },
+  {
+   "text": "from",
+   "line": 30,
+   "start": 160.54,
+   "end": 160.72,
+   "syllables": [
+    {
+     "text": "from",
+     "start": 160.54,
+     "end": 160.72
+    }
+   ]
+  },
+  {
+   "text": "me",
+   "line": 30,
+   "start": 160.86,
+   "end": 160.94,
+   "syllables": [
+    {
+     "text": "me",
+     "start": 160.86,
+     "end": 160.94
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 30,
+   "start": 161.4,
+   "end": 161.62,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 161.4,
+     "end": 161.62
+    }
+   ]
+  },
+  {
+   "text": "from",
+   "line": 30,
+   "start": 161.76,
+   "end": 161.92,
+   "syllables": [
+    {
+     "text": "from",
+     "start": 161.76,
+     "end": 161.92
+    }
+   ]
+  },
+  {
+   "text": "me",
+   "line": 30,
+   "start": 162.04,
+   "end": 162.14,
+   "syllables": [
+    {
+     "text": "me",
+     "start": 162.04,
+     "end": 162.14
+    }
+   ]
+  },
+  {
+   "text": "what",
+   "line": 31,
+   "start": 163.4,
+   "end": 163.6,
+   "syllables": [
+    {
+     "text": "what",
+     "start": 163.4,
+     "end": 163.6
+    }
+   ]
+  },
+  {
+   "text": "is",
+   "line": 31,
+   "start": 163.68,
+   "end": 163.8,
+   "syllables": [
+    {
+     "text": "is",
+     "start": 163.68,
+     "end": 163.8
+    }
+   ]
+  },
+  {
+   "text": "it",
+   "line": 31,
+   "start": 164.28,
+   "end": 164.48,
+   "syllables": [
+    {
+     "text": "it",
+     "start": 164.28,
+     "end": 164.48
+    }
+   ]
+  },
+  {
+   "text": "that",
+   "line": 31,
+   "start": 165.02,
+   "end": 165.3,
+   "syllables": [
+    {
+     "text": "that",
+     "start": 165.02,
+     "end": 165.3
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 31,
+   "start": 165.82,
+   "end": 165.96,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 165.82,
+     "end": 165.96
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 31,
+   "start": 166.62,
+   "end": 166.84,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 166.62,
+     "end": 166.84
+    }
+   ]
+  },
+  {
+   "text": "from",
+   "line": 31,
+   "start": 166.96,
+   "end": 167.1,
+   "syllables": [
+    {
+     "text": "from",
+     "start": 166.96,
+     "end": 167.1
+    }
+   ]
+  },
+  {
+   "text": "me",
+   "line": 31,
+   "start": 167.24,
+   "end": 167.32,
+   "syllables": [
+    {
+     "text": "me",
+     "start": 167.24,
+     "end": 167.32
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 31,
+   "start": 167.8,
+   "end": 168.02,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 167.8,
+     "end": 168.02
+    }
+   ]
+  },
+  {
+   "text": "from",
+   "line": 31,
+   "start": 168.12,
+   "end": 168.28,
+   "syllables": [
+    {
+     "text": "from",
+     "start": 168.12,
+     "end": 168.28
+    }
+   ]
+  },
+  {
+   "text": "me",
+   "line": 31,
+   "start": 168.42,
+   "end": 168.5,
+   "syllables": [
+    {
+     "text": "me",
+     "start": 168.42,
+     "end": 168.5
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 32,
+   "start": 169.02,
+   "end": 169.04,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 169.02,
+     "end": 169.04
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 32,
+   "start": 169.16,
+   "end": 169.36,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 169.16,
+     "end": 169.36
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 32,
+   "start": 169.42,
+   "end": 169.52,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 169.42,
+     "end": 169.52
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 32,
+   "start": 169.6,
+   "end": 169.66,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 169.6,
+     "end": 169.66
+    }
+   ]
+  },
+  {
+   "text": "feel",
+   "line": 32,
+   "start": 169.8,
+   "end": 170.32,
+   "syllables": [
+    {
+     "text": "feel",
+     "start": 169.8,
+     "end": 170.32
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 32,
+   "start": 172.14,
+   "end": 172.16,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 172.14,
+     "end": 172.16
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 32,
+   "start": 172.28,
+   "end": 172.48,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 172.28,
+     "end": 172.48
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 32,
+   "start": 172.58,
+   "end": 172.7,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 172.58,
+     "end": 172.7
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 32,
+   "start": 172.76,
+   "end": 172.84,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 172.76,
+     "end": 172.84
+    }
+   ]
+  },
+  {
+   "text": "feel",
+   "line": 32,
+   "start": 173,
+   "end": 173.42,
+   "syllables": [
+    {
+     "text": "feel",
+     "start": 173,
+     "end": 173.42
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 33,
+   "start": 175.34,
+   "end": 175.36,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 175.34,
+     "end": 175.36
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 33,
+   "start": 175.5,
+   "end": 175.7,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 175.5,
+     "end": 175.7
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 33,
+   "start": 175.78,
+   "end": 175.88,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 175.78,
+     "end": 175.88
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 33,
+   "start": 175.98,
+   "end": 176.04,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 175.98,
+     "end": 176.04
+    }
+   ]
+  },
+  {
+   "text": "feel",
+   "line": 33,
+   "start": 176.22,
+   "end": 176.72,
+   "syllables": [
+    {
+     "text": "feel",
+     "start": 176.22,
+     "end": 176.72
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 33,
+   "start": 178.58,
+   "end": 178.6,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 178.58,
+     "end": 178.6
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 33,
+   "start": 178.72,
+   "end": 178.92,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 178.72,
+     "end": 178.92
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 33,
+   "start": 179.02,
+   "end": 179.12,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 179.02,
+     "end": 179.12
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 33,
+   "start": 179.22,
+   "end": 179.28,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 179.22,
+     "end": 179.28
+    }
+   ]
+  },
+  {
+   "text": "feel",
+   "line": 33,
+   "start": 179.44,
+   "end": 180.02,
+   "syllables": [
+    {
+     "text": "feel",
+     "start": 179.44,
+     "end": 180.02
+    }
+   ]
+  },
+  {
+   "text": "what",
+   "line": 34,
+   "start": 182.54,
+   "end": 182.8,
+   "syllables": [
+    {
+     "text": "what",
+     "start": 182.54,
+     "end": 182.8
+    }
+   ]
+  },
+  {
+   "text": "is",
+   "line": 34,
+   "start": 182.92,
+   "end": 183.02,
+   "syllables": [
+    {
+     "text": "is",
+     "start": 182.92,
+     "end": 183.02
+    }
+   ]
+  },
+  {
+   "text": "it",
+   "line": 34,
+   "start": 183.5,
+   "end": 183.66,
+   "syllables": [
+    {
+     "text": "it",
+     "start": 183.5,
+     "end": 183.66
+    }
+   ]
+  },
+  {
+   "text": "that",
+   "line": 34,
+   "start": 184.22,
+   "end": 184.5,
+   "syllables": [
+    {
+     "text": "that",
+     "start": 184.22,
+     "end": 184.5
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 34,
+   "start": 184.92,
+   "end": 185.16,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 184.92,
+     "end": 185.16
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 34,
+   "start": 185.86,
+   "end": 186.06,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 185.86,
+     "end": 186.06
+    }
+   ]
+  },
+  {
+   "text": "from",
+   "line": 34,
+   "start": 186.16,
+   "end": 186.32,
+   "syllables": [
+    {
+     "text": "from",
+     "start": 186.16,
+     "end": 186.32
+    }
+   ]
+  },
+  {
+   "text": "me",
+   "line": 34,
+   "start": 186.44,
+   "end": 186.54,
+   "syllables": [
+    {
+     "text": "me",
+     "start": 186.44,
+     "end": 186.54
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 34,
+   "start": 187,
+   "end": 187.22,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 187,
+     "end": 187.22
+    }
+   ]
+  },
+  {
+   "text": "from",
+   "line": 34,
+   "start": 187.32,
+   "end": 187.48,
+   "syllables": [
+    {
+     "text": "from",
+     "start": 187.32,
+     "end": 187.48
+    }
+   ]
+  },
+  {
+   "text": "me",
+   "line": 34,
+   "start": 187.64,
+   "end": 187.74,
+   "syllables": [
+    {
+     "text": "me",
+     "start": 187.64,
+     "end": 187.74
+    }
+   ]
+  },
+  {
+   "text": "what",
+   "line": 35,
+   "start": 188.98,
+   "end": 189.2,
+   "syllables": [
+    {
+     "text": "what",
+     "start": 188.98,
+     "end": 189.2
+    }
+   ]
+  },
+  {
+   "text": "is",
+   "line": 35,
+   "start": 189.3,
+   "end": 189.4,
+   "syllables": [
+    {
+     "text": "is",
+     "start": 189.3,
+     "end": 189.4
+    }
+   ]
+  },
+  {
+   "text": "it",
+   "line": 35,
+   "start": 189.88,
+   "end": 190.08,
+   "syllables": [
+    {
+     "text": "it",
+     "start": 189.88,
+     "end": 190.08
+    }
+   ]
+  },
+  {
+   "text": "that",
+   "line": 35,
+   "start": 190.62,
+   "end": 190.94,
+   "syllables": [
+    {
+     "text": "that",
+     "start": 190.62,
+     "end": 190.94
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 35,
+   "start": 191.26,
+   "end": 191.48,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 191.26,
+     "end": 191.48
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 35,
+   "start": 192.2,
+   "end": 192.42,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 192.2,
+     "end": 192.42
+    }
+   ]
+  },
+  {
+   "text": "from",
+   "line": 35,
+   "start": 192.56,
+   "end": 192.72,
+   "syllables": [
+    {
+     "text": "from",
+     "start": 192.56,
+     "end": 192.72
+    }
+   ]
+  },
+  {
+   "text": "me",
+   "line": 35,
+   "start": 192.9,
+   "end": 193,
+   "syllables": [
+    {
+     "text": "me",
+     "start": 192.9,
+     "end": 193
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 35,
+   "start": 193.44,
+   "end": 193.64,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 193.44,
+     "end": 193.64
+    }
+   ]
+  },
+  {
+   "text": "from",
+   "line": 35,
+   "start": 193.76,
+   "end": 193.92,
+   "syllables": [
+    {
+     "text": "from",
+     "start": 193.76,
+     "end": 193.92
+    }
+   ]
+  },
+  {
+   "text": "me",
+   "line": 35,
+   "start": 194.06,
+   "end": 194.14,
+   "syllables": [
+    {
+     "text": "me",
+     "start": 194.06,
+     "end": 194.14
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 36,
+   "start": 194.64,
+   "end": 194.66,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 194.64,
+     "end": 194.66
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 36,
+   "start": 194.78,
+   "end": 194.94,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 194.78,
+     "end": 194.94
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 36,
+   "start": 195.02,
+   "end": 195.1,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 195.02,
+     "end": 195.1
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 36,
+   "start": 195.18,
+   "end": 195.24,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 195.18,
+     "end": 195.24
+    }
+   ]
+  },
+  {
+   "text": "feel",
+   "line": 36,
+   "start": 195.42,
+   "end": 195.82,
+   "syllables": [
+    {
+     "text": "feel",
+     "start": 195.42,
+     "end": 195.82
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 36,
+   "start": 197.82,
+   "end": 197.84,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 197.82,
+     "end": 197.84
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 36,
+   "start": 197.96,
+   "end": 198.14,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 197.96,
+     "end": 198.14
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 36,
+   "start": 198.22,
+   "end": 198.32,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 198.22,
+     "end": 198.32
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 36,
+   "start": 198.4,
+   "end": 198.46,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 198.4,
+     "end": 198.46
+    }
+   ]
+  },
+  {
+   "text": "feel",
+   "line": 36,
+   "start": 198.7,
+   "end": 199.4,
+   "syllables": [
+    {
+     "text": "feel",
+     "start": 198.7,
+     "end": 199.4
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 37,
+   "start": 201,
+   "end": 201.02,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 201,
+     "end": 201.02
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 37,
+   "start": 201.16,
+   "end": 201.34,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 201.16,
+     "end": 201.34
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 37,
+   "start": 201.4,
+   "end": 201.5,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 201.4,
+     "end": 201.5
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 37,
+   "start": 201.56,
+   "end": 201.64,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 201.56,
+     "end": 201.64
+    }
+   ]
+  },
+  {
+   "text": "feel",
+   "line": 37,
+   "start": 201.8,
+   "end": 202.66,
+   "syllables": [
+    {
+     "text": "feel",
+     "start": 201.8,
+     "end": 202.66
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 37,
+   "start": 204.18,
+   "end": 204.2,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 204.18,
+     "end": 204.2
+    }
+   ]
+  },
+  {
+   "text": "want",
+   "line": 37,
+   "start": 204.34,
+   "end": 204.54,
+   "syllables": [
+    {
+     "text": "want",
+     "start": 204.34,
+     "end": 204.54
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 37,
+   "start": 204.6,
+   "end": 204.7,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 204.6,
+     "end": 204.7
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 37,
+   "start": 204.78,
+   "end": 204.84,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 204.78,
+     "end": 204.84
+    }
+   ]
+  },
+  {
+   "text": "feel",
+   "line": 37,
+   "start": 205,
+   "end": 206.86,
+   "syllables": [
+    {
+     "text": "feel",
+     "start": 205,
+     "end": 206.86
+    }
+   ]
+  },
+  {
+   "text": "good",
+   "line": 38,
+   "start": 208.22,
+   "end": 208.66,
+   "syllables": [
+    {
+     "text": "good",
+     "start": 208.22,
+     "end": 208.66
+    }
+   ]
+  },
+  {
+   "text": "boys",
+   "line": 38,
+   "start": 208.98,
+   "end": 209.6,
+   "syllables": [
+    {
+     "text": "boys",
+     "start": 208.98,
+     "end": 209.6
+    }
+   ]
+  },
+  {
+   "text": "go",
+   "line": 38,
+   "start": 209.84,
+   "end": 209.96,
+   "syllables": [
+    {
+     "text": "go",
+     "start": 209.84,
+     "end": 209.96
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 38,
+   "start": 210.58,
+   "end": 210.68,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 210.58,
+     "end": 210.68
+    }
+   ]
+  },
+  {
+   "text": "hide",
+   "line": 38,
+   "start": 211.44,
+   "end": 211.72,
+   "syllables": [
+    {
+     "text": "hide",
+     "start": 211.44,
+     "end": 211.72
+    }
+   ]
+  },
+  {
+   "text": "the",
+   "line": 38,
+   "start": 211.78,
+   "end": 211.86,
+   "syllables": [
+    {
+     "text": "the",
+     "start": 211.78,
+     "end": 211.86
+    }
+   ]
+  },
+  {
+   "text": "pain",
+   "line": 38,
+   "start": 211.98,
+   "end": 212.36,
+   "syllables": [
+    {
+     "text": "pain",
+     "start": 211.98,
+     "end": 212.36
+    }
+   ]
+  },
+  {
+   "text": "hide",
+   "line": 38,
+   "start": 212.62,
+   "end": 212.92,
+   "syllables": [
+    {
+     "text": "hide",
+     "start": 212.62,
+     "end": 212.92
+    }
+   ]
+  },
+  {
+   "text": "the",
+   "line": 38,
+   "start": 213,
+   "end": 213.08,
+   "syllables": [
+    {
+     "text": "the",
+     "start": 213,
+     "end": 213.08
+    }
+   ]
+  },
+  {
+   "text": "pain",
+   "line": 38,
+   "start": 213.2,
+   "end": 213.44,
+   "syllables": [
+    {
+     "text": "pain",
+     "start": 213.2,
+     "end": 213.44
+    }
+   ]
+  },
+  {
+   "text": "cause",
+   "line": 39,
+   "start": 213.58,
+   "end": 213.72,
+   "syllables": [
+    {
+     "text": "cause",
+     "start": 213.58,
+     "end": 213.72
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 39,
+   "start": 213.78,
+   "end": 213.88,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 213.78,
+     "end": 213.88
+    }
+   ]
+  },
+  {
+   "text": "won't",
+   "line": 39,
+   "start": 213.94,
+   "end": 214.12,
+   "syllables": [
+    {
+     "text": "won't",
+     "start": 213.94,
+     "end": 214.12
+    }
+   ]
+  },
+  {
+   "text": "see",
+   "line": 39,
+   "start": 214.18,
+   "end": 214.3,
+   "syllables": [
+    {
+     "text": "see",
+     "start": 214.18,
+     "end": 214.3
+    }
+   ]
+  },
+  {
+   "text": "me",
+   "line": 39,
+   "start": 214.38,
+   "end": 214.44,
+   "syllables": [
+    {
+     "text": "me",
+     "start": 214.38,
+     "end": 214.44
+    }
+   ]
+  },
+  {
+   "text": "cry",
+   "line": 39,
+   "start": 214.58,
+   "end": 214.78,
+   "syllables": [
+    {
+     "text": "cry",
+     "start": 214.58,
+     "end": 214.78
+    }
+   ]
+  },
+  {
+   "text": "when",
+   "line": 39,
+   "start": 217.18,
+   "end": 217.34,
+   "syllables": [
+    {
+     "text": "when",
+     "start": 217.18,
+     "end": 217.34
+    }
+   ]
+  },
+  {
+   "text": "i'm",
+   "line": 39,
+   "start": 217.48,
+   "end": 217.64,
+   "syllables": [
+    {
+     "text": "i'm",
+     "start": 217.48,
+     "end": 217.64
+    }
+   ]
+  },
+  {
+   "text": "done",
+   "line": 39,
+   "start": 217.8,
+   "end": 218.12,
+   "syllables": [
+    {
+     "text": "done",
+     "start": 217.8,
+     "end": 218.12
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 40,
+   "start": 219.82,
+   "end": 219.84,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 219.82,
+     "end": 219.84
+    }
+   ]
+  },
+  {
+   "text": "know",
+   "line": 40,
+   "start": 220,
+   "end": 220.2,
+   "syllables": [
+    {
+     "text": "know",
+     "start": 220,
+     "end": 220.2
+    }
+   ]
+  },
+  {
+   "text": "where",
+   "line": 40,
+   "start": 220.42,
+   "end": 220.62,
+   "syllables": [
+    {
+     "text": "where",
+     "start": 220.42,
+     "end": 220.62
+    }
+   ]
+  },
+  {
+   "text": "the",
+   "line": 40,
+   "start": 220.66,
+   "end": 220.76,
+   "syllables": [
+    {
+     "text": "the",
+     "start": 220.66,
+     "end": 220.76
+    }
+   ]
+  },
+  {
+   "text": "good",
+   "line": 40,
+   "start": 221.02,
+   "end": 221.54,
+   "syllables": [
+    {
+     "text": "good",
+     "start": 221.02,
+     "end": 221.54
+    }
+   ]
+  },
+  {
+   "text": "boys",
+   "line": 40,
+   "start": 221.8,
+   "end": 222.42,
+   "syllables": [
+    {
+     "text": "boys",
+     "start": 221.8,
+     "end": 222.42
+    }
+   ]
+  },
+  {
+   "text": "go",
+   "line": 40,
+   "start": 222.62,
+   "end": 222.74,
+   "syllables": [
+    {
+     "text": "go",
+     "start": 222.62,
+     "end": 222.74
+    }
+   ]
+  },
+  {
+   "text": "to",
+   "line": 40,
+   "start": 223.38,
+   "end": 223.5,
+   "syllables": [
+    {
+     "text": "to",
+     "start": 223.38,
+     "end": 223.5
+    }
+   ]
+  },
+  {
+   "text": "hide",
+   "line": 40,
+   "start": 224.2,
+   "end": 224.5,
+   "syllables": [
+    {
+     "text": "hide",
+     "start": 224.2,
+     "end": 224.5
+    }
+   ]
+  },
+  {
+   "text": "the",
+   "line": 40,
+   "start": 224.6,
+   "end": 224.68,
+   "syllables": [
+    {
+     "text": "the",
+     "start": 224.6,
+     "end": 224.68
+    }
+   ]
+  },
+  {
+   "text": "pain",
+   "line": 40,
+   "start": 224.78,
+   "end": 225.14,
+   "syllables": [
+    {
+     "text": "pain",
+     "start": 224.78,
+     "end": 225.14
+    }
+   ]
+  },
+  {
+   "text": "hide",
+   "line": 40,
+   "start": 225.42,
+   "end": 225.72,
+   "syllables": [
+    {
+     "text": "hide",
+     "start": 225.42,
+     "end": 225.72
+    }
+   ]
+  },
+  {
+   "text": "the",
+   "line": 40,
+   "start": 225.78,
+   "end": 225.86,
+   "syllables": [
+    {
+     "text": "the",
+     "start": 225.78,
+     "end": 225.86
+    }
+   ]
+  },
+  {
+   "text": "pain",
+   "line": 40,
+   "start": 226.02,
+   "end": 226.26,
+   "syllables": [
+    {
+     "text": "pain",
+     "start": 226.02,
+     "end": 226.26
+    }
+   ]
+  },
+  {
+   "text": "but",
+   "line": 41,
+   "start": 226.36,
+   "end": 226.48,
+   "syllables": [
+    {
+     "text": "but",
+     "start": 226.36,
+     "end": 226.48
+    }
+   ]
+  },
+  {
+   "text": "that",
+   "line": 41,
+   "start": 226.6,
+   "end": 226.74,
+   "syllables": [
+    {
+     "text": "that",
+     "start": 226.6,
+     "end": 226.74
+    }
+   ]
+  },
+  {
+   "text": "don't",
+   "line": 41,
+   "start": 226.82,
+   "end": 227.02,
+   "syllables": [
+    {
+     "text": "don't",
+     "start": 226.82,
+     "end": 227.02
+    }
+   ]
+  },
+  {
+   "text": "mean",
+   "line": 41,
+   "start": 227.08,
+   "end": 227.2,
+   "syllables": [
+    {
+     "text": "mean",
+     "start": 227.08,
+     "end": 227.2
+    }
+   ]
+  },
+  {
+   "text": "i",
+   "line": 41,
+   "start": 227.34,
+   "end": 227.36,
+   "syllables": [
+    {
+     "text": "i",
+     "start": 227.34,
+     "end": 227.36
+    }
+   ]
+  },
+  {
+   "text": "die",
+   "line": 41,
+   "start": 227.64,
+   "end": 228,
+   "syllables": [
+    {
+     "text": "die",
+     "start": 227.64,
+     "end": 228
+    }
+   ]
+  },
+  {
+   "text": "when",
+   "line": 41,
+   "start": 229.94,
+   "end": 230.1,
+   "syllables": [
+    {
+     "text": "when",
+     "start": 229.94,
+     "end": 230.1
+    }
+   ]
+  },
+  {
+   "text": "you",
+   "line": 41,
+   "start": 230.26,
+   "end": 230.38,
+   "syllables": [
+    {
+     "text": "you",
+     "start": 230.26,
+     "end": 230.38
+    }
+   ]
+  },
+  {
+   "text": "don't",
+   "line": 41,
+   "start": 230.6,
+   "end": 231.14,
+   "syllables": [
+    {
+     "text": "don't",
+     "start": 230.6,
+     "end": 231.14
+    }
+   ]
+  }
+ ]
+}

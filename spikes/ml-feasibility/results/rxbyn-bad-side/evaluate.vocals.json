@@ -1,0 +1,83 @@
+{
+  "song": "rxbyn-bad-side",
+  "source": "vocals",
+  "wordOnsets": {
+    "n": 440,
+    "meanMs": 94,
+    "medianMs": 42,
+    "p90Ms": 144,
+    "maxMs": 2760,
+    "within100": 81.1,
+    "within200": 92,
+    "within300": 95
+  },
+  "lineStarts": {
+    "n": 72,
+    "meanMs": 182,
+    "medianMs": 51,
+    "p90Ms": 197,
+    "maxMs": 2760,
+    "within100": 75,
+    "within200": 90.3,
+    "within300": 90.3
+  },
+  "worstWords": [
+    {
+      "text": "hey",
+      "line": 70,
+      "aligned": 196.38,
+      "reference": 199.14,
+      "errorMs": -2760
+    },
+    {
+      "text": "oh",
+      "line": 64,
+      "aligned": 176.78,
+      "reference": 174.557,
+      "errorMs": 2223
+    },
+    {
+      "text": "oh",
+      "line": 20,
+      "aligned": 63.4,
+      "reference": 61.24,
+      "errorMs": 2160
+    },
+    {
+      "text": "to",
+      "line": 43,
+      "aligned": 123.52,
+      "reference": 122.406,
+      "errorMs": 1114
+    },
+    {
+      "text": "be",
+      "line": 43,
+      "aligned": 123.66,
+      "reference": 122.589,
+      "errorMs": 1071
+    },
+    {
+      "text": "meant",
+      "line": 58,
+      "aligned": 162.7,
+      "reference": 163.682,
+      "errorMs": -982
+    },
+    {
+      "text": "side",
+      "line": 22,
+      "aligned": 70.34,
+      "reference": 69.453,
+      "errorMs": 887
+    },
+    {
+      "text": "meant",
+      "line": 15,
+      "aligned": 49.46,
+      "reference": 50.19,
+      "errorMs": -730
+    }
+  ],
+  "syllableOnsets": "no reference/<song>.syllables.txt yet"
+}

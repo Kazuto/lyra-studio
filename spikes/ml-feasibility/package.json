@@ -1,0 +1,23 @@
+{
+  "name": "lyra-ml-feasibility-spike",
+  "private": true,
+  "type": "module",
+  "description": "M0: can Demucs separation and CTC syllable alignment run in onnxruntime-node?",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "fetch": "bash scripts/fetch-assets.sh",
+    "separate": "node src/separate.ts",
+    "align": "node src/align.ts",
+    "evaluate": "node src/evaluate.ts",
+    "electron-check": "electron electron-check/main.mjs"
+  },
+  "dependencies": {
+    "demucs-web": "1.0.2",
+    "hyphen": "1.14.1",
+    "onnxruntime-node": "1.31.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "electron": "45.6.1"
+  }
+}

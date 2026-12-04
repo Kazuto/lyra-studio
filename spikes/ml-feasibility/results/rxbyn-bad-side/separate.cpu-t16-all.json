@@ -1,0 +1,18 @@
+{
+  "song": "rxbyn-bad-side",
+  "ep": "cpu",
+  "threads": 16,
+  "opt": "all",
+  "arena": false,
+  "normalize": true,
+  "durationSec": 216.55523809523808,
+  "sessionCreateMs": 296,
+  "separateMs": 84830,
+  "realTimeFactor": 0.392,
+  "segments": 38,
+  "segmentMs": {
+    "median": 2242,
+    "max": 2368
+  },
+  "maxRssMb": 3450
+}

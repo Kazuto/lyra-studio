@@ -1,0 +1,27 @@
+# Reference-only Python environment for M0: PyTorch htdemucs for parity checks,
+# torchaudio's forced_align as an oracle, and fallback wav2vec2 ONNX exports.
+[project]
+name = "lyra-m0-reference"
+version = "0"
+requires-python = "==3.12.*"
+dependencies = [
+  "torch==2.4.*",
+  "torchaudio==2.4.*",
+  "demucs==4.0.1",
+  "numpy<2",
+  "soundfile",
+  "transformers==4.46.*",
+  "onnx",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchaudio = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

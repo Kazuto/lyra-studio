@@ -1,0 +1,45 @@
+// Per-machine preferences (not per project): tap calibration and the time-stretch engine.
+import { app } from 'electron';
+import { readFile, rename, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { DEFAULT_SETTINGS, type AppSettings } from '../shared/ipc-contract';
+
+let cached: AppSettings | null = null;
+
+function settingsFile(): string {
+  return join(app.getPath('userData'), 'settings.json');
+}
+
+export async function getSettings(): Promise<AppSettings> {
+  if (!cached) {
+    try {
+      cached = sanitize(JSON.parse(await readFile(settingsFile(), 'utf8')), DEFAULT_SETTINGS);
+    } catch {
+      cached = { ...DEFAULT_SETTINGS };
+    }
+  }
+  return cached;
+}
+
+export async function updateSettings(patch: unknown): Promise<AppSettings> {
+  const next = sanitize(patch, await getSettings());
+  const tmp = `${settingsFile()}.tmp`;
+  await writeFile(tmp, `${JSON.stringify(next, null, 2)}\n`);
+  await rename(tmp, settingsFile());
+  cached = next;
+  return next;
+}
+
+/** Takes valid fields from untrusted input, falling back to `base`. */
+export function sanitize(input: unknown, base: AppSettings): AppSettings {
+  const o = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>;
+  const calibrationMs = o['calibrationMs'];
+  const stretchEngine = o['stretchEngine'];
+  return {
+    calibrationMs:
+      typeof calibrationMs === 'number' && Number.isFinite(calibrationMs) && Math.abs(calibrationMs) <= 1000
+        ? Math.round(calibrationMs)
+        : base.calibrationMs,
+    stretchEngine: stretchEngine === 'finer' || stretchEngine === 'faster' ? stretchEngine : base.stretchEngine,
+  };
+}

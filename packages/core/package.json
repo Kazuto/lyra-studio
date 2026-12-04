@@ -1,0 +1,21 @@
+{
+  "name": "@lyra/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "description": "Project model, commands and undo, paging and syllabification. No UI, DOM or Node dependencies.",
+  "license": "GPL-3.0-or-later",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "hyphen": "1.14.1",
+    "immer": "11.2.14",
+    "nanoid": "^6.0.2",
+    "zod": "^4.6.7"
+  }
+}

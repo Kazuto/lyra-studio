@@ -1,0 +1,18 @@
+{
+  "song": "cortez-feel",
+  "ep": "cpu",
+  "threads": 16,
+  "opt": "all",
+  "arena": false,
+  "normalize": true,
+  "durationSec": 240.56163265306122,
+  "sessionCreateMs": 289,
+  "separateMs": 94873,
+  "realTimeFactor": 0.394,
+  "segments": 42,
+  "segmentMs": {
+    "median": 2244,
+    "max": 2405
+  },
+  "maxRssMb": 3493
+}

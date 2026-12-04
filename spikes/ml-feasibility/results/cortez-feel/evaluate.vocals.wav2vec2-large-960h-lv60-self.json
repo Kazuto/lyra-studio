@@ -1,0 +1,84 @@
+{
+  "song": "cortez-feel",
+  "source": "vocals",
+  "model": "wav2vec2-large-960h-lv60-self",
+  "wordOnsets": {
+    "n": 355,
+    "meanMs": 71,
+    "medianMs": 60,
+    "p90Ms": 144,
+    "maxMs": 259,
+    "within100": 74.1,
+    "within200": 98.3,
+    "within300": 100
+  },
+  "lineStarts": {
+    "n": 42,
+    "meanMs": 67,
+    "medianMs": 45,
+    "p90Ms": 163,
+    "maxMs": 223,
+    "within100": 73.8,
+    "within200": 97.6,
+    "within300": 100
+  },
+  "worstWords": [
+    {
+      "text": "over",
+      "line": 1,
+      "aligned": 27.84,
+      "reference": 27.581,
+      "errorMs": 259
+    },
+    {
+      "text": "feel",
+      "line": 36,
+      "aligned": 198.7,
+      "reference": 198.46,
+      "errorMs": 240
+    },
+    {
+      "text": "i",
+      "line": 4,
+      "aligned": 35.48,
+      "reference": 35.257,
+      "errorMs": 223
+    },
+    {
+      "text": "you",
+      "line": 34,
+      "aligned": 184.92,
+      "reference": 184.707,
+      "errorMs": 213
+    },
+    {
+      "text": "i",
+      "line": 37,
+      "aligned": 204.18,
+      "reference": 203.967,
+      "errorMs": 213
+    },
+    {
+      "text": "want",
+      "line": 34,
+      "aligned": 185.86,
+      "reference": 185.648,
+      "errorMs": 212
+    },
+    {
+      "text": "yeah",
+      "line": 24,
+      "aligned": 130.76,
+      "reference": 130.561,
+      "errorMs": 199
+    },
+    {
+      "text": "i",
+      "line": 7,
+      "aligned": 47.54,
+      "reference": 47.342,
+      "errorMs": 198
+    }
+  ],
+  "syllableOnsets": "no reference/<song>.syllables.txt yet"
+}

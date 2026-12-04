@@ -1,0 +1,221 @@
+// The player: holds the song PCM and renders it, time-stretched by Rubber Band below rate 1. It
+// knows exactly which song frame each output quantum came from and reports that to SongClock.
+import { RubberBandInterface, RubberBandOption as O } from 'rubberband-wasm';
+import { PLAYER_PROCESSOR, type PlayerCommand, type PlayerOptions, type PlayerReport, type StretchEngine } from './player-protocol';
+
+// AudioWorkletGlobalScope; TypeScript ships no lib for it.
+declare const currentTime: number;
+declare const sampleRate: number;
+declare class AudioWorkletProcessor {
+  readonly port: MessagePort;
+}
+declare function registerProcessor(
+  name: string,
+  ctor: new (options: { processorOptions: PlayerOptions }) => AudioWorkletProcessor,
+): void;
+
+const QUANTUM = 128;
+const REPORT_EVERY = 8; // quanta, about 21 ms at 48 kHz
+const MAX_BLOCK = 1024; // most frames fed to Rubber Band per call
+
+/** Rubber Band in real-time mode, aligned so output frame k comes from input frame k·rate. */
+class Stretcher {
+  readonly #rb: RubberBandInterface;
+  readonly #state: number;
+  readonly #inPtrs: number;
+  readonly #outPtrs: number;
+  readonly #inBufs: [number, number];
+  readonly #outBufs: [number, number];
+  #padLeft = 0;
+  #discardLeft = 0;
+
+  constructor(rb: RubberBandInterface, sampleRate: number, engine: StretchEngine) {
+    this.#rb = rb;
+    const options =
+      O.RubberBandOptionProcessRealTime |
+      O.RubberBandOptionThreadingNever |
+      O.RubberBandOptionChannelsTogether |
+      (engine === 'finer' ? O.RubberBandOptionEngineFiner : O.RubberBandOptionEngineFaster);
+    this.#state = rb.rubberband_new(sampleRate, 2, options, 1, 1);
+    rb.rubberband_set_max_process_size(this.#state, MAX_BLOCK);
+    const alloc = () => rb.malloc(MAX_BLOCK * 4);
+    this.#inBufs = [alloc(), alloc()];
+    this.#outBufs = [alloc(), alloc()];
+    this.#inPtrs = rb.malloc(8);
+    this.#outPtrs = rb.malloc(8);
+    this.#inBufs.forEach((p, i) => rb.memWritePtr(this.#inPtrs + 4 * i, p));
+    this.#outBufs.forEach((p, i) => rb.memWritePtr(this.#outPtrs + 4 * i, p));
+  }
+
+  /** Starts a new stream at `rate` (0 < rate < 1). */
+  reset(rate: number): void {
+    const rb = this.#rb;
+    rb.rubberband_reset(this.#state);
+    rb.rubberband_set_time_ratio(this.#state, 1 / rate);
+    this.#padLeft = rb.rubberband_get_preferred_start_pad(this.#state);
+    this.#discardLeft = rb.rubberband_get_start_delay(this.#state);
+  }
+
+  /** Fills `out` with exactly `n` frames, pulling input from `read(frames, left, right)`. */
+  render(n: number, outL: Float32Array, outR: Float32Array, read: (l: Float32Array, r: Float32Array) => void): void {
+    const rb = this.#rb;
+    let written = 0;
+    let starved = 0;
+    while (written < n) {
+      const available = rb.rubberband_available(this.#state);
+      if (available <= 0) {
+        // Never block the audio thread: give up on this quantum (silence) if no output comes.
+        if (++starved > 64) break;
+        this.#feed(read);
+        continue;
+      }
+      const want = Math.min(available, MAX_BLOCK, this.#discardLeft > 0 ? this.#discardLeft : n - written);
+      const got = rb.rubberband_retrieve(this.#state, this.#outPtrs, want);
+      if (this.#discardLeft > 0) {
+        this.#discardLeft -= got;
+        continue;
+      }
+      outL.set(rb.memReadF32(this.#outBufs[0], got), written);
+      outR.set(rb.memReadF32(this.#outBufs[1], got), written);
+      written += got;
+    }
+  }
+
+  #feed(read: (l: Float32Array, r: Float32Array) => void): void {
+    const rb = this.#rb;
+    const required = rb.rubberband_get_samples_required(this.#state);
+    const frames = Math.min(MAX_BLOCK, Math.max(required, QUANTUM));
+    const l = new Float32Array(frames);
+    const r = new Float32Array(frames);
+    const pad = Math.min(this.#padLeft, frames);
+    this.#padLeft -= pad;
+    if (pad < frames) read(l.subarray(pad), r.subarray(pad));
+    rb.memWrite(this.#inBufs[0], l);
+    rb.memWrite(this.#inBufs[1], r);
+    rb.rubberband_process(this.#state, this.#inPtrs, frames, 0);
+  }
+}
+
+class Player extends AudioWorkletProcessor {
+  #left: Float32Array = new Float32Array(0);
+  #right: Float32Array = new Float32Array(0);
+  #playing = false;
+  #rate = 1;
+  /** Song frame where the current stream started, and output frames emitted since. */
+  #startFrame = 0;
+  #emitted = 0;
+  /** Next song frame to feed into the stretcher. */
+  #feedFrame = 0;
+  #quanta = 0;
+  #reportNow = true;
+  #rb: RubberBandInterface | null = null;
+  #engine: StretchEngine;
+  #stretcher: Stretcher | null = null;
+
+  constructor(options: { processorOptions: PlayerOptions }) {
+    super();
+    this.#engine = options.processorOptions.engine;
+    this.port.onmessage = (e: MessageEvent<PlayerCommand>) => this.#command(e.data);
+    WebAssembly.compile(options.processorOptions.wasm)
+      .then((module) => RubberBandInterface.initialize(module))
+      .then((rb) => {
+        this.#rb = rb;
+        if (this.#rate < 1) this.#restart(this.#songFrame);
+        this.#post({ type: 'ready' });
+      })
+      .catch((error: unknown) => this.#post({ type: 'error', message: `Rubber Band failed to load: ${String(error)}` }));
+  }
+
+  get #songFrame(): number {
+    return this.#startFrame + this.#emitted * this.#rate;
+  }
+
+  #command(c: PlayerCommand): void {
+    switch (c.type) {
+      case 'load':
+        this.#left = c.left;
+        this.#right = c.right;
+        this.#playing = false;
+        this.#restart(0);
+        this.#post({ type: 'loaded', frames: c.left.length });
+        break;
+      case 'play':
+        this.#restart(c.frame);
+        this.#playing = true;
+        break;
+      case 'pause':
+        this.#restart(this.#songFrame);
+        this.#playing = false;
+        break;
+      case 'seek':
+        this.#restart(c.frame);
+        break;
+      case 'rate':
+        this.#rate = Math.min(1, Math.max(0.1, c.rate));
+        this.#restart(this.#songFrame);
+        break;
+      case 'engine':
+        this.#engine = c.engine;
+        this.#stretcher = null;
+        this.#restart(this.#songFrame);
+        break;
+    }
+    this.#reportNow = true;
+    this.#post({ type: 'ack', command: c.type });
+  }
+
+  #restart(frame: number): void {
+    this.#startFrame = Math.max(0, Math.min(Math.round(frame), this.#left.length));
+    this.#feedFrame = this.#startFrame;
+    this.#emitted = 0;
+    if (this.#rate < 1 && this.#rb) {
+      this.#stretcher ??= new Stretcher(this.#rb, sampleRate, this.#engine);
+      this.#stretcher.reset(this.#rate);
+    }
+  }
+
+  #read = (l: Float32Array, r: Float32Array): void => {
+    const from = Math.min(this.#feedFrame, this.#left.length);
+    const to = Math.min(from + l.length, this.#left.length);
+    l.set(this.#left.subarray(from, to));
+    r.set(this.#right.subarray(from, to));
+    this.#feedFrame += l.length;
+  };
+
+  process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
+    const [outL, outR] = outputs[0] as [Float32Array, Float32Array];
+    if (this.#playing && this.#songFrame >= this.#left.length) {
+      this.#playing = false;
+      this.#restart(this.#left.length);
+      this.#reportNow = true;
+      this.#post({ type: 'ended' });
+    }
+    // Report before rendering: `currentTime` is this quantum's start, which is where #songFrame is.
+    if (this.#reportNow || this.#quanta % REPORT_EVERY === 0) {
+      this.#report();
+      this.#reportNow = false;
+    }
+    this.#quanta++;
+    if (this.#playing) {
+      if (this.#rate === 1) {
+        this.#read(outL, outR);
+        this.#emitted += outL.length;
+      } else if (this.#stretcher) {
+        this.#stretcher.render(outL.length, outL, outR, this.#read);
+        this.#emitted += outL.length;
+      }
+      // Stretching before Rubber Band has loaded: stay silent and hold position.
+    }
+    return true;
+  }
+
+  #report(): void {
+    this.#post({ type: 'clock', contextTime: currentTime, songFrame: this.#songFrame, rate: this.#rate, playing: this.#playing });
+  }
+
+  #post(report: PlayerReport): void {
+    this.port.postMessage(report);
+  }
+}
+
+registerProcessor(PLAYER_PROCESSOR, Player);
