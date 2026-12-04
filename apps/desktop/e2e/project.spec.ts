@@ -10,20 +10,20 @@ async function setTitle(page: import('@playwright/test').Page, title: string): P
 }
 
 test('create → edit → close → reopen keeps every byte', async () => {
-  const dir = await tempDir();
-  const folder = join(dir, 'My Song.lyra');
-
   const first = await launch();
-  await stubDialogs(first.app, { save: join(dir, 'My Song') });
   await first.page.getByRole('button', { name: 'New project…' }).click();
-  await expect(first.page.getByLabel('Title')).toHaveValue('My Song');
+  await expect(first.page.getByLabel('Title')).toHaveValue('');
   await setTitle(first.page, 'Autosaved');
-  await expect(first.page.locator('.save-state')).toHaveText('saved', { timeout: 5000 });
-  expect(JSON.parse(await readFile(join(folder, 'project.json'), 'utf8')).meta.title).toBe('Autosaved');
+  await expect(first.page.locator('.save-state')).toHaveText('Saved', { timeout: 5000 });
+  const untitled = join(first.projects, 'Untitled.lyra');
+  expect(JSON.parse(await readFile(join(untitled, 'project.json'), 'utf8')).meta.title).toBe('Autosaved');
 
-  // An edit right before closing is flushed by the before-close handshake, not the debounce.
+  // An edit right before closing is flushed by the before-close handshake, not the debounce; the
+  // new project's folder is named after it then, as leaving the wizard's step would.
   await setTitle(first.page, 'Flushed on close');
   await first.app.close();
+  const folder = join(first.projects, 'Flushed on close.lyra');
+  expect(await readdir(first.projects)).toEqual(['Flushed on close.lyra']);
   const saved = await readFile(join(folder, 'project.json'), 'utf8');
   expect(JSON.parse(saved).meta.title).toBe('Flushed on close');
 
@@ -33,7 +33,7 @@ test('create → edit → close → reopen keeps every byte', async () => {
   await expect(second.page.getByLabel('Title')).toHaveValue('Flushed on close');
   await second.app.close();
   expect(await readFile(join(folder, 'project.json'), 'utf8')).toBe(saved);
-  await rm(dir, { recursive: true, force: true });
+  await rm(first.projects, { recursive: true, force: true });
 });
 
 test('import decodes a 3.5 minute song quickly; cache/ regenerates; lyra-media is scoped', async () => {
@@ -41,10 +41,9 @@ test('import decodes a 3.5 minute song quickly; cache/ regenerates; lyra-media i
   const song = join(dir, 'long tone.mp3');
   makeTone(song, 210);
 
-  const { app, page } = await launch();
-  await stubDialogs(app, { save: join(dir, 'Import'), open: song });
+  const { app, page, projects } = await launch();
+  await stubDialogs(app, { open: song });
   await page.getByRole('button', { name: 'New project…' }).click();
-  await expect(page.getByLabel('Title')).toHaveValue('Import');
 
   const started = Date.now();
   await page.getByRole('button', { name: 'Import song…' }).click();
@@ -53,7 +52,7 @@ test('import decodes a 3.5 minute song quickly; cache/ regenerates; lyra-media i
   console.log(`import + decode of 3.5 min: ${elapsed} ms`);
   expect(elapsed).toBeLessThan(3000);
 
-  const folder = join(dir, 'Import.lyra');
+  const folder = join(projects, 'Untitled.lyra');
   const cached = await readdir(join(folder, 'cache'));
   expect(cached.filter((f) => f.endsWith('.pcm') || f.endsWith('.peaks'))).toHaveLength(2);
 
@@ -89,5 +88,5 @@ test('import decodes a 3.5 minute song quickly; cache/ regenerates; lyra-media i
   expect((await readdir(join(folder, 'cache'))).length).toBe(2);
 
   await app.close();
-  await rm(dir, { recursive: true, force: true });
+  await Promise.all([dir, projects].map((d) => rm(d, { recursive: true, force: true })));
 });

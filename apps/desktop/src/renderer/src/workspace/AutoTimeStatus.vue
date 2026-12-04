@@ -3,6 +3,8 @@
 import { computed } from 'vue';
 import { useAutoTimingStore } from '../stores/autoTiming';
 
+/** `counts`: whether to show how many syllables were timed and flagged (the wizard shows them itself). */
+const { counts = true } = defineProps<{ counts?: boolean }>();
 const auto = useAutoTimingStore();
 const PHASES = { decoding: 'Preparing the audio', 'loading-model': 'Loading the model', emissions: 'Listening', aligning: 'Placing the syllables' };
 const label = computed(() => (auto.progress ? PHASES[auto.progress.phase] : 'Starting'));
@@ -16,12 +18,15 @@ const percent = computed(() => {
   <div class="status" aria-live="polite">
     <template v-if="auto.running">
       <progress :value="auto.progress?.done ?? 0" :max="auto.progress?.total || 1"></progress>
-      <span class="muted" data-testid="auto-time-progress">{{ label }}…{{ percent }}</span>
+      <span class="hint" data-testid="auto-time-progress">{{ label }}…{{ percent }}</span>
       <button @click="auto.cancel()">Cancel</button>
     </template>
     <p v-else-if="auto.error" class="error">Automatic timing failed: {{ auto.error }}</p>
-    <div v-else-if="auto.summary" data-testid="auto-time-summary">
-      <p>
+    <div
+      v-else-if="auto.summary && (counts || auto.summary.changed || auto.summary.failures.length)"
+      data-testid="auto-time-summary"
+    >
+      <p v-if="counts">
         {{ auto.summary.timed }} syllables timed<template v-if="auto.summary.flagged">
           · {{ auto.summary.flagged }} flagged for review</template
         >.
@@ -41,18 +46,21 @@ const percent = computed(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
-  min-height: 2rem;
+  gap: 8px 16px;
+}
+.status:empty {
+  display: none;
 }
 progress {
   flex: 1;
 }
-p {
-  margin: 0.25rem 0;
+p + p,
+p + ul {
+  margin-top: 4px;
 }
 .failures {
-  margin: 0.25rem 0;
-  padding-left: 1.25rem;
-  color: var(--warning);
+  margin: 0;
+  padding-left: 20px;
+  color: var(--color-warning);
 }
 </style>

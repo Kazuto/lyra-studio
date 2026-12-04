@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { PhSparkle } from '@phosphor-icons/vue';
 import { linesOfSelection } from '@lyra/core';
 import { formatDuration } from '../format';
 import { useAutoTimingStore, type AudioSource } from '../stores/autoTiming';
@@ -59,13 +60,13 @@ defineExpose({ open });
         Untimed syllables
       </label>
     </div>
-    <p class="muted" data-testid="auto-time-range">{{ description }}</p>
+    <p class="hint" data-testid="auto-time-range">{{ description }}</p>
     <AutoTimeOptions v-model:source="source" />
     <AutoTimeStatus class="status" />
     <footer>
       <button @click="dialog?.close()">Close</button>
       <button class="primary" :disabled="!canRun" @click="ui.run(() => auto.run(target === 'lines' ? lineTarget : 'untimed', source))">
-        Time automatically
+        <PhSparkle />Time automatically
       </button>
     </footer>
   </dialog>
@@ -74,26 +75,18 @@ defineExpose({ open });
 <style scoped>
 .auto-time {
   width: min(36rem, 90vw);
-  background: var(--bg-raised);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1.25rem 1.5rem;
-}
-.auto-time::backdrop {
-  background: rgb(0 0 0 / 0.55);
 }
 .target {
   display: flex;
-  gap: 1.5rem;
+  gap: 20px;
+  margin-bottom: 8px;
+}
+.target label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .status {
-  margin-top: 0.75rem;
-}
-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 1.25rem;
+  margin-top: 12px;
 }
 </style>

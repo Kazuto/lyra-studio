@@ -6,7 +6,7 @@ import { findModel, modelBytes, MODELS, type ModelInfo } from '@lyra/ml';
 import { installModel, isInstalled, modelDir } from '@lyra/ml/install';
 import { IPC, type DownloadResult, type ModelState } from '../../shared/ipc-contract';
 import { handle } from '../ipc-handle';
-import { windowProject } from '../session';
+import { settledWindowProject, windowProject } from '../session';
 import { ALIGN_CACHE_DIR, cancelAlignJob, runAlignJob, validateAlignRequest } from './align-job';
 import { mlStatus } from './ml-host';
 
@@ -107,7 +107,7 @@ export function registerMlIpc(): void {
   });
   handle(IPC.mlSaveFlags, async (event, json: unknown) => {
     if (typeof json !== 'string') throw new TypeError('flags must be a JSON string');
-    const file = flagsPath(windowProject(event.sender.id).folder);
+    const file = flagsPath((await settledWindowProject(event.sender.id)).folder);
     await mkdir(join(file, '..'), { recursive: true });
     await writeFile(`${file}.tmp`, json);
     await rename(`${file}.tmp`, file);

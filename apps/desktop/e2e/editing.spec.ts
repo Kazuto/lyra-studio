@@ -14,7 +14,7 @@ async function timedProject(): Promise<{ launched: LaunchedApp; folder: string; 
 }
 
 async function saved(page: Page, folder: string): Promise<string[]> {
-  await expect(page.locator('.save-state')).toHaveText('saved', { timeout: 5000 });
+  await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 5000 });
   return (await savedSyllables(folder)).map((s) => `${s.text} ${s.start ?? '-'}-${s.end ?? '-'}`);
 }
 
@@ -28,9 +28,10 @@ test('clicking the waveform while paused moves the playhead', async () => {
     const dpr = c.width / c.getBoundingClientRect().width;
     return [...c.getContext('2d')!.getImageData(Math.round(400 * dpr), Math.round(3 * dpr), 1, 1).data];
   });
-  // --accent is #7c9cff.
-  expect(playhead[2]).toBeGreaterThan(220);
-  expect(playhead[0]).toBeLessThan(160);
+  // The playhead's head is --color-accent, #9184d9.
+  expect(playhead[2]).toBeGreaterThan(200);
+  expect(playhead[0]).toBeLessThan(170);
+  expect(playhead[1]).toBeLessThan(150);
   await app.close();
   await rm(dir, { recursive: true, force: true });
 });
@@ -72,9 +73,9 @@ test('editing one word of the lyrics only clears that word', async () => {
     asked = d.message();
     void d.accept();
   });
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Start timing' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Open in editor' }).click();
   expect(asked).toContain('1 timed syllable loses its timing');
   expect(await saved(page, folder)).toEqual(['one 1000-1500', 'two 1500-2000', 'tree ---', 'four 2500-3000']);
   await app.close();
@@ -84,7 +85,7 @@ test('editing one word of the lyrics only clears that word', async () => {
 test('during calibration, Enter taps instead of starting playback or tapping', async () => {
   const { launched, dir } = await timedProject();
   const { app, page } = launched;
-  await page.getByRole('button', { name: 'Calibrate…' }).click();
+  await page.getByRole('button', { name: 'Tap calibration' }).click();
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('button', { name: 'Tap! (0)' })).toBeVisible();
   for (let i = 0; i < 3; i++) {
@@ -92,7 +93,7 @@ test('during calibration, Enter taps instead of starting playback or tapping', a
     await page.waitForTimeout(150);
   }
   await expect(page.getByRole('button', { name: 'Tap! (3)' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Stop tapping (Esc)' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Stop tapping' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
   await app.close();

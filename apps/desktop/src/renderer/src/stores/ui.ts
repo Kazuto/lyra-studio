@@ -1,8 +1,12 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 
+/** The workspace's tabs: timing the lyrics, and exporting the video. */
+export type WorkspaceTab = 'edit' | 'render';
+
 export const useUiStore = defineStore('ui', () => {
   const error = ref<string | null>(null);
+  const tab = ref<WorkspaceTab>('edit');
 
   /** Runs a user action, showing any failure in the error banner instead of losing it. */
   async function run(action: () => unknown): Promise<void> {
@@ -14,5 +18,5 @@ export const useUiStore = defineStore('ui', () => {
     }
   }
 
-  return { error, run };
+  return { error, tab, run };
 });

@@ -35,9 +35,9 @@ test('export: 10 s at 720p30 gives H.264/AAC in BT.709 with the sung part in the
 
   const out = join(dir, 'out.mp4');
   await stubDialogs(app, { save: out });
-  await page.getByRole('button', { name: 'Export video…' }).click();
-  await page.getByLabel('Resolution').selectOption('720p');
-  await page.getByLabel('Frame rate').selectOption('30');
+  await page.getByRole('button', { name: 'Export MP4' }).click();
+  await page.getByRole('radiogroup', { name: 'Resolution' }).getByRole('radio', { name: '720p', exact: true }).check();
+  await page.getByRole('radiogroup', { name: 'Frame rate' }).getByRole('radio', { name: '30', exact: true }).check();
   await page.getByRole('button', { name: 'Export…' }).click();
   await expect(page.getByTestId('export-done')).toBeVisible({ timeout: 60_000 });
   console.log('export:', await page.getByTestId('export-done').textContent());
@@ -86,8 +86,8 @@ test('export: cancelling stops ffmpeg and leaves no file behind', async () => {
   const { app, page } = await retimeAndReopen(first, folder, 500);
 
   await stubDialogs(app, { save: join(dir, 'cancelled.mp4') });
-  await page.getByRole('button', { name: 'Export video…' }).click();
-  await page.getByLabel('Frame rate').selectOption('60');
+  await page.getByRole('button', { name: 'Export MP4' }).click();
+  await page.getByRole('radiogroup', { name: 'Frame rate' }).getByRole('radio', { name: '60', exact: true }).check();
   await page.getByRole('button', { name: 'Export…' }).click();
   await expect(page.getByTestId('export-progress')).toContainText('real time', { timeout: 30_000 });
   await page.getByRole('button', { name: 'Cancel export' }).click();

@@ -2,10 +2,14 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { PRODUCT_NAME } from '@lyra/core';
 import type { OpenedProject } from '../../shared/ipc-contract';
+import type { MenuAction } from './AppMenu.vue';
 import StartScreen from './StartScreen.vue';
+import TopBar from './TopBar.vue';
 import { useAudioStore } from './stores/audio';
 import { useAutoTimingStore } from './stores/autoTiming';
+import { useExportStore } from './stores/export';
 import { useProjectStore } from './stores/project';
+import { useTappingStore } from './stores/tapping';
 import { useTransportStore } from './stores/transport';
 import { useUiStore } from './stores/ui';
 import WizardView, { type WizardStep } from './wizard/WizardView.vue';
@@ -16,24 +20,81 @@ const audio = useAudioStore();
 const ui = useUiStore();
 const transport = useTransportStore();
 const autoTiming = useAutoTimingStore();
+const exporter = useExportStore();
+const tapping = useTappingStore();
+const wizard = ref<InstanceType<typeof WizardView> | null>(null);
 const mode = ref<'wizard' | 'workspace'>('wizard');
 const wizardStep = ref<WizardStep>('audio');
+/** Counts the wizard's openings, so each one starts afresh at `wizardStep`. */
+const wizardRun = ref(0);
+/** Whether the wizard was opened on a project the editor can already show (so it can be closed). */
+const wizardClosable = ref(false);
 
-function onOpened(opened: OpenedProject): Promise<void> {
+/** Shows a project main just opened. */
+/** From the wizard: the project keeps the folder name it has now. */
+function openEditor(): void {
+  project.naming = false;
+  mode.value = 'workspace';
+}
+
+async function show(opened: OpenedProject, created: boolean): Promise<void> {
+  project.load(opened, created);
+  const doc = project.doc!;
+  const ready = doc.audio.original !== null && doc.lines.length > 0;
+  mode.value = ready ? 'workspace' : 'wizard';
+  ui.tab = 'edit';
+  wizardStep.value = doc.audio.original ? 'lyrics' : 'audio';
+  wizardRun.value++;
+  wizardClosable.value = false;
+  if (opened.recoveredFromBackup) ui.error = 'project.json was damaged; the previous save was restored.';
+  await Promise.all([audio.loadFor(doc), autoTiming.loadFlags()]);
+}
+
+/**
+ * Finishes with the open project before another one replaces it or the start screen shows: applies
+ * the wizard's lyrics and saves. False if it has to stay open; a failed save throws.
+ */
+async function leaveProject(): Promise<boolean> {
+  if (!project.doc) return true;
+  if (tapping.active || exporter.running || autoTiming.running) {
+    ui.error = 'Stop tapping, the export or the automatic timing first.';
+    return false;
+  }
+  // The lyrics step applies its text only when it is left.
+  if (mode.value === 'wizard' && wizard.value && !(await wizard.value.leave())) return false;
+  transport.pause();
+  // Before main switches the window to another project, so no save of this one is left to make.
+  await project.flush();
+  if (project.saveState === 'error') throw new Error(`The project could not be saved, so it stays open: ${project.saveError}`);
+  return true;
+}
+
+const OPENERS = {
+  new: () => window.lyra.project.create(),
+  open: () => window.lyra.project.open(),
+};
+
+/** New, open or close a project: from the menu, the start screen or their shortcuts. */
+function onMenu(action: MenuAction): Promise<void> {
   return ui.run(async () => {
-    await project.flush();
-    project.load(opened);
-    const doc = project.doc!;
-    const ready = doc.audio.original !== null && doc.lines.length > 0;
-    mode.value = ready ? 'workspace' : 'wizard';
-    wizardStep.value = doc.audio.original ? 'lyrics' : 'audio';
-    if (opened.recoveredFromBackup) ui.error = 'project.json was damaged; the previous save was restored.';
-    await Promise.all([audio.loadFor(doc), autoTiming.loadFlags()]);
+    if (!(await leaveProject())) return;
+    if (action.kind === 'close') {
+      project.close();
+      audio.clear();
+      exporter.result = null;
+      await window.lyra.project.close();
+      return;
+    }
+    const opened = await (action.kind === 'recent' ? window.lyra.project.openRecent(action.folder) : OPENERS[action.kind]());
+    if (!opened) return;
+    await show(opened, action.kind === 'new');
   });
 }
 
 function editLyrics(): void {
   wizardStep.value = 'lyrics';
+  wizardRun.value++;
+  wizardClosable.value = true;
   mode.value = 'wizard';
 }
 
@@ -53,9 +114,19 @@ watch(
   { immediate: true },
 );
 
+const MENU_KEYS: Record<string, MenuAction> = { n: { kind: 'new' }, o: { kind: 'open' }, w: { kind: 'close' } };
+
 function onKey(e: KeyboardEvent): void {
-  if (!(e.ctrlKey || e.metaKey) || (e.target as HTMLElement).closest('input, textarea, select')) return;
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
   const key = e.key.toLowerCase();
+  const menuAction = e.shiftKey ? undefined : MENU_KEYS[key];
+  // Not behind an open dialog, and closing needs something to close.
+  if (menuAction && !document.querySelector('dialog[open]') && (menuAction.kind !== 'close' || project.doc)) {
+    e.preventDefault();
+    void onMenu(menuAction);
+    return;
+  }
+  if ((e.target as HTMLElement).closest('input, textarea, select')) return;
   if (key === 'z' && !e.shiftKey) project.undo();
   else if (key === 'y' || (key === 'z' && e.shiftKey)) project.redo();
   else return;
@@ -66,46 +137,40 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 </script>
 
 <template>
-  <StartScreen v-if="!project.doc" @opened="onOpened" />
-  <template v-else>
-    <header class="app-bar">
-      <strong>{{ project.doc.meta.title || project.name }}</strong>
-      <span class="muted">{{ project.doc.meta.artist }}</span>
-      <span class="spacer"></span>
-      <span class="save-state muted" :data-state="project.saveState">{{ project.saveState }}</span>
-      <button :disabled="!project.canUndo" :title="project.undoLabel" @click="project.undo()">Undo</button>
-      <button :disabled="!project.canRedo" :title="project.redoLabel" @click="project.redo()">Redo</button>
-    </header>
-    <WizardView v-if="mode === 'wizard'" :key="wizardStep" :initial-step="wizardStep" @done="mode = 'workspace'" />
-    <WorkspaceView v-else @edit-lyrics="editLyrics" />
-  </template>
+  <div class="app">
+    <TopBar :workspace="project.doc !== null && mode === 'workspace'" @edit-lyrics="editLyrics" @menu="onMenu" />
+    <StartScreen v-if="!project.doc" @pick="onMenu" />
+    <WizardView
+      v-else-if="mode === 'wizard'"
+      ref="wizard"
+      :key="wizardRun"
+      :initial-step="wizardStep"
+      :closable="wizardClosable"
+      @done="openEditor"
+    />
+    <WorkspaceView v-else />
+  </div>
   <p v-if="ui.error" class="banner error" role="alert">{{ ui.error }}</p>
   <p v-if="project.saveError" class="banner error" role="alert">Autosave failed: {{ project.saveError }}</p>
 </template>
 
 <style scoped>
-.app-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 1rem;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-raised);
-}
-.spacer {
-  flex: 1;
-}
-.save-state[data-state='error'] {
-  color: var(--danger);
+.app {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100vh;
 }
 .banner {
   position: fixed;
-  bottom: 1rem;
+  bottom: 16px;
   left: 50%;
+  max-width: min(40rem, 90vw);
   transform: translateX(-50%);
-  background: var(--bg-raised);
-  border: 1px solid var(--danger);
-  border-radius: var(--radius);
-  padding: 0.5rem 1rem;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow:
+    inset 0 0 0 1px var(--color-danger),
+    0 6px 18px rgb(0 0 0 / 0.55);
 }
 </style>

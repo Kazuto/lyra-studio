@@ -6,7 +6,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { AlignRequest } from '../src/shared/ipc-contract';
-import { ffmpegBin, launch, savedSyllables, setupProject, stubDialogs, tempDir } from './app';
+import { ffmpegBin, launch, newProject, savedSyllables, setupProject, tempDir } from './app';
 
 const TINY = join(__dirname, '../../../packages/ml/test/fixtures/tiny-ctc');
 const MODEL_URL = 'https://huggingface.co/lyra-test/tiny-ctc/resolve/main';
@@ -139,28 +139,25 @@ test('ml: the wizard times the song; the workspace re-times a line between its n
   test.setTimeout(60_000);
   const dir = await tempDir();
   const { server, env } = await serveTinyModel(dir);
-  const { app, page } = await launch(env);
+  const launched = await launch(env);
+  const { app, page } = launched;
   const song = join(dir, 'bursts.wav');
   makeBursts(song, [1, 2, 3, 4], 6);
-  const folder = join(dir, 'Song.lyra');
 
-  await stubDialogs(app, { save: folder, open: song });
-  await page.getByRole('button', { name: 'New project…' }).click();
-  await page.getByRole('button', { name: 'Import song…' }).click();
-  await expect(page.getByTestId('song-info')).toBeVisible();
+  const folder = await newProject(launched, { dir, name: 'Song', song });
   await page.getByTestId('stem-vocals').getByRole('button', { name: 'Add…' }).click();
   await expect(page.getByTestId('stem-vocals')).toContainText('bursts.wav');
-  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Lyrics').fill('la la\nla la');
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
 
   await expect(page.getByRole('combobox', { name: /^Listen to/ })).toHaveValue('vocals');
   await page.getByRole('combobox', { name: /^Model/ }).selectOption('tiny-test');
   await page.getByRole('button', { name: 'Download model' }).click();
   await page.getByRole('button', { name: 'Time automatically' }).click();
-  await expect(page.getByTestId('auto-time-summary')).toContainText('4 syllables timed');
-  await page.getByRole('button', { name: 'Start timing' }).click();
+  await expect(page.getByTestId('draft-summary')).toContainText('4 syllables placed');
+  await page.getByRole('button', { name: 'Open in editor' }).click();
 
   const starts = async () => (await savedSyllables(folder)).map((s) => s.start);
   const near = (expected: (number | null)[]) => (actual: (number | null)[]) =>
@@ -172,7 +169,7 @@ test('ml: the wizard times the song; the workspace re-times a line between its n
   await page.locator('.syl').nth(2).click();
   await page.keyboard.press('Delete');
   await expect.poll(async () => (await starts())[2]).toBeNull();
-  await page.getByRole('button', { name: 'Auto-time…' }).click();
+  await page.getByRole('button', { name: 'Auto-time lines…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Automatic timing' });
   await expect(dialog.getByTestId('auto-time-range')).toContainText(`Times 2 syllables between 0:0${(timed[1]!.end! / 1000).toFixed(3)}`);
   await dialog.getByRole('button', { name: 'Time automatically' }).click();
@@ -181,10 +178,10 @@ test('ml: the wizard times the song; the workspace re-times a line between its n
   await expect.poll(async () => near([1000, 2000, 3000, 4000])(await starts())).toBe(true);
   expect((await savedSyllables(folder)).slice(0, 2)).toEqual(timed.slice(0, 2));
 
-  await expect(page.getByRole('button', { name: 'Undo' })).toHaveAttribute('title', 'Automatic timing');
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveAttribute('title', 'Undo Automatic timing');
   await page.keyboard.press('Control+z');
   await expect.poll(starts).toEqual([timed[0]!.start, timed[1]!.start, null, timed[3]!.start]);
-  await expect(page.getByRole('button', { name: 'Undo' })).not.toHaveAttribute('title', 'Automatic timing');
+  await expect(page.getByRole('button', { name: 'Undo' })).not.toHaveAttribute('title', 'Undo Automatic timing');
 
   await app.close();
   server.close();

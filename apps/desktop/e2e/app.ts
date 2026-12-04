@@ -2,34 +2,44 @@ import { _electron as electron, expect, type ElectronApplication, type Page } fr
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 const appDir = join(__dirname, '..');
 
 export interface LaunchedApp {
   app: ElectronApplication;
   page: Page;
+  /** Where new projects go until a folder is chosen for one (LYRA_PROJECTS_DIR). */
+  projects: string;
 }
 
 export async function launch(env: Record<string, string> = {}): Promise<LaunchedApp> {
+  const projects = env['LYRA_PROJECTS_DIR'] ?? (await tempDir());
   const app = await electron.launch({
     cwd: appDir,
     // Ubuntu 24.04 runners restrict unprivileged user namespaces, which the Chromium sandbox needs.
     args: [...(process.env['CI'] ? ['--no-sandbox'] : []), join(appDir, 'out/main/index.js')],
-    env: { ...process.env, LYRA_TEST: '1', LYRA_USER_DATA: await tempDir(), ...env } as Record<string, string>,
+    env: { ...process.env, LYRA_TEST: '1', LYRA_USER_DATA: await tempDir(), LYRA_PROJECTS_DIR: projects, ...env } as Record<string, string>,
   });
   const page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
-  return { app, page };
+  return { app, page, projects };
 }
 
 /** Makes the next native save/open dialog return `path` without showing anything (see `dialogDefaults`). */
-export async function stubDialogs(app: ElectronApplication, paths: { save?: string; open?: string }): Promise<void> {
+/** Answers the next file dialogs: `save`, `open` (files), `folder` (folder pickers; `open` without one). */
+export async function stubDialogs(app: ElectronApplication, paths: { save?: string; open?: string; folder?: string }): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
     const g = globalThis as { dialogDefaults?: (string | undefined)[] };
     const record = (args: unknown[]) => (g.dialogDefaults ??= []).push((args.at(-1) as { defaultPath?: string }).defaultPath);
     if (p.save) dialog.showSaveDialog = (async (...args: unknown[]) => (record(args), { canceled: false, filePath: p.save })) as typeof dialog.showSaveDialog;
-    if (p.open) dialog.showOpenDialog = (async (...args: unknown[]) => (record(args), { canceled: false, filePaths: [p.open] })) as typeof dialog.showOpenDialog;
+    if (p.open || p.folder) {
+      dialog.showOpenDialog = (async (...args: unknown[]) => {
+        record(args);
+        const folders = (args.at(-1) as { properties?: string[] }).properties?.includes('openDirectory');
+        return { canceled: false, filePaths: [(folders ? p.folder : undefined) ?? p.open] };
+      }) as typeof dialog.showOpenDialog;
+    }
   }, paths);
 }
 
@@ -49,34 +59,48 @@ export function ffmpegBin(tool: 'ffmpeg' | 'ffprobe'): string {
 }
 
 /** A stereo test tone, encoded by the bundled ffmpeg. */
-export function makeTone(path: string, seconds: number): void {
+export function makeTone(path: string, seconds: number, tags: Record<string, string> = {}): void {
   execFileSync(ffmpegBin('ffmpeg'), [
     '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
     '-f', 'lavfi', '-i', `sine=frequency=440:duration=${seconds}:sample_rate=44100`,
+    ...Object.entries(tags).flatMap(([key, value]) => ['-metadata', `${key}=${value}`]),
     '-ac', '2', '-b:a', '192k', path,
   ]);
 }
 
+/**
+ * New project with `song`, titled `name` and kept in `dir`, on the wizard's song step. Returns the
+ * folder it gets once that step is left.
+ */
+export async function newProject({ app, page }: LaunchedApp, o: { dir: string; name: string; song: string }): Promise<string> {
+  await stubDialogs(app, { open: o.song, folder: o.dir });
+  await page.getByRole('button', { name: 'New project…' }).click();
+  await page.getByRole('button', { name: 'Import song…' }).click();
+  await expect(page.getByTestId('song-info')).toBeVisible();
+  await page.getByLabel('Title').fill(o.name);
+  const saveTo = page.getByRole('button', { name: 'Save to' });
+  await saveTo.click();
+  await expect(saveTo).toContainText(basename(o.dir));
+  return join(o.dir, `${o.name}.lyra`);
+}
+
 /** New project with a generated tone (or `song`) and the given lyrics, through the wizard into the workspace. */
 export async function setupProject(
-  { app, page }: LaunchedApp,
+  launched: LaunchedApp,
   o: { dir: string; name?: string; seconds?: number; song?: string; lyrics: string },
 ): Promise<string> {
+  const { page } = launched;
   let song = o.song;
   if (!song) {
     song = join(o.dir, 'tone.mp3');
     makeTone(song, o.seconds ?? 20);
   }
-  const folder = join(o.dir, `${o.name ?? 'Song'}.lyra`);
-  await stubDialogs(app, { save: folder, open: song });
-  await page.getByRole('button', { name: 'New project…' }).click();
-  await page.getByRole('button', { name: 'Import song…' }).click();
-  await expect(page.getByTestId('song-info')).toBeVisible();
-  await page.getByRole('button', { name: 'Next' }).click();
+  const folder = await newProject(launched, { dir: o.dir, name: o.name ?? 'Song', song });
+  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Lyrics').fill(o.lyrics);
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Start timing' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Open in editor' }).click();
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
   return folder;
 }

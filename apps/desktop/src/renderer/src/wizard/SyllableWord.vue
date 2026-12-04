@@ -38,21 +38,42 @@ const letters = computed(() => {
 .word {
   display: inline-flex;
   align-items: stretch;
-  font-size: 1.25rem;
-  padding: 0.15rem 0.1rem;
-  border-radius: 4px;
+  font-size: 20px;
+  line-height: 30px;
 }
 .gap {
-  width: 6px;
-  margin: 0 -1px;
+  position: relative;
+  width: 3px;
+  border-radius: 3px;
   cursor: pointer;
-  border-radius: 2px;
+}
+.gap::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 50%;
+  margin-left: -1px;
+  width: 2px;
 }
 .gap:hover {
-  background: color-mix(in srgb, var(--split) 35%, transparent);
+  width: 12px;
+  background: var(--color-accent-900);
+}
+.gap:hover::after {
+  border-left: 2px dashed var(--color-neutral-400);
 }
 .gap.split {
-  width: 9px;
-  background: linear-gradient(var(--split), var(--split)) center / 2px 70% no-repeat;
+  width: 12px;
+}
+.gap.split::after {
+  background: var(--color-accent);
+}
+.gap.split:hover {
+  background: color-mix(in srgb, var(--color-danger) 18%, transparent);
+}
+.gap.split:hover::after {
+  border: none;
+  background: var(--color-neutral-400);
 }
 </style>

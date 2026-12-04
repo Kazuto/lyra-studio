@@ -25,11 +25,17 @@ const api: LyraApi = {
   project: {
     create: () => ipcRenderer.invoke(IPC.projectCreate),
     open: () => ipcRenderer.invoke(IPC.projectOpen),
-    save: (projectJson) => ipcRenderer.invoke(IPC.projectSave, projectJson),
+    recent: () => ipcRenderer.invoke(IPC.projectRecent),
+    openRecent: (folder) => ipcRenderer.invoke(IPC.projectOpenRecent, folder),
+    close: () => ipcRenderer.invoke(IPC.projectClose),
+    chooseLocation: () => ipcRenderer.invoke(IPC.projectChooseLocation),
+    place: () => ipcRenderer.invoke(IPC.projectPlace),
+    save: (id, projectJson) => ipcRenderer.invoke(IPC.projectSave, id, projectJson),
   },
   audio: {
     import: () => ipcRenderer.invoke(IPC.audioImport),
     load: (path) => ipcRenderer.invoke(IPC.audioLoad, path),
+    overview: (path) => ipcRenderer.invoke(IPC.audioOverview, path),
     importStem: (kind) => ipcRenderer.invoke(IPC.audioImportStem, kind),
   },
   ml: {
