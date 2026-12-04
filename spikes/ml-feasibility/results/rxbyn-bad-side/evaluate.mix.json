@@ -1,0 +1,83 @@
+{
+  "song": "rxbyn-bad-side",
+  "source": "mix",
+  "wordOnsets": {
+    "n": 440,
+    "meanMs": 229,
+    "medianMs": 59,
+    "p90Ms": 426,
+    "maxMs": 7339,
+    "within100": 66.8,
+    "within200": 80,
+    "within300": 85.5
+  },
+  "lineStarts": {
+    "n": 72,
+    "meanMs": 276,
+    "medianMs": 91,
+    "p90Ms": 711,
+    "maxMs": 2883,
+    "within100": 54.2,
+    "within200": 70.8,
+    "within300": 77.8
+  },
+  "worstWords": [
+    {
+      "text": "side",
+      "line": 71,
+      "aligned": 212.06,
+      "reference": 204.721,
+      "errorMs": 7339
+    },
+    {
+      "text": "bad",
+      "line": 71,
+      "aligned": 211.64,
+      "reference": 204.571,
+      "errorMs": 7069
+    },
+    {
+      "text": "my",
+      "line": 71,
+      "aligned": 211.22,
+      "reference": 204.435,
+      "errorMs": 6785
+    },
+    {
+      "text": "of",
+      "line": 71,
+      "aligned": 210.64,
+      "reference": 204.182,
+      "errorMs": 6458
+    },
+    {
+      "text": "side",
+      "line": 70,
+      "aligned": 203.96,
+      "reference": 200.399,
+      "errorMs": 3561
+    },
+    {
+      "text": "side",
+      "line": 51,
+      "aligned": 146.66,
+      "reference": 143.65,
+      "errorMs": 3010
+    },
+    {
+      "text": "oh",
+      "line": 64,
+      "aligned": 177.44,
+      "reference": 174.557,
+      "errorMs": 2883
+    },
+    {
+      "text": "you",
+      "line": 69,
+      "aligned": 192.62,
+      "reference": 194.877,
+      "errorMs": -2257
+    }
+  ],
+  "syllableOnsets": "no reference/<song>.syllables.txt yet"
+}

@@ -1,0 +1,11 @@
+# Standalone workspace so the app's root workspace never picks up the spike.
+packages:
+  - '.'
+allowBuilds:
+  electron: true
+  # The postinstall only downloads CUDA provider libraries; CPU and WebGPU ship in the tarball.
+  onnxruntime-node: false
+  # Only a version-check postinstall (pulled in by onnxruntime-web via demucs-web).
+  protobufjs: false
+minimumReleaseAgeExclude:
+  - electron@45.6.1

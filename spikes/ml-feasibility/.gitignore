@@ -1,0 +1,4 @@
+node_modules/
+assets/
+results/**/*.wav
+results/**/*.f32
