@@ -1,0 +1,18 @@
+{
+  "song": "freifliegen-dick-duenn",
+  "ep": "cpu",
+  "threads": 16,
+  "opt": "all",
+  "arena": false,
+  "normalize": true,
+  "durationSec": 250.2559410430839,
+  "sessionCreateMs": 284,
+  "separateMs": 96130,
+  "realTimeFactor": 0.384,
+  "segments": 43,
+  "segmentMs": {
+    "median": 2191,
+    "max": 2530
+  },
+  "maxRssMb": 3509
+}

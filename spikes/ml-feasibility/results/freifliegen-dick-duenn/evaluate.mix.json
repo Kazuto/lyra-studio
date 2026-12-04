@@ -1,0 +1,83 @@
+{
+  "song": "freifliegen-dick-duenn",
+  "source": "mix",
+  "wordOnsets": {
+    "n": 135,
+    "meanMs": 4496,
+    "medianMs": 78,
+    "p90Ms": 21108,
+    "maxMs": 33986,
+    "within100": 53.3,
+    "within200": 60,
+    "within300": 63
+  },
+  "lineStarts": {
+    "n": 32,
+    "meanMs": 6086,
+    "medianMs": 104,
+    "p90Ms": 21108,
+    "maxMs": 33986,
+    "within100": 50,
+    "within200": 56.3,
+    "within300": 56.3
+  },
+  "worstWords": [
+    {
+      "text": "woher",
+      "line": 23,
+      "aligned": 119.8,
+      "reference": 153.786,
+      "errorMs": -33986
+    },
+    {
+      "text": "herzen",
+      "line": 22,
+      "aligned": 119.08,
+      "reference": 151.829,
+      "errorMs": -32749
+    },
+    {
+      "text": "meinem",
+      "line": 22,
+      "aligned": 118.56,
+      "reference": 151.005,
+      "errorMs": -32445
+    },
+    {
+      "text": "ich",
+      "line": 22,
+      "aligned": 117.72,
+      "reference": 149.73,
+      "errorMs": -32010
+    },
+    {
+      "text": "folge",
+      "line": 22,
+      "aligned": 118.06,
+      "reference": 150.024,
+      "errorMs": -31964
+    },
+    {
+      "text": "es",
+      "line": 23,
+      "aligned": 127.56,
+      "reference": 155.083,
+      "errorMs": -27523
+    },
+    {
+      "text": "auch",
+      "line": 23,
+      "aligned": 129.38,
+      "reference": 155.614,
+      "errorMs": -26234
+    },
+    {
+      "text": "ruft",
+      "line": 23,
+      "aligned": 132.98,
+      "reference": 156.015,
+      "errorMs": -23035
+    }
+  ],
+  "syllableOnsets": "no reference/<song>.syllables.txt yet"
+}

@@ -1,0 +1,83 @@
+{
+  "song": "cortez-feel",
+  "source": "mix",
+  "wordOnsets": {
+    "n": 355,
+    "meanMs": 188,
+    "medianMs": 54,
+    "p90Ms": 165,
+    "maxMs": 17057,
+    "within100": 75.5,
+    "within200": 93.2,
+    "within300": 97.7
+  },
+  "lineStarts": {
+    "n": 42,
+    "meanMs": 746,
+    "medianMs": 68,
+    "p90Ms": 203,
+    "maxMs": 17057,
+    "within100": 61.9,
+    "within200": 88.1,
+    "within300": 90.5
+  },
+  "worstWords": [
+    {
+      "text": "yeah",
+      "line": 0,
+      "aligned": 2.62,
+      "reference": 19.677,
+      "errorMs": -17057
+    },
+    {
+      "text": "oh",
+      "line": 0,
+      "aligned": 9.94,
+      "reference": 22.699,
+      "errorMs": -12759
+    },
+    {
+      "text": "please",
+      "line": 1,
+      "aligned": 15.34,
+      "reference": 25.699,
+      "errorMs": -10359
+    },
+    {
+      "text": "air",
+      "line": 20,
+      "aligned": 115.32,
+      "reference": 114.169,
+      "errorMs": 1151
+    },
+    {
+      "text": "i",
+      "line": 7,
+      "aligned": 48.1,
+      "reference": 47.342,
+      "errorMs": 758
+    },
+    {
+      "text": "i",
+      "line": 3,
+      "aligned": 32.84,
+      "reference": 32.174,
+      "errorMs": 666
+    },
+    {
+      "text": "ass",
+      "line": 9,
+      "aligned": 56.38,
+      "reference": 56.014,
+      "errorMs": 366
+    },
+    {
+      "text": "yeah",
+      "line": 24,
+      "aligned": 130.2,
+      "reference": 130.561,
+      "errorMs": -361
+    }
+  ],
+  "syllableOnsets": "no reference/<song>.syllables.txt yet"
+}

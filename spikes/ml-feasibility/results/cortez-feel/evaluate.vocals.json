@@ -1,0 +1,83 @@
+{
+  "song": "cortez-feel",
+  "source": "vocals",
+  "wordOnsets": {
+    "n": 355,
+    "meanMs": 75,
+    "medianMs": 50,
+    "p90Ms": 163,
+    "maxMs": 798,
+    "within100": 76.6,
+    "within200": 93.5,
+    "within300": 98.3
+  },
+  "lineStarts": {
+    "n": 42,
+    "meanMs": 83,
+    "medianMs": 47,
+    "p90Ms": 185,
+    "maxMs": 666,
+    "within100": 71.4,
+    "within200": 95.2,
+    "within300": 97.6
+  },
+  "worstWords": [
+    {
+      "text": "i",
+      "line": 7,
+      "aligned": 48.14,
+      "reference": 47.342,
+      "errorMs": 798
+    },
+    {
+      "text": "air",
+      "line": 20,
+      "aligned": 114.96,
+      "reference": 114.169,
+      "errorMs": 791
+    },
+    {
+      "text": "i",
+      "line": 3,
+      "aligned": 32.84,
+      "reference": 32.174,
+      "errorMs": 666
+    },
+    {
+      "text": "ass",
+      "line": 9,
+      "aligned": 56.38,
+      "reference": 56.014,
+      "errorMs": 366
+    },
+    {
+      "text": "oh",
+      "line": 0,
+      "aligned": 23.06,
+      "reference": 22.699,
+      "errorMs": 361
+    },
+    {
+      "text": "all",
+      "line": 19,
+      "aligned": 110.88,
+      "reference": 110.55,
+      "errorMs": 330
+    },
+    {
+      "text": "ass",
+      "line": 27,
+      "aligned": 142.62,
+      "reference": 142.34,
+      "errorMs": 280
+    },
+    {
+      "text": "i",
+      "line": 37,
+      "aligned": 204.24,
+      "reference": 203.967,
+      "errorMs": 273
+    }
+  ],
+  "syllableOnsets": "no reference/<song>.syllables.txt yet"
+}

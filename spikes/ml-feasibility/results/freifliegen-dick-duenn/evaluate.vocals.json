@@ -1,0 +1,83 @@
+{
+  "song": "freifliegen-dick-duenn",
+  "source": "vocals",
+  "wordOnsets": {
+    "n": 135,
+    "meanMs": 144,
+    "medianMs": 32,
+    "p90Ms": 153,
+    "maxMs": 10377,
+    "within100": 88.1,
+    "within200": 94.1,
+    "within300": 96.3
+  },
+  "lineStarts": {
+    "n": 32,
+    "meanMs": 44,
+    "medianMs": 32,
+    "p90Ms": 90,
+    "maxMs": 198,
+    "within100": 96.9,
+    "within200": 100,
+    "within300": 100
+  },
+  "worstWords": [
+    {
+      "text": "hält",
+      "line": 31,
+      "aligned": 198.38,
+      "reference": 188.003,
+      "errorMs": 10377
+    },
+    {
+      "text": "auch",
+      "line": 20,
+      "aligned": 137.16,
+      "reference": 135.933,
+      "errorMs": 1227
+    },
+    {
+      "text": "ein",
+      "line": 6,
+      "aligned": 49,
+      "reference": 47.964,
+      "errorMs": 1036
+    },
+    {
+      "text": "neue",
+      "line": 30,
+      "aligned": 183.34,
+      "reference": 182.857,
+      "errorMs": 483
+    },
+    {
+      "text": "mut",
+      "line": 19,
+      "aligned": 132.16,
+      "reference": 131.837,
+      "errorMs": 323
+    },
+    {
+      "text": "es",
+      "line": 23,
+      "aligned": 155.3,
+      "reference": 155.083,
+      "errorMs": 217
+    },
+    {
+      "text": "es",
+      "line": 9,
+      "aligned": 59.28,
+      "reference": 59.077,
+      "errorMs": 203
+    },
+    {
+      "text": "ich",
+      "line": 16,
+      "aligned": 87.54,
+      "reference": 87.34,
+      "errorMs": 200
+    }
+  ],
+  "syllableOnsets": "no reference/<song>.syllables.txt yet"
+}

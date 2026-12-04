@@ -1,0 +1,84 @@
+{
+  "song": "rxbyn-bad-side",
+  "source": "vocals",
+  "model": "wav2vec2-large-960h-lv60-self",
+  "wordOnsets": {
+    "n": 440,
+    "meanMs": 84,
+    "medianMs": 49,
+    "p90Ms": 130,
+    "maxMs": 2223,
+    "within100": 83.2,
+    "within200": 95.7,
+    "within300": 96.8
+  },
+  "lineStarts": {
+    "n": 72,
+    "meanMs": 128,
+    "medianMs": 39,
+    "p90Ms": 148,
+    "maxMs": 2223,
+    "within100": 81.9,
+    "within200": 91.7,
+    "within300": 91.7
+  },
+  "worstWords": [
+    {
+      "text": "oh",
+      "line": 64,
+      "aligned": 176.78,
+      "reference": 174.557,
+      "errorMs": 2223
+    },
+    {
+      "text": "meant",
+      "line": 58,
+      "aligned": 161.96,
+      "reference": 163.682,
+      "errorMs": -1722
+    },
+    {
+      "text": "to",
+      "line": 58,
+      "aligned": 162.36,
+      "reference": 163.864,
+      "errorMs": -1504
+    },
+    {
+      "text": "be",
+      "line": 58,
+      "aligned": 162.72,
+      "reference": 164.042,
+      "errorMs": -1322
+    },
+    {
+      "text": "side",
+      "line": 51,
+      "aligned": 144.84,
+      "reference": 143.65,
+      "errorMs": 1190
+    },
+    {
+      "text": "oh",
+      "line": 20,
+      "aligned": 62.28,
+      "reference": 61.24,
+      "errorMs": 1040
+    },
+    {
+      "text": "tonight",
+      "line": 56,
+      "aligned": 157.6,
+      "reference": 158.327,
+      "errorMs": -727
+    },
+    {
+      "text": "meant",
+      "line": 44,
+      "aligned": 123.66,
+      "reference": 124.384,
+      "errorMs": -724
+    }
+  ],
+  "syllableOnsets": "no reference/<song>.syllables.txt yet"
+}

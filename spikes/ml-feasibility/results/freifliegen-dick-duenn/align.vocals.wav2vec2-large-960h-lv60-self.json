@@ -1,0 +1,2035 @@
+{
+ "stats": {
+  "song": "freifliegen-dick-duenn",
+  "source": "vocals",
+  "model": "wav2vec2-large-960h-lv60-self",
+  "lang": "de",
+  "ep": "cpu",
+  "threads": 16,
+  "audioSec": 250.3,
+  "frames": 12512,
+  "tokens": 734,
+  "words": 135,
+  "inferenceMs": 32083,
+  "viterbiMs": 80,
+  "scorePerFrame": -0.1518,
+  "maxRssMb": 3100
+ },
+ "words": [
+  {
+   "text": "ich",
+   "line": 0,
+   "start": 22.68,
+   "end": 22.84,
+   "syllables": [
+    {
+     "text": "ich",
+     "start": 22.68,
+     "end": 22.84
+    }
+   ]
+  },
+  {
+   "text": "will",
+   "line": 0,
+   "start": 22.94,
+   "end": 23.38,
+   "syllables": [
+    {
+     "text": "will",
+     "start": 22.94,
+     "end": 23.38
+    }
+   ]
+  },
+  {
+   "text": "entfliehen",
+   "line": 0,
+   "start": 23.5,
+   "end": 24.48,
+   "syllables": [
+    {
+     "text": "ent",
+     "start": 23.5,
+     "end": 23.78
+    },
+    {
+     "text": "flie",
+     "start": 23.9,
+     "end": 24.2
+    },
+    {
+     "text": "hen",
+     "start": 24.36,
+     "end": 24.48
+    }
+   ]
+  },
+  {
+   "text": "dem",
+   "line": 1,
+   "start": 25.58,
+   "end": 25.94,
+   "syllables": [
+    {
+     "text": "dem",
+     "start": 25.58,
+     "end": 25.94
+    }
+   ]
+  },
+  {
+   "text": "käfig",
+   "line": 1,
+   "start": 26.08,
+   "end": 26.78,
+   "syllables": [
+    {
+     "text": "kä",
+     "start": 26.08,
+     "end": 26.24
+    },
+    {
+     "text": "fig",
+     "start": 26.56,
+     "end": 26.78
+    }
+   ]
+  },
+  {
+   "text": "der",
+   "line": 1,
+   "start": 26.9,
+   "end": 27.26,
+   "syllables": [
+    {
+     "text": "der",
+     "start": 26.9,
+     "end": 27.26
+    }
+   ]
+  },
+  {
+   "text": "mich",
+   "line": 1,
+   "start": 27.4,
+   "end": 27.8,
+   "syllables": [
+    {
+     "text": "mich",
+     "start": 27.4,
+     "end": 27.8
+    }
+   ]
+  },
+  {
+   "text": "hält",
+   "line": 1,
+   "start": 27.92,
+   "end": 29.34,
+   "syllables": [
+    {
+     "text": "hält",
+     "start": 27.92,
+     "end": 29.34
+    }
+   ]
+  },
+  {
+   "text": "lass'",
+   "line": 2,
+   "start": 30.32,
+   "end": 30.56,
+   "syllables": [
+    {
+     "text": "las",
+     "start": 30.32,
+     "end": 30.5
+    },
+    {
+     "text": "s'",
+     "start": 30.52,
+     "end": 30.56
+    }
+   ]
+  },
+  {
+   "text": "dich",
+   "line": 2,
+   "start": 30.6,
+   "end": 30.86,
+   "syllables": [
+    {
+     "text": "dich",
+     "start": 30.6,
+     "end": 30.86
+    }
+   ]
+  },
+  {
+   "text": "allein",
+   "line": 2,
+   "start": 30.88,
+   "end": 31.32,
+   "syllables": [
+    {
+     "text": "al",
+     "start": 30.88,
+     "end": 31.02
+    },
+    {
+     "text": "lein",
+     "start": 31.1,
+     "end": 31.32
+    }
+   ]
+  },
+  {
+   "text": "zurück",
+   "line": 2,
+   "start": 31.46,
+   "end": 33.32,
+   "syllables": [
+    {
+     "text": "zu",
+     "start": 31.46,
+     "end": 31.6
+    },
+    {
+     "text": "rück",
+     "start": 31.98,
+     "end": 33.32
+    }
+   ]
+  },
+  {
+   "text": "folge",
+   "line": 3,
+   "start": 34.02,
+   "end": 34.46,
+   "syllables": [
+    {
+     "text": "fol",
+     "start": 34.02,
+     "end": 34.28
+    },
+    {
+     "text": "ge",
+     "start": 34.34,
+     "end": 34.46
+    }
+   ]
+  },
+  {
+   "text": "dem",
+   "line": 3,
+   "start": 34.58,
+   "end": 34.8,
+   "syllables": [
+    {
+     "text": "dem",
+     "start": 34.58,
+     "end": 34.8
+    }
+   ]
+  },
+  {
+   "text": "was",
+   "line": 3,
+   "start": 34.86,
+   "end": 35.22,
+   "syllables": [
+    {
+     "text": "was",
+     "start": 34.86,
+     "end": 35.22
+    }
+   ]
+  },
+  {
+   "text": "mich",
+   "line": 3,
+   "start": 35.4,
+   "end": 35.8,
+   "syllables": [
+    {
+     "text": "mich",
+     "start": 35.4,
+     "end": 35.8
+    }
+   ]
+  },
+  {
+   "text": "ruft",
+   "line": 3,
+   "start": 35.9,
+   "end": 37.08,
+   "syllables": [
+    {
+     "text": "ruft",
+     "start": 35.9,
+     "end": 37.08
+    }
+   ]
+  },
+  {
+   "text": "nächte",
+   "line": 4,
+   "start": 38.48,
+   "end": 38.9,
+   "syllables": [
+    {
+     "text": "näch",
+     "start": 38.48,
+     "end": 38.7
+    },
+    {
+     "text": "te",
+     "start": 38.78,
+     "end": 38.9
+    }
+   ]
+  },
+  {
+   "text": "lang",
+   "line": 4,
+   "start": 39.08,
+   "end": 39.32,
+   "syllables": [
+    {
+     "text": "lang",
+     "start": 39.08,
+     "end": 39.32
+    }
+   ]
+  },
+  {
+   "text": "geredet",
+   "line": 4,
+   "start": 39.36,
+   "end": 41.34,
+   "syllables": [
+    {
+     "text": "ge",
+     "start": 39.36,
+     "end": 39.5
+    },
+    {
+     "text": "re",
+     "start": 39.88,
+     "end": 39.98
+    },
+    {
+     "text": "det",
+     "start": 40.36,
+     "end": 41.34
+    }
+   ]
+  },
+  {
+   "text": "geweint",
+   "line": 5,
+   "start": 41.76,
+   "end": 42.48,
+   "syllables": [
+    {
+     "text": "ge",
+     "start": 41.76,
+     "end": 41.88
+    },
+    {
+     "text": "weint",
+     "start": 42.06,
+     "end": 42.48
+    }
+   ]
+  },
+  {
+   "text": "geschworen",
+   "line": 5,
+   "start": 42.54,
+   "end": 43.16,
+   "syllables": [
+    {
+     "text": "ge",
+     "start": 42.54,
+     "end": 42.62
+    },
+    {
+     "text": "schwo",
+     "start": 42.72,
+     "end": 42.94
+    },
+    {
+     "text": "ren",
+     "start": 43.04,
+     "end": 43.16
+    }
+   ]
+  },
+  {
+   "text": "versöhnt",
+   "line": 5,
+   "start": 43.32,
+   "end": 45.28,
+   "syllables": [
+    {
+     "text": "ver",
+     "start": 43.32,
+     "end": 43.62
+    },
+    {
+     "text": "söhnt",
+     "start": 43.84,
+     "end": 45.28
+    }
+   ]
+  },
+  {
+   "text": "gesteh",
+   "line": 6,
+   "start": 46.26,
+   "end": 46.84,
+   "syllables": [
+    {
+     "text": "ge",
+     "start": 46.26,
+     "end": 46.34
+    },
+    {
+     "text": "steh",
+     "start": 46.42,
+     "end": 46.84
+    }
+   ]
+  },
+  {
+   "text": "doch",
+   "line": 6,
+   "start": 46.86,
+   "end": 47.02,
+   "syllables": [
+    {
+     "text": "doch",
+     "start": 46.86,
+     "end": 47.02
+    }
+   ]
+  },
+  {
+   "text": "endlich",
+   "line": 6,
+   "start": 47.14,
+   "end": 47.96,
+   "syllables": [
+    {
+     "text": "end",
+     "start": 47.14,
+     "end": 47.34
+    },
+    {
+     "text": "lich",
+     "start": 47.42,
+     "end": 47.96
+    }
+   ]
+  },
+  {
+   "text": "ein",
+   "line": 6,
+   "start": 47.98,
+   "end": 49.12,
+   "syllables": [
+    {
+     "text": "ein",
+     "start": 47.98,
+     "end": 49.12
+    }
+   ]
+  },
+  {
+   "text": "all",
+   "line": 7,
+   "start": 50.12,
+   "end": 50.36,
+   "syllables": [
+    {
+     "text": "all",
+     "start": 50.12,
+     "end": 50.36
+    }
+   ]
+  },
+  {
+   "text": "das",
+   "line": 7,
+   "start": 50.4,
+   "end": 50.72,
+   "syllables": [
+    {
+     "text": "das",
+     "start": 50.4,
+     "end": 50.72
+    }
+   ]
+  },
+  {
+   "text": "macht",
+   "line": 7,
+   "start": 50.9,
+   "end": 51.34,
+   "syllables": [
+    {
+     "text": "macht",
+     "start": 50.9,
+     "end": 51.34
+    }
+   ]
+  },
+  {
+   "text": "nicht",
+   "line": 7,
+   "start": 51.4,
+   "end": 51.76,
+   "syllables": [
+    {
+     "text": "nicht",
+     "start": 51.4,
+     "end": 51.76
+    }
+   ]
+  },
+  {
+   "text": "frei",
+   "line": 7,
+   "start": 51.9,
+   "end": 52.1,
+   "syllables": [
+    {
+     "text": "frei",
+     "start": 51.9,
+     "end": 52.1
+    }
+   ]
+  },
+  {
+   "text": "ich",
+   "line": 8,
+   "start": 53.84,
+   "end": 54,
+   "syllables": [
+    {
+     "text": "ich",
+     "start": 53.84,
+     "end": 54
+    }
+   ]
+  },
+  {
+   "text": "folge",
+   "line": 8,
+   "start": 54.08,
+   "end": 54.92,
+   "syllables": [
+    {
+     "text": "fol",
+     "start": 54.08,
+     "end": 54.68
+    },
+    {
+     "text": "ge",
+     "start": 54.78,
+     "end": 54.92
+    }
+   ]
+  },
+  {
+   "text": "meinem",
+   "line": 8,
+   "start": 55.06,
+   "end": 55.72,
+   "syllables": [
+    {
+     "text": "mei",
+     "start": 55.06,
+     "end": 55.22
+    },
+    {
+     "text": "nem",
+     "start": 55.5,
+     "end": 55.72
+    }
+   ]
+  },
+  {
+   "text": "herzen",
+   "line": 8,
+   "start": 55.8,
+   "end": 57.18,
+   "syllables": [
+    {
+     "text": "her",
+     "start": 55.8,
+     "end": 56.18
+    },
+    {
+     "text": "zen",
+     "start": 56.42,
+     "end": 57.18
+    }
+   ]
+  },
+  {
+   "text": "woher",
+   "line": 9,
+   "start": 57.72,
+   "end": 58.9,
+   "syllables": [
+    {
+     "text": "wo",
+     "start": 57.72,
+     "end": 57.82
+    },
+    {
+     "text": "her",
+     "start": 58.08,
+     "end": 58.9
+    }
+   ]
+  },
+  {
+   "text": "es",
+   "line": 9,
+   "start": 59.18,
+   "end": 59.44,
+   "syllables": [
+    {
+     "text": "es",
+     "start": 59.18,
+     "end": 59.44
+    }
+   ]
+  },
+  {
+   "text": "auch",
+   "line": 9,
+   "start": 59.66,
+   "end": 59.84,
+   "syllables": [
+    {
+     "text": "auch",
+     "start": 59.66,
+     "end": 59.84
+    }
+   ]
+  },
+  {
+   "text": "ruft",
+   "line": 9,
+   "start": 59.88,
+   "end": 60.62,
+   "syllables": [
+    {
+     "text": "ruft",
+     "start": 59.88,
+     "end": 60.62
+    }
+   ]
+  },
+  {
+   "text": "und",
+   "line": 10,
+   "start": 61.76,
+   "end": 61.9,
+   "syllables": [
+    {
+     "text": "und",
+     "start": 61.76,
+     "end": 61.9
+    }
+   ]
+  },
+  {
+   "text": "flieg",
+   "line": 10,
+   "start": 61.98,
+   "end": 62.28,
+   "syllables": [
+    {
+     "text": "flieg",
+     "start": 61.98,
+     "end": 62.28
+    }
+   ]
+  },
+  {
+   "text": "mich",
+   "line": 10,
+   "start": 62.4,
+   "end": 62.7,
+   "syllables": [
+    {
+     "text": "mich",
+     "start": 62.4,
+     "end": 62.7
+    }
+   ]
+  },
+  {
+   "text": "frei",
+   "line": 10,
+   "start": 62.78,
+   "end": 63,
+   "syllables": [
+    {
+     "text": "frei",
+     "start": 62.78,
+     "end": 63
+    }
+   ]
+  },
+  {
+   "text": "von",
+   "line": 10,
+   "start": 63.52,
+   "end": 63.88,
+   "syllables": [
+    {
+     "text": "von",
+     "start": 63.52,
+     "end": 63.88
+    }
+   ]
+  },
+  {
+   "text": "jedem",
+   "line": 10,
+   "start": 64.02,
+   "end": 64.7,
+   "syllables": [
+    {
+     "text": "je",
+     "start": 64.02,
+     "end": 64.16
+    },
+    {
+     "text": "dem",
+     "start": 64.52,
+     "end": 64.7
+    }
+   ]
+  },
+  {
+   "text": "zwang",
+   "line": 10,
+   "start": 64.84,
+   "end": 65.18,
+   "syllables": [
+    {
+     "text": "zwang",
+     "start": 64.84,
+     "end": 65.18
+    }
+   ]
+  },
+  {
+   "text": "ein",
+   "line": 11,
+   "start": 65.64,
+   "end": 65.86,
+   "syllables": [
+    {
+     "text": "ein",
+     "start": 65.64,
+     "end": 65.86
+    }
+   ]
+  },
+  {
+   "text": "käfig",
+   "line": 11,
+   "start": 66.02,
+   "end": 66.82,
+   "syllables": [
+    {
+     "text": "kä",
+     "start": 66.02,
+     "end": 66.2
+    },
+    {
+     "text": "fig",
+     "start": 66.52,
+     "end": 66.82
+    }
+   ]
+  },
+  {
+   "text": "ist",
+   "line": 11,
+   "start": 66.94,
+   "end": 67.18,
+   "syllables": [
+    {
+     "text": "ist",
+     "start": 66.94,
+     "end": 67.18
+    }
+   ]
+  },
+  {
+   "text": "zu",
+   "line": 11,
+   "start": 67.32,
+   "end": 67.5,
+   "syllables": [
+    {
+     "text": "zu",
+     "start": 67.32,
+     "end": 67.5
+    }
+   ]
+  },
+  {
+   "text": "klein",
+   "line": 11,
+   "start": 67.82,
+   "end": 68.96,
+   "syllables": [
+    {
+     "text": "klein",
+     "start": 67.82,
+     "end": 68.96
+    }
+   ]
+  },
+  {
+   "text": "für",
+   "line": 12,
+   "start": 69.72,
+   "end": 69.98,
+   "syllables": [
+    {
+     "text": "für",
+     "start": 69.72,
+     "end": 69.98
+    }
+   ]
+  },
+  {
+   "text": "das",
+   "line": 12,
+   "start": 70.08,
+   "end": 70.28,
+   "syllables": [
+    {
+     "text": "das",
+     "start": 70.08,
+     "end": 70.28
+    }
+   ]
+  },
+  {
+   "text": "was",
+   "line": 12,
+   "start": 70.52,
+   "end": 70.78,
+   "syllables": [
+    {
+     "text": "was",
+     "start": 70.52,
+     "end": 70.78
+    }
+   ]
+  },
+  {
+   "text": "ich",
+   "line": 12,
+   "start": 70.84,
+   "end": 70.98,
+   "syllables": [
+    {
+     "text": "ich",
+     "start": 70.84,
+     "end": 70.98
+    }
+   ]
+  },
+  {
+   "text": "leben",
+   "line": 12,
+   "start": 71.1,
+   "end": 71.78,
+   "syllables": [
+    {
+     "text": "le",
+     "start": 71.1,
+     "end": 71.26
+    },
+    {
+     "text": "ben",
+     "start": 71.56,
+     "end": 71.78
+    }
+   ]
+  },
+  {
+   "text": "will",
+   "line": 12,
+   "start": 71.9,
+   "end": 72.42,
+   "syllables": [
+    {
+     "text": "will",
+     "start": 71.9,
+     "end": 72.42
+    }
+   ]
+  },
+  {
+   "text": "leben",
+   "line": 13,
+   "start": 74.04,
+   "end": 75.8,
+   "syllables": [
+    {
+     "text": "le",
+     "start": 74.04,
+     "end": 74.24
+    },
+    {
+     "text": "ben",
+     "start": 75.08,
+     "end": 75.8
+    }
+   ]
+  },
+  {
+   "text": "will",
+   "line": 13,
+   "start": 76.04,
+   "end": 77.04,
+   "syllables": [
+    {
+     "text": "will",
+     "start": 76.04,
+     "end": 77.04
+    }
+   ]
+  },
+  {
+   "text": "ich",
+   "line": 14,
+   "start": 78.66,
+   "end": 78.86,
+   "syllables": [
+    {
+     "text": "ich",
+     "start": 78.66,
+     "end": 78.86
+    }
+   ]
+  },
+  {
+   "text": "würde",
+   "line": 14,
+   "start": 78.9,
+   "end": 79.3,
+   "syllables": [
+    {
+     "text": "wür",
+     "start": 78.9,
+     "end": 79.08
+    },
+    {
+     "text": "de",
+     "start": 79.26,
+     "end": 79.3
+    }
+   ]
+  },
+  {
+   "text": "viel",
+   "line": 14,
+   "start": 79.38,
+   "end": 79.76,
+   "syllables": [
+    {
+     "text": "viel",
+     "start": 79.38,
+     "end": 79.76
+    }
+   ]
+  },
+  {
+   "text": "geben",
+   "line": 14,
+   "start": 79.88,
+   "end": 81.28,
+   "syllables": [
+    {
+     "text": "ge",
+     "start": 79.88,
+     "end": 80
+    },
+    {
+     "text": "ben",
+     "start": 80.38,
+     "end": 81.28
+    }
+   ]
+  },
+  {
+   "text": "könnt",
+   "line": 15,
+   "start": 82.48,
+   "end": 82.88,
+   "syllables": [
+    {
+     "text": "könnt",
+     "start": 82.48,
+     "end": 82.88
+    }
+   ]
+  },
+  {
+   "text": "ich",
+   "line": 15,
+   "start": 82.98,
+   "end": 83.24,
+   "syllables": [
+    {
+     "text": "ich",
+     "start": 82.98,
+     "end": 83.24
+    }
+   ]
+  },
+  {
+   "text": "dir",
+   "line": 15,
+   "start": 83.36,
+   "end": 83.68,
+   "syllables": [
+    {
+     "text": "dir",
+     "start": 83.36,
+     "end": 83.68
+    }
+   ]
+  },
+  {
+   "text": "schmerz",
+   "line": 15,
+   "start": 83.8,
+   "end": 84.34,
+   "syllables": [
+    {
+     "text": "schmerz",
+     "start": 83.8,
+     "end": 84.34
+    }
+   ]
+  },
+  {
+   "text": "ersparen",
+   "line": 15,
+   "start": 84.46,
+   "end": 85.2,
+   "syllables": [
+    {
+     "text": "er",
+     "start": 84.46,
+     "end": 84.58
+    },
+    {
+     "text": "spa",
+     "start": 84.76,
+     "end": 84.96
+    },
+    {
+     "text": "ren",
+     "start": 85.08,
+     "end": 85.2
+    }
+   ]
+  },
+  {
+   "text": "doch",
+   "line": 16,
+   "start": 85.98,
+   "end": 86.26,
+   "syllables": [
+    {
+     "text": "doch",
+     "start": 85.98,
+     "end": 86.26
+    }
+   ]
+  },
+  {
+   "text": "dies",
+   "line": 16,
+   "start": 86.36,
+   "end": 86.72,
+   "syllables": [
+    {
+     "text": "dies",
+     "start": 86.36,
+     "end": 86.72
+    }
+   ]
+  },
+  {
+   "text": "geb",
+   "line": 16,
+   "start": 86.84,
+   "end": 87.34,
+   "syllables": [
+    {
+     "text": "geb",
+     "start": 86.84,
+     "end": 87.34
+    }
+   ]
+  },
+  {
+   "text": "ich",
+   "line": 16,
+   "start": 87.46,
+   "end": 87.76,
+   "syllables": [
+    {
+     "text": "ich",
+     "start": 87.46,
+     "end": 87.76
+    }
+   ]
+  },
+  {
+   "text": "nicht",
+   "line": 16,
+   "start": 87.92,
+   "end": 89.34,
+   "syllables": [
+    {
+     "text": "nicht",
+     "start": 87.92,
+     "end": 89.34
+    }
+   ]
+  },
+  {
+   "text": "meine",
+   "line": 17,
+   "start": 89.72,
+   "end": 89.9,
+   "syllables": [
+    {
+     "text": "mei",
+     "start": 89.72,
+     "end": 89.82
+    },
+    {
+     "text": "ne",
+     "start": 89.86,
+     "end": 89.9
+    }
+   ]
+  },
+  {
+   "text": "freiheit",
+   "line": 17,
+   "start": 90,
+   "end": 90.88,
+   "syllables": [
+    {
+     "text": "frei",
+     "start": 90,
+     "end": 90.26
+    },
+    {
+     "text": "heit",
+     "start": 90.44,
+     "end": 90.88
+    }
+   ]
+  },
+  {
+   "text": "gehört",
+   "line": 17,
+   "start": 91.32,
+   "end": 91.84,
+   "syllables": [
+    {
+     "text": "ge",
+     "start": 91.32,
+     "end": 91.42
+    },
+    {
+     "text": "hört",
+     "start": 91.6,
+     "end": 91.84
+    }
+   ]
+  },
+  {
+   "text": "mir",
+   "line": 17,
+   "start": 91.94,
+   "end": 93.16,
+   "syllables": [
+    {
+     "text": "mir",
+     "start": 91.94,
+     "end": 93.16
+    }
+   ]
+  },
+  {
+   "text": "greif",
+   "line": 18,
+   "start": 126.82,
+   "end": 127.28,
+   "syllables": [
+    {
+     "text": "greif",
+     "start": 126.82,
+     "end": 127.28
+    }
+   ]
+  },
+  {
+   "text": "die",
+   "line": 18,
+   "start": 127.4,
+   "end": 127.68,
+   "syllables": [
+    {
+     "text": "die",
+     "start": 127.4,
+     "end": 127.68
+    }
+   ]
+  },
+  {
+   "text": "chance",
+   "line": 18,
+   "start": 127.9,
+   "end": 129.72,
+   "syllables": [
+    {
+     "text": "chan",
+     "start": 127.9,
+     "end": 129.56
+    },
+    {
+     "text": "ce",
+     "start": 129.68,
+     "end": 129.72
+    }
+   ]
+  },
+  {
+   "text": "fasse",
+   "line": 19,
+   "start": 130.78,
+   "end": 131.48,
+   "syllables": [
+    {
+     "text": "fas",
+     "start": 130.78,
+     "end": 131.12
+    },
+    {
+     "text": "se",
+     "start": 131.3,
+     "end": 131.48
+    }
+   ]
+  },
+  {
+   "text": "mut",
+   "line": 19,
+   "start": 131.88,
+   "end": 133.14,
+   "syllables": [
+    {
+     "text": "mut",
+     "start": 131.88,
+     "end": 133.14
+    }
+   ]
+  },
+  {
+   "text": "befreie",
+   "line": 20,
+   "start": 133.74,
+   "end": 134.98,
+   "syllables": [
+    {
+     "text": "be",
+     "start": 133.74,
+     "end": 133.84
+    },
+    {
+     "text": "freie",
+     "start": 134.02,
+     "end": 134.98
+    }
+   ]
+  },
+  {
+   "text": "dich",
+   "line": 20,
+   "start": 135.38,
+   "end": 135.98,
+   "syllables": [
+    {
+     "text": "dich",
+     "start": 135.38,
+     "end": 135.98
+    }
+   ]
+  },
+  {
+   "text": "auch",
+   "line": 20,
+   "start": 136.1,
+   "end": 136.96,
+   "syllables": [
+    {
+     "text": "auch",
+     "start": 136.1,
+     "end": 136.96
+    }
+   ]
+  },
+  {
+   "text": "befreie",
+   "line": 21,
+   "start": 137.78,
+   "end": 138.82,
+   "syllables": [
+    {
+     "text": "be",
+     "start": 137.78,
+     "end": 137.88
+    },
+    {
+     "text": "freie",
+     "start": 138,
+     "end": 138.82
+    }
+   ]
+  },
+  {
+   "text": "dich",
+   "line": 21,
+   "start": 138.92,
+   "end": 139.44,
+   "syllables": [
+    {
+     "text": "dich",
+     "start": 138.92,
+     "end": 139.44
+    }
+   ]
+  },
+  {
+   "text": "von",
+   "line": 21,
+   "start": 139.54,
+   "end": 139.96,
+   "syllables": [
+    {
+     "text": "von",
+     "start": 139.54,
+     "end": 139.96
+    }
+   ]
+  },
+  {
+   "text": "mir",
+   "line": 21,
+   "start": 140.16,
+   "end": 147.68,
+   "syllables": [
+    {
+     "text": "mir",
+     "start": 140.16,
+     "end": 147.68
+    }
+   ]
+  },
+  {
+   "text": "ich",
+   "line": 22,
+   "start": 149.78,
+   "end": 149.94,
+   "syllables": [
+    {
+     "text": "ich",
+     "start": 149.78,
+     "end": 149.94
+    }
+   ]
+  },
+  {
+   "text": "folge",
+   "line": 22,
+   "start": 150.04,
+   "end": 150.94,
+   "syllables": [
+    {
+     "text": "fol",
+     "start": 150.04,
+     "end": 150.74
+    },
+    {
+     "text": "ge",
+     "start": 150.8,
+     "end": 150.94
+    }
+   ]
+  },
+  {
+   "text": "meinem",
+   "line": 22,
+   "start": 151.1,
+   "end": 151.72,
+   "syllables": [
+    {
+     "text": "mei",
+     "start": 151.1,
+     "end": 151.24
+    },
+    {
+     "text": "nem",
+     "start": 151.48,
+     "end": 151.72
+    }
+   ]
+  },
+  {
+   "text": "herzen",
+   "line": 22,
+   "start": 151.8,
+   "end": 152.92,
+   "syllables": [
+    {
+     "text": "her",
+     "start": 151.8,
+     "end": 152.16
+    },
+    {
+     "text": "zen",
+     "start": 152.44,
+     "end": 152.92
+    }
+   ]
+  },
+  {
+   "text": "woher",
+   "line": 23,
+   "start": 153.76,
+   "end": 154.98,
+   "syllables": [
+    {
+     "text": "wo",
+     "start": 153.76,
+     "end": 153.88
+    },
+    {
+     "text": "her",
+     "start": 154.12,
+     "end": 154.98
+    }
+   ]
+  },
+  {
+   "text": "es",
+   "line": 23,
+   "start": 155.18,
+   "end": 155.48,
+   "syllables": [
+    {
+     "text": "es",
+     "start": 155.18,
+     "end": 155.48
+    }
+   ]
+  },
+  {
+   "text": "auch",
+   "line": 23,
+   "start": 155.68,
+   "end": 155.86,
+   "syllables": [
+    {
+     "text": "auch",
+     "start": 155.68,
+     "end": 155.86
+    }
+   ]
+  },
+  {
+   "text": "ruft",
+   "line": 23,
+   "start": 155.98,
+   "end": 156.62,
+   "syllables": [
+    {
+     "text": "ruft",
+     "start": 155.98,
+     "end": 156.62
+    }
+   ]
+  },
+  {
+   "text": "und",
+   "line": 24,
+   "start": 157.8,
+   "end": 157.94,
+   "syllables": [
+    {
+     "text": "und",
+     "start": 157.8,
+     "end": 157.94
+    }
+   ]
+  },
+  {
+   "text": "flieg",
+   "line": 24,
+   "start": 158.04,
+   "end": 158.3,
+   "syllables": [
+    {
+     "text": "flieg",
+     "start": 158.04,
+     "end": 158.3
+    }
+   ]
+  },
+  {
+   "text": "mich",
+   "line": 24,
+   "start": 158.42,
+   "end": 158.7,
+   "syllables": [
+    {
+     "text": "mich",
+     "start": 158.42,
+     "end": 158.7
+    }
+   ]
+  },
+  {
+   "text": "frei",
+   "line": 24,
+   "start": 158.82,
+   "end": 159.04,
+   "syllables": [
+    {
+     "text": "frei",
+     "start": 158.82,
+     "end": 159.04
+    }
+   ]
+  },
+  {
+   "text": "von",
+   "line": 24,
+   "start": 159.52,
+   "end": 159.88,
+   "syllables": [
+    {
+     "text": "von",
+     "start": 159.52,
+     "end": 159.88
+    }
+   ]
+  },
+  {
+   "text": "jedem",
+   "line": 24,
+   "start": 160.06,
+   "end": 160.7,
+   "syllables": [
+    {
+     "text": "je",
+     "start": 160.06,
+     "end": 160.2
+    },
+    {
+     "text": "dem",
+     "start": 160.52,
+     "end": 160.7
+    }
+   ]
+  },
+  {
+   "text": "zwang",
+   "line": 24,
+   "start": 160.82,
+   "end": 161.18,
+   "syllables": [
+    {
+     "text": "zwang",
+     "start": 160.82,
+     "end": 161.18
+    }
+   ]
+  },
+  {
+   "text": "ein",
+   "line": 25,
+   "start": 161.58,
+   "end": 161.86,
+   "syllables": [
+    {
+     "text": "ein",
+     "start": 161.58,
+     "end": 161.86
+    }
+   ]
+  },
+  {
+   "text": "käfig",
+   "line": 25,
+   "start": 162.02,
+   "end": 162.78,
+   "syllables": [
+    {
+     "text": "kä",
+     "start": 162.02,
+     "end": 162.18
+    },
+    {
+     "text": "fig",
+     "start": 162.5,
+     "end": 162.78
+    }
+   ]
+  },
+  {
+   "text": "ist",
+   "line": 25,
+   "start": 162.92,
+   "end": 163.14,
+   "syllables": [
+    {
+     "text": "ist",
+     "start": 162.92,
+     "end": 163.14
+    }
+   ]
+  },
+  {
+   "text": "zu",
+   "line": 25,
+   "start": 163.32,
+   "end": 163.48,
+   "syllables": [
+    {
+     "text": "zu",
+     "start": 163.32,
+     "end": 163.48
+    }
+   ]
+  },
+  {
+   "text": "klein",
+   "line": 25,
+   "start": 163.7,
+   "end": 164.92,
+   "syllables": [
+    {
+     "text": "klein",
+     "start": 163.7,
+     "end": 164.92
+    }
+   ]
+  },
+  {
+   "text": "für",
+   "line": 26,
+   "start": 165.68,
+   "end": 165.94,
+   "syllables": [
+    {
+     "text": "für",
+     "start": 165.68,
+     "end": 165.94
+    }
+   ]
+  },
+  {
+   "text": "das",
+   "line": 26,
+   "start": 166.04,
+   "end": 166.3,
+   "syllables": [
+    {
+     "text": "das",
+     "start": 166.04,
+     "end": 166.3
+    }
+   ]
+  },
+  {
+   "text": "was",
+   "line": 26,
+   "start": 166.46,
+   "end": 166.74,
+   "syllables": [
+    {
+     "text": "was",
+     "start": 166.46,
+     "end": 166.74
+    }
+   ]
+  },
+  {
+   "text": "ich",
+   "line": 26,
+   "start": 166.78,
+   "end": 166.94,
+   "syllables": [
+    {
+     "text": "ich",
+     "start": 166.78,
+     "end": 166.94
+    }
+   ]
+  },
+  {
+   "text": "leben",
+   "line": 26,
+   "start": 167.1,
+   "end": 167.76,
+   "syllables": [
+    {
+     "text": "le",
+     "start": 167.1,
+     "end": 167.26
+    },
+    {
+     "text": "ben",
+     "start": 167.52,
+     "end": 167.76
+    }
+   ]
+  },
+  {
+   "text": "will",
+   "line": 26,
+   "start": 167.88,
+   "end": 168.48,
+   "syllables": [
+    {
+     "text": "will",
+     "start": 167.88,
+     "end": 168.48
+    }
+   ]
+  },
+  {
+   "text": "leben",
+   "line": 27,
+   "start": 170.08,
+   "end": 171.84,
+   "syllables": [
+    {
+     "text": "le",
+     "start": 170.08,
+     "end": 170.28
+    },
+    {
+     "text": "ben",
+     "start": 171.06,
+     "end": 171.84
+    }
+   ]
+  },
+  {
+   "text": "will",
+   "line": 27,
+   "start": 172.06,
+   "end": 173.3,
+   "syllables": [
+    {
+     "text": "will",
+     "start": 172.06,
+     "end": 173.3
+    }
+   ]
+  },
+  {
+   "text": "erfüllung",
+   "line": 28,
+   "start": 174.38,
+   "end": 175.04,
+   "syllables": [
+    {
+     "text": "er",
+     "start": 174.38,
+     "end": 174.46
+    },
+    {
+     "text": "fül",
+     "start": 174.58,
+     "end": 174.78
+    },
+    {
+     "text": "lung",
+     "start": 174.86,
+     "end": 175.04
+    }
+   ]
+  },
+  {
+   "text": "deiner",
+   "line": 28,
+   "start": 175.14,
+   "end": 175.68,
+   "syllables": [
+    {
+     "text": "dei",
+     "start": 175.14,
+     "end": 175.24
+    },
+    {
+     "text": "ner",
+     "start": 175.4,
+     "end": 175.68
+    }
+   ]
+  },
+  {
+   "text": "träume",
+   "line": 28,
+   "start": 175.88,
+   "end": 176.62,
+   "syllables": [
+    {
+     "text": "träu",
+     "start": 175.88,
+     "end": 176.2
+    },
+    {
+     "text": "me",
+     "start": 176.48,
+     "end": 176.62
+    }
+   ]
+  },
+  {
+   "text": "will",
+   "line": 29,
+   "start": 178.56,
+   "end": 178.9,
+   "syllables": [
+    {
+     "text": "will",
+     "start": 178.56,
+     "end": 178.9
+    }
+   ]
+  },
+  {
+   "text": "ich",
+   "line": 29,
+   "start": 179,
+   "end": 179.24,
+   "syllables": [
+    {
+     "text": "ich",
+     "start": 179,
+     "end": 179.24
+    }
+   ]
+  },
+  {
+   "text": "dir",
+   "line": 29,
+   "start": 179.42,
+   "end": 179.76,
+   "syllables": [
+    {
+     "text": "dir",
+     "start": 179.42,
+     "end": 179.76
+    }
+   ]
+  },
+  {
+   "text": "wünschen",
+   "line": 29,
+   "start": 179.92,
+   "end": 181.3,
+   "syllables": [
+    {
+     "text": "wün",
+     "start": 179.92,
+     "end": 180.66
+    },
+    {
+     "text": "schen",
+     "start": 180.66,
+     "end": 181.3
+    }
+   ]
+  },
+  {
+   "text": "erbaue",
+   "line": 30,
+   "start": 181.9,
+   "end": 182.32,
+   "syllables": [
+    {
+     "text": "er",
+     "start": 181.9,
+     "end": 182
+    },
+    {
+     "text": "baue",
+     "start": 182.1,
+     "end": 182.32
+    }
+   ]
+  },
+  {
+   "text": "dir",
+   "line": 30,
+   "start": 182.34,
+   "end": 182.42,
+   "syllables": [
+    {
+     "text": "dir",
+     "start": 182.34,
+     "end": 182.42
+    }
+   ]
+  },
+  {
+   "text": "eine",
+   "line": 30,
+   "start": 182.48,
+   "end": 182.64,
+   "syllables": [
+    {
+     "text": "ei",
+     "start": 182.48,
+     "end": 182.54
+    },
+    {
+     "text": "ne",
+     "start": 182.58,
+     "end": 182.64
+    }
+   ]
+  },
+  {
+   "text": "neue",
+   "line": 30,
+   "start": 182.84,
+   "end": 183.5,
+   "syllables": [
+    {
+     "text": "neue",
+     "start": 182.84,
+     "end": 183.5
+    }
+   ]
+  },
+  {
+   "text": "welt",
+   "line": 30,
+   "start": 183.9,
+   "end": 184.98,
+   "syllables": [
+    {
+     "text": "welt",
+     "start": 183.9,
+     "end": 184.98
+    }
+   ]
+  },
+  {
+   "text": "einen",
+   "line": 31,
+   "start": 185.78,
+   "end": 186.02,
+   "syllables": [
+    {
+     "text": "ei",
+     "start": 185.78,
+     "end": 185.82
+    },
+    {
+     "text": "nen",
+     "start": 185.88,
+     "end": 186.02
+    }
+   ]
+  },
+  {
+   "text": "käfig",
+   "line": 31,
+   "start": 186.12,
+   "end": 186.76,
+   "syllables": [
+    {
+     "text": "kä",
+     "start": 186.12,
+     "end": 186.22
+    },
+    {
+     "text": "fig",
+     "start": 186.46,
+     "end": 186.76
+    }
+   ]
+  },
+  {
+   "text": "der",
+   "line": 31,
+   "start": 186.92,
+   "end": 187.38,
+   "syllables": [
+    {
+     "text": "der",
+     "start": 186.92,
+     "end": 187.38
+    }
+   ]
+  },
+  {
+   "text": "sie",
+   "line": 31,
+   "start": 187.46,
+   "end": 187.88,
+   "syllables": [
+    {
+     "text": "sie",
+     "start": 187.46,
+     "end": 187.88
+    }
+   ]
+  },
+  {
+   "text": "hält",
+   "line": 31,
+   "start": 188,
+   "end": 189.68,
+   "syllables": [
+    {
+     "text": "hält",
+     "start": 188,
+     "end": 189.68
+    }
+   ]
+  }
+ ]
+}
