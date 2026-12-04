@@ -8,8 +8,14 @@ export const IPC = {
   projectCreate: 'lyra:project:create',
   projectOpen: 'lyra:project:open',
   projectSave: 'lyra:project:save',
+  projectRecent: 'lyra:project:recent',
+  projectOpenRecent: 'lyra:project:open-recent',
+  projectClose: 'lyra:project:close',
+  projectChooseLocation: 'lyra:project:choose-location',
+  projectPlace: 'lyra:project:place',
   audioImport: 'lyra:audio:import',
   audioLoad: 'lyra:audio:load',
+  audioOverview: 'lyra:audio:overview',
   audioImportStem: 'lyra:audio:import-stem',
   mlStatus: 'lyra:ml:status',
   mlModels: 'lyra:ml:models',
@@ -38,13 +44,41 @@ export const IPC = {
   exportAbort: 'lyra:export:abort',
 } as const;
 
-export interface OpenedProject {
+/** Where a project is. */
+export interface ProjectPlace {
+  /** The project folder. */
+  folder: string;
   /** Folder name, e.g. "My Song.lyra". */
   name: string;
+  /** The folder it is in, for showing ("~/Karaoke/Projects"). */
+  location: string;
+}
+
+export interface OpenedProject extends ProjectPlace {
+  /**
+   * This opening of the project. Saves name it, so a save meant for a project the window has
+   * since closed fails instead of writing into the project open now.
+   */
+  id: string;
   /** project.json as stored; the renderer parses (and migrates) it with @lyra/core. */
   projectJson: string;
   /** project.json was damaged and the previous save was loaded instead. */
   recoveredFromBackup: boolean;
+}
+
+/** A recently opened project, as the start screen lists it. */
+export interface RecentProject {
+  /** Absolute path of the project folder. */
+  folder: string;
+  title: string;
+  artist: string;
+  /** Length of the song, or null before one is imported. */
+  durationMs: number | null;
+  syllables: number;
+  /** Syllables with a start time. */
+  timed: number;
+  /** When project.json was last written (ms since the epoch). */
+  editedAt: number;
 }
 
 /** Per-machine preferences, stored by main in userData/settings.json. */
@@ -105,18 +139,30 @@ export interface LoadedAudio {
   pcmUrl: string;
   /** lyra-media:// URL of the Int16 [min, max] waveform peaks. */
   peaksUrl: string;
+  /** Title and artist from the file's tags, where it has them. */
+  tags: { title?: string; artist?: string };
 }
 
 export interface LyraApi {
   readonly productName: string;
   readonly versions: { readonly electron: string; readonly chrome: string; readonly node: string };
   readonly project: {
-    /** Asks where to create a new project folder. Null if cancelled. */
-    create(): Promise<OpenedProject | null>;
+    /** Creates an untitled project in the folder used last for projects; the wizard names and places it. */
+    create(): Promise<OpenedProject>;
     /** Asks for a project folder to open. Null if cancelled. */
     open(): Promise<OpenedProject | null>;
-    /** Atomically replaces project.json of this window's project. */
-    save(projectJson: string): Promise<void>;
+    /** The projects opened most recently, newest first. */
+    recent(): Promise<RecentProject[]>;
+    /** Opens a project of the recent list. */
+    openRecent(folder: string): Promise<OpenedProject>;
+    /** Closes this window's project; its files can't be read or saved through the window any more. */
+    close(): Promise<void>;
+    /** Asks for the folder to keep this window's project in and moves it there. Null if cancelled. */
+    chooseLocation(): Promise<ProjectPlace | null>;
+    /** Renames this window's project folder after its saved artist and title ("Artist - Title.lyra"). */
+    place(): Promise<ProjectPlace>;
+    /** Atomically replaces project.json of this window's project, if it is still the one opened as `id`. */
+    save(id: string, projectJson: string): Promise<void>;
   };
   readonly audio: {
     /** Asks for an audio/video file, copies it into media/ and decodes it. Null if cancelled. */
@@ -125,6 +171,8 @@ export interface LyraApi {
     load(path: string): Promise<LoadedAudio>;
     /** Asks for a stem and copies it into stems/ (not decoded for playback). Null if cancelled. */
     importStem(kind: StemKind): Promise<MediaRef | null>;
+    /** A thumbnail waveform of a file in the project: levels 0–1, loudest = 1. */
+    overview(path: string): Promise<number[]>;
   };
   readonly ml: {
     /** Starts the ML worker if needed and reports its onnxruntime version. */

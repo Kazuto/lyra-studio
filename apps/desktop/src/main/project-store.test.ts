@@ -5,10 +5,13 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { counterIdGen, createProject, History, parseLyrics, serializeProject, setMeta } from '@lyra/core';
 import {
   createProjectFolder,
+  createProjectIn,
+  discardIfUntouched,
+  freeProjectFolder,
   importMedia,
+  moveProjectFolder,
   readProjectFile,
   resolveInProject,
-  withProjectExtension,
   writeProjectFile,
 } from './project-store';
 
@@ -93,8 +96,35 @@ describe('media and paths', () => {
     expect(() => resolveInProject('/p/Song.lyra', '')).toThrow(/escapes/);
   });
 
-  test('adds the .lyra extension once', () => {
-    expect(withProjectExtension('/x/Song')).toBe('/x/Song.lyra');
-    expect(withProjectExtension('/x/Song.lyra')).toBe('/x/Song.lyra');
+  test('new projects take the first free name, and a move keeps everything', async () => {
+    const parent = join(dir, 'Projects');
+    const first = await createProjectIn(parent, 'Untitled', sampleProject());
+    const second = await createProjectIn(parent, 'Untitled', sampleProject());
+    expect([first, second]).toEqual([join(parent, 'Untitled.lyra'), join(parent, 'Untitled 2.lyra')]);
+    // A project's own name is free for it.
+    expect(await freeProjectFolder(parent, 'Untitled', first)).toBe(first);
+    expect(await freeProjectFolder(parent, 'Untitled')).toBe(join(parent, 'Untitled 3.lyra'));
+
+    const moved = join(dir, 'Elsewhere.lyra');
+    await moveProjectFolder(second, moved);
+    expect((await readProjectFile(moved)).project.meta.title).toBe('Sample');
+    expect((await readdir(moved)).sort()).toEqual(['cache', 'media', 'project.json', 'stems']);
+    await expect(readdir(second)).rejects.toThrow();
+  });
+
+  test('only an untouched project is discarded', async () => {
+    const parent = join(dir, 'Projects');
+    const empty = await createProjectIn(parent, 'Untitled', createProject({ title: '' }));
+    expect(discardIfUntouched(empty)).toBe(true);
+    await expect(readdir(empty)).rejects.toThrow();
+
+    const titled = await createProjectIn(parent, 'Untitled', createProject({ title: 'Song' }));
+    const withLyrics = await createProjectIn(parent, 'Untitled', { ...sampleProject(), meta: { title: '', artist: '', language: 'en' } });
+    const withMedia = await createProjectIn(parent, 'Untitled', createProject({ title: '' }));
+    await writeFile(join(withMedia, 'media', 'song.mp3'), 'x');
+    const withOwnFile = await createProjectIn(parent, 'Untitled', createProject({ title: '' }));
+    await writeFile(join(withOwnFile, 'notes.txt'), 'x');
+    for (const folder of [titled, withLyrics, withMedia, withOwnFile]) expect(discardIfUntouched(folder)).toBe(false);
+    expect(await readdir(parent)).toHaveLength(4);
   });
 });

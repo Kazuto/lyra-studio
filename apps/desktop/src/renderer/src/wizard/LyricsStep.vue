@@ -7,7 +7,14 @@ const project = useProjectStore();
 const doc = computed(() => project.doc!);
 const initial = lyricsText(doc.value.lines, doc.value.paging.overrides, doc.value.meta.language);
 const text = ref(initial);
-const lineCount = computed(() => text.value.split('\n').filter((l) => l.trim()).length);
+
+const detected = computed(() => {
+  const rows = text.value.split('\n').map((l) => l.trim());
+  const lines = rows.filter(Boolean);
+  // A page starts at the first line and after every run of blank lines.
+  const pages = rows.filter((row, i) => row && (i === 0 || !rows[i - 1])).length;
+  return { lines: lines.length, pages, split: lines.filter((l) => l.includes('/')).length };
+});
 
 /**
  * Applies the text if it changed, keeping the timing of unchanged words. Returns false if the user
@@ -29,35 +36,78 @@ function commit(): boolean {
   return true;
 }
 
-defineExpose({ commit, isEmpty: () => lineCount.value === 0 });
+defineExpose({ commit, isEmpty: () => detected.value.lines === 0 });
 </script>
 
 <template>
   <div class="step">
-    <h2>Lyrics</h2>
-    <p class="muted">
-      One sung line per line. A blank line starts a new page. Words are split into syllables automatically; to
-      force a split, write it with slashes: <code>beau/ti/ful</code>.
-    </p>
-    <textarea
-      v-model="text"
-      aria-label="Lyrics"
-      spellcheck="false"
-      placeholder="Paste the lyrics here"
-      rows="18"
-    ></textarea>
-    <p class="muted">{{ lineCount }} {{ lineCount === 1 ? 'line' : 'lines' }}</p>
+    <textarea v-model="text" aria-label="Lyrics" spellcheck="false" placeholder="Paste the lyrics here"></textarea>
+    <aside>
+      <section>
+        <div class="kicker">Syntax</div>
+        <div class="syntax">
+          <code>beau/ti/ful</code><span>Split a word into syllables yourself</span>
+          <code>↵ ↵</code><span>A blank line starts a new page</span>
+        </div>
+      </section>
+      <section>
+        <div class="kicker">Detected</div>
+        <div class="counts">
+          <span>Lines</span><span class="value">{{ detected.lines }}</span>
+          <span>Pages</span><span class="value">{{ detected.pages }}</span>
+          <span>Split with /</span><span class="value">{{ detected.split }} of {{ detected.lines }}</span>
+        </div>
+        <p class="hint">Words without / are split automatically. You can change every split in the next step.</p>
+      </section>
+    </aside>
   </div>
 </template>
 
 <style scoped>
-textarea {
-  width: 100%;
-  resize: vertical;
-  font-size: 1rem;
-  line-height: 1.5;
+.step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 24px;
+  height: 100%;
 }
-code {
-  color: var(--split);
+textarea {
+  min-height: 300px;
+  height: 100%;
+  resize: none;
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  background: var(--color-bg);
+}
+aside {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.syntax {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--color-neutral-300);
+}
+.syntax code {
+  justify-self: start;
+}
+.counts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  color: var(--color-neutral-400);
+}
+.value {
+  color: var(--color-text);
+  text-align: right;
 }
 </style>

@@ -4,8 +4,9 @@ import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { MediaRef } from '@lyra/core';
 import { AUDIO_CHANNELS, AUDIO_SAMPLE_RATE } from '../../shared/audio-format';
-import { decodeToPcm, probeAudio } from '../ffmpeg/decode';
+import { decodeMonoSamples, decodeToPcm, probeAudio, type ProbeResult } from '../ffmpeg/decode';
 import { resolveInProject } from '../project-store';
+import { overviewBars } from './overview';
 
 export interface CachedAudio {
   media: MediaRef;
@@ -13,6 +14,28 @@ export interface CachedAudio {
   /** Project-relative POSIX paths. */
   pcmPath: string;
   peaksPath: string;
+  tags: ProbeResult['tags'];
+}
+
+const OVERVIEW_BARS = 72;
+/** Enough to follow the loudness; the thumbnail has far fewer bars than this has samples. */
+const OVERVIEW_SAMPLE_RATE = 8000;
+const MAX_OVERVIEWS = 50;
+const overviews = new Map<string, Promise<number[]>>();
+
+/** A thumbnail waveform of `file`, kept in memory per version of the file (size and mtime). */
+export async function overviewOf(file: string): Promise<number[]> {
+  const { size, mtimeMs } = await stat(file);
+  const key = `${file}\0${size}\0${mtimeMs}`;
+  let job = overviews.get(key);
+  if (!job) {
+    job = decodeMonoSamples(file, OVERVIEW_SAMPLE_RATE).then((samples) => overviewBars(samples, OVERVIEW_BARS));
+    job.catch(() => overviews.delete(key));
+    overviews.set(key, job);
+    // Oldest first: Maps keep insertion order.
+    if (overviews.size > MAX_OVERVIEWS) overviews.delete(overviews.keys().next().value!);
+  }
+  return job;
 }
 
 const inFlight = new Map<string, Promise<CachedAudio>>();
@@ -63,6 +86,7 @@ async function decodeCached(folder: string, mediaPath: string): Promise<CachedAu
     frames,
     pcmPath,
     peaksPath,
+    tags: probe.tags,
   };
 }
 

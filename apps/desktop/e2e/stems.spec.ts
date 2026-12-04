@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { dialogDefaults, launch, makeTone, stubDialogs, tempDir } from './app';
 
 test('stems: added in the wizard without touching the song, warned about, used by export, removable', async () => {
@@ -9,10 +9,11 @@ test('stems: added in the wizard without touching the song, warned about, used b
   makeTone(song, 10);
   makeTone(vocals, 10);
   makeTone(instrumental, 13);
-  const folder = join(dir, 'Song.lyra');
-  const { app, page } = await launch();
+  const { app, page, projects } = await launch();
+  // Untitled, so it keeps the name it starts with.
+  const folder = join(projects, 'Untitled.lyra');
 
-  await stubDialogs(app, { save: folder, open: song });
+  await stubDialogs(app, { open: song });
   await page.getByRole('button', { name: 'New project…' }).click();
   await page.getByRole('button', { name: 'Import song…' }).click();
   await expect(page.getByTestId('song-info')).toContainText('tone.mp3 · 0:10');
@@ -30,16 +31,15 @@ test('stems: added in the wizard without touching the song, warned about, used b
   await expect(page.getByTestId('song-info')).toContainText('tone.mp3 · 0:10');
   expect((await readdir(join(folder, 'stems'))).sort()).toEqual(['instrumental.mp3', 'vocals.mp3']);
 
-  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Lyrics').fill('one two');
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Start timing' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Open in editor' }).click();
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
 
-  await page.getByRole('button', { name: 'Export video…' }).click();
-  await expect(page.getByRole('combobox', { name: /^Audio/ })).toHaveValue('instrumental');
-  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Export MP4' }).click();
+  await expect(page.getByRole('radiogroup', { name: 'Audio' }).getByRole('radio', { name: 'Instrumental', exact: true })).toBeChecked();
 
   await page.getByRole('button', { name: 'Audio files…' }).click();
   await vocalRow.getByRole('button', { name: 'Remove' }).click();
@@ -57,20 +57,25 @@ test('file dialogs open in the folder the last one picked from, also after a res
   const song = join(songs, 'tone.mp3');
   makeTone(song, 5);
   const first = await launch({ LYRA_USER_DATA: userData });
-  await stubDialogs(first.app, { save: join(projects, 'One.lyra'), open: song });
+  await stubDialogs(first.app, { open: song, folder: projects });
   await first.page.getByRole('button', { name: 'New project…' }).click();
+  await first.page.getByRole('button', { name: 'Save to' }).click();
+  await expect(first.page.getByRole('button', { name: 'Save to' })).toContainText(basename(projects));
   await first.page.getByRole('button', { name: 'Import song…' }).click();
   await expect(first.page.getByTestId('song-info')).toBeVisible();
   await first.page.getByTestId('stem-vocals').getByRole('button', { name: 'Add…' }).click();
   await expect(first.page.getByTestId('stem-vocals')).toContainText('tone.mp3');
-  expect(await dialogDefaults(first.app)).toEqual(['Untitled.lyra', undefined, songs]);
+  expect(await dialogDefaults(first.app)).toEqual([first.projects, undefined, songs]);
   await first.app.close();
 
+  // New projects start in the folder chosen last.
   const second = await launch({ LYRA_USER_DATA: userData });
-  await stubDialogs(second.app, { save: join(projects, 'Two.lyra'), open: song });
+  await stubDialogs(second.app, { open: song });
   await second.page.getByRole('button', { name: 'New project…' }).click();
+  await expect(second.page.getByRole('button', { name: 'Save to' })).toContainText(basename(projects));
   await second.page.getByRole('button', { name: 'Import song…' }).click();
   await expect(second.page.getByTestId('song-info')).toBeVisible();
-  expect(await dialogDefaults(second.app)).toEqual([join(projects, 'Untitled.lyra'), songs]);
+  expect(await dialogDefaults(second.app)).toEqual([songs]);
   await second.app.close();
+  expect((await readdir(projects)).sort()).toEqual(['Untitled 2.lyra', 'Untitled.lyra']);
 });

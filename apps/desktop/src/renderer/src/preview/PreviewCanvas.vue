@@ -63,13 +63,14 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* Fills its container (which must set container-type: size) as far as 16:9 allows. */
 .preview {
-  width: min(100%, calc(46vh * 16 / 9));
+  width: min(100cqw, 100cqh * 16 / 9);
   aspect-ratio: 16 / 9;
-  margin: 0 auto;
-  background: #000;
-  border-radius: var(--radius);
   overflow: hidden;
+  border-radius: var(--radius-md);
+  background: #000;
+  box-shadow: var(--shadow-sm);
 }
 canvas {
   display: block;

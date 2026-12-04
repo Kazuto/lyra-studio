@@ -4,7 +4,7 @@ import { launch, retimeAndReopen, savedSyllables, setupProject, tempDir, type Sa
 import './test-api';
 
 async function saved(page: Page, folder: string): Promise<SavedSyllable[]> {
-  await expect(page.locator('.save-state')).toHaveText('saved', { timeout: 5000 });
+  await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 5000 });
   return savedSyllables(folder);
 }
 

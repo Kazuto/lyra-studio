@@ -207,8 +207,12 @@ Jobs report progress and can be cancelled. Results arrive as one undoable comman
 
 ### UX
 
-- **New-project wizard:** choose the song and optionally its vocal and instrumental stems, paste lyrics, review the suggested syllable splits, then time automatically (or tap it yourself). The wizard asks for every file; it never guesses from the folder contents (a known KaddaOKTools annoyance).
-- **Workspace:** preview canvas, lyrics/syllable panel, waveform timeline with draggable syllable blocks, a tap-timing mode on the selected range, automatic re-timing of the selected lines, a style panel, and an export dialog.
+The look follows the Nocturne design system (dark, outlined controls, one violet accent), with Inter and Phosphor icons bundled locally because the CSP allows no CDN.
+
+- **Start screen:** new or open a project, and the recently opened projects with their timing status, length and last edit. Main keeps the list (`recent-projects.json` in userData); the editor can only open a folder that is on it.
+- **New-project wizard:** a card with four steps: the song and optionally its vocal and instrumental stems (each with a small waveform), the lyrics, the suggested syllable splits, then an automatic draft (or tapping in the editor). The wizard asks for every file; it never guesses from the folder contents (a known KaddaOKTools annoyance). "Edit lyrics…" reopens it at the lyrics step, closable.
+- **Where projects go:** New project asks nothing. It starts as `Untitled.lyra` in the folder used last for projects (at first `Documents/Lyra Studio`). The song's tags fill in an empty title and artist, the song step's "Save to" moves the project elsewhere, and leaving a wizard step (or closing the window) renames the folder after the song, `Artist - Title.lyra`, with the characters no platform allows in a file name left out and a number added if the name is taken. Once the editor opens, the folder keeps its name. A new project left untouched (no song, lyrics, title or artist, nothing else in its folder) is deleted again when it is closed.
+- **Workspace:** a top bar (save state, undo, edit lyrics, audio files, export) and two tabs. *Edit*: lyrics panel, preview with transport, an inspector for the selected lines (tap, auto-time, clear, next flagged), and the waveform timeline with draggable syllable blocks. *Render*: export settings on the left and the export's progress or result on the right. A *Style* tab comes with M3.
 
 ## 4. Milestones
 

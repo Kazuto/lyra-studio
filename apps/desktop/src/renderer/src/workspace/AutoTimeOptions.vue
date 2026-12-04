@@ -42,12 +42,12 @@ onMounted(() => ui.run(() => auto.refreshModels()));
       This model is not made for {{ LANGUAGE_NAMES[language] ?? language }} lyrics, so expect a rough draft.
     </p>
     <div v-if="auto.model && !auto.model.installed" class="download">
-      <p class="muted">
+      <p class="hint">
         {{ auto.model.name }}: {{ megabytes(auto.model.bytes) }}, {{ auto.model.license }} license, from {{ auto.model.source }}
       </p>
       <template v-if="auto.download">
         <progress :value="auto.download.done" :max="auto.download.total || 1"></progress>
-        <span class="muted">{{ megabytes(auto.download.done) }} of {{ megabytes(auto.download.total) }}</span>
+        <span class="hint tabular">{{ megabytes(auto.download.done) }} of {{ megabytes(auto.download.total) }}</span>
         <button @click="auto.cancel()">Cancel download</button>
       </template>
       <button v-else @click="ui.run(() => auto.downloadModel(auto.model!.id))">Download model</button>
@@ -58,28 +58,30 @@ onMounted(() => ui.run(() => auto.refreshModels()));
 <style scoped>
 .options {
   display: grid;
-  gap: 0.6rem;
+  gap: 10px;
 }
 label {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
-  color: var(--text-muted);
+  gap: 16px;
+  color: var(--color-neutral-400);
+}
+label select {
+  width: 22rem;
 }
 .warning {
-  margin: 0;
-  color: var(--warning);
+  font-size: 12px;
 }
 .download {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
+  gap: 8px 16px;
 }
 .download p {
   flex-basis: 100%;
-  margin: 0;
+  font-size: 12px;
 }
 progress {
   flex: 1;

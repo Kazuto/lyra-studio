@@ -1,42 +1,62 @@
-import { dialog, type WebContents } from 'electron';
-import { rm } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
-import { createProject, serializeProject, type MediaRef } from '@lyra/core';
-import { IPC, type LoadedAudio, type OpenedProject, type StemKind } from '../shared/ipc-contract';
-import { ensureDecoded } from './audio/media-cache';
+import { app, dialog, type WebContents } from 'electron';
+import { readFile, rm } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { createProject, parseProjectJson, PRODUCT_NAME, serializeProject, type MediaRef } from '@lyra/core';
+import { IPC, type LoadedAudio, type OpenedProject, type ProjectPlace, type StemKind } from '../shared/ipc-contract';
+import { projectFolderBase, UNTITLED } from '../shared/project-name';
+import { ensureDecoded, overviewOf } from './audio/media-cache';
 import { probeAudio } from './ffmpeg/decode';
 import { registerExportIpc } from './export/export-job';
 import { handle, parentWindow } from './ipc-handle';
 import { registerMlIpc } from './ml/ml-ipc';
 import {
-  createProjectFolder,
+  createProjectIn,
+  freeProjectFolder,
   importMedia,
+  moveProjectFolder,
   PROJECT_EXTENSION,
+  PROJECT_FILE,
   readProjectFile,
   resolveInProject,
-  withProjectExtension,
   writeProjectFile,
 } from './project-store';
-import { mediaUrl, setWindowProject, windowProject } from './session';
+import { closeWindowProject, mediaUrl, moveWindowProject, settledWindowProject, setWindowProject, windowProject } from './session';
 import { recentFolder, rememberFolder } from './recent-folders';
+import { isRecentProject, recentProjects, rememberProject, renameRecentProject } from './recent-projects';
 import { getSettings, updateSettings } from './settings';
 
 const STEM_TITLES: Record<StemKind, string> = { vocals: 'Choose the vocal stem', instrumental: 'Choose the instrumental' };
 const AUDIO_EXTENSIONS = ['mp3', 'wav', 'flac', 'ogg', 'opus', 'm4a', 'aac', 'wma', 'mp4', 'm4v', 'mkv', 'webm', 'mov'];
 
 export function registerIpc(): void {
+  // New projects start untitled in the folder used last for projects; the wizard places and names them.
   handle(IPC.projectCreate, async (event) => {
-    const result = await dialog.showSaveDialog(parentWindow(event), {
-      title: 'New project',
-      defaultPath: join((await recentFolder('project')) ?? '', `Untitled${PROJECT_EXTENSION}`),
-      buttonLabel: 'Create',
-      properties: ['createDirectory', 'showOverwriteConfirmation'],
+    const parent = (await recentFolder('project')) ?? defaultProjectsFolder();
+    return openFolder(event.sender, await createProjectIn(parent, UNTITLED, createProject({ title: '' })), true);
+  });
+
+  handle(IPC.projectChooseLocation, async (event) => {
+    const { folder } = await settledWindowProject(event.sender.id);
+    const result = await dialog.showOpenDialog(parentWindow(event), {
+      title: 'Keep the project in',
+      defaultPath: dirname(folder),
+      buttonLabel: 'Choose',
+      properties: ['openDirectory', 'createDirectory'],
     });
-    if (result.canceled || !result.filePath) return null;
-    const folder = withProjectExtension(result.filePath);
-    void rememberFolder('project', dirname(folder));
-    await createProjectFolder(folder, createProject({ title: basename(folder, PROJECT_EXTENSION) }));
-    return openFolder(event.sender, folder);
+    const parent = result.filePaths[0];
+    if (result.canceled || !parent) return null;
+    const rel = relative(folder, parent);
+    if (!rel.startsWith('..') && !isAbsolute(rel)) throw new Error('Choose a folder outside the project.');
+    if (parent.toLowerCase().endsWith(PROJECT_EXTENSION)) throw new Error('That is a project. Choose the folder to keep it in.');
+    void rememberFolder('project', parent);
+    if (parent === dirname(folder)) return placeOf(folder);
+    return moveProject(event.sender, (from) => freeProjectFolder(parent, basename(from, PROJECT_EXTENSION)));
+  });
+
+  handle(IPC.projectPlace, async (event) => {
+    const { folder } = await settledWindowProject(event.sender.id);
+    const { meta } = parseProjectJson(await readFile(join(folder, PROJECT_FILE), 'utf8'));
+    return moveProject(event.sender, (from) => freeProjectFolder(dirname(from), projectFolderBase(meta), from));
   });
 
   handle(IPC.projectOpen, async (event) => {
@@ -52,13 +72,24 @@ export function registerIpc(): void {
     return openFolder(event.sender, folder);
   });
 
-  handle(IPC.projectSave, async (event, projectJson: unknown) => {
+  handle(IPC.projectRecent, () => recentProjects());
+
+  handle(IPC.projectOpenRecent, async (event, folder: unknown) => {
+    if (typeof folder !== 'string' || !(await isRecentProject(folder))) throw new Error('That project is not in the recent list.');
+    return openFolder(event.sender, folder);
+  });
+
+  handle(IPC.projectClose, (event) => closeWindowProject(event.sender.id));
+
+  handle(IPC.projectSave, async (event, id: unknown, projectJson: unknown) => {
     if (typeof projectJson !== 'string') throw new TypeError('projectJson must be a string');
-    await writeProjectFile(windowProject(event.sender.id).folder, projectJson);
+    const open = await settledWindowProject(event.sender.id);
+    if (id !== open.token) throw new Error('This project is no longer open in this window.');
+    await writeProjectFile(open.folder, projectJson);
   });
 
   handle(IPC.audioImport, async (event): Promise<LoadedAudio | null> => {
-    const { folder } = windowProject(event.sender.id);
+    const { folder } = await settledWindowProject(event.sender.id);
     const result = await dialog.showOpenDialog(parentWindow(event), {
       title: 'Import song',
       defaultPath: await recentFolder('media'),
@@ -79,7 +110,7 @@ export function registerIpc(): void {
 
   handle(IPC.audioImportStem, async (event, kind: unknown): Promise<MediaRef | null> => {
     if (kind !== 'vocals' && kind !== 'instrumental') throw new TypeError('kind must be vocals or instrumental');
-    const { folder } = windowProject(event.sender.id);
+    const { folder } = await settledWindowProject(event.sender.id);
     const result = await dialog.showOpenDialog(parentWindow(event), {
       title: STEM_TITLES[kind],
       defaultPath: await recentFolder('media'),
@@ -108,14 +139,45 @@ export function registerIpc(): void {
     return loadAudio(event.sender, mediaPath);
   });
 
+  handle(IPC.audioOverview, async (event, mediaPath: unknown) => {
+    if (typeof mediaPath !== 'string') throw new TypeError('path must be a string');
+    return overviewOf(resolveInProject((await settledWindowProject(event.sender.id)).folder, mediaPath));
+  });
+
   registerExportIpc();
   registerMlIpc();
 }
 
-async function openFolder(sender: WebContents, folder: string): Promise<OpenedProject> {
+async function openFolder(sender: WebContents, folder: string, created = false): Promise<OpenedProject> {
   const { project, recoveredFromBackup } = await readProjectFile(folder);
-  setWindowProject(sender.id, folder);
-  return { name: basename(folder), projectJson: serializeProject(project), recoveredFromBackup };
+  const { token } = setWindowProject(sender.id, folder, created);
+  void rememberProject(folder);
+  return { ...placeOf(folder), id: token, projectJson: serializeProject(project), recoveredFromBackup };
+}
+
+/** Moves the window's project to the folder `target` picks (if that is another one) and lists it there. */
+async function moveProject(sender: WebContents, target: (from: string) => Promise<string>): Promise<ProjectPlace> {
+  let before = '';
+  const { folder } = await moveWindowProject(sender.id, async (from) => {
+    before = from;
+    const to = await target(from);
+    if (to !== from) await moveProjectFolder(from, to);
+    return to;
+  });
+  if (folder !== before) await renameRecentProject(before, folder);
+  return placeOf(folder);
+}
+
+function placeOf(folder: string): ProjectPlace {
+  const parent = dirname(folder);
+  const home = app.getPath('home');
+  const location = parent === home || parent.startsWith(`${home}${sep}`) ? `~${parent.slice(home.length)}` : parent;
+  return { folder, name: basename(folder), location };
+}
+
+/** Where new projects go before any folder was used for one. Tests point it elsewhere. */
+function defaultProjectsFolder(): string {
+  return process.env['LYRA_PROJECTS_DIR'] ?? join(app.getPath('documents'), PRODUCT_NAME);
 }
 
 async function loadAudio(sender: WebContents, mediaPath: string): Promise<LoadedAudio> {
@@ -126,5 +188,6 @@ async function loadAudio(sender: WebContents, mediaPath: string): Promise<Loaded
     frames: cached.frames,
     pcmUrl: mediaUrl(token, cached.pcmPath),
     peaksUrl: mediaUrl(token, cached.peaksPath),
+    tags: cached.tags,
   };
 }

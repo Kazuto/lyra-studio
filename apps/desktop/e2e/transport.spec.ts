@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { rm } from 'node:fs/promises';
-import { join } from 'node:path';
-import { launch, makeTone, stubDialogs, tempDir } from './app';
+import { launch, setupProject, tempDir } from './app';
 
 async function positionMs(page: Page): Promise<number> {
   const text = (await page.getByTestId('position').textContent()) ?? '';
@@ -18,18 +17,9 @@ async function advanceOver(page: Page, wallMs: number): Promise<number> {
 
 test('realtime playback: play/pause with Space, half speed advances at half rate', async () => {
   const dir = await tempDir();
-  const song = join(dir, 'tone.mp3');
-  makeTone(song, 20);
-  const { app, page } = await launch();
-  await stubDialogs(app, { save: join(dir, 'Play.lyra'), open: song });
-  await page.getByRole('button', { name: 'New project…' }).click();
-  await page.getByRole('button', { name: 'Import song…' }).click();
-  await expect(page.getByTestId('song-info')).toBeVisible();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByLabel('Lyrics').fill('la la la');
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Start timing' }).click();
+  const launched = await launch();
+  const { app, page } = launched;
+  await setupProject(launched, { dir, name: 'Play', seconds: 20, lyrics: 'la la la' });
 
   const play = page.getByRole('button', { name: 'Play' });
   await expect(play).toBeEnabled();
@@ -43,7 +33,7 @@ test('realtime playback: play/pause with Space, half speed advances at half rate
   await expect(play).toBeVisible();
   expect(await advanceOver(page, 300)).toBe(0);
 
-  await page.getByLabel('Speed').selectOption('0.5');
+  await page.getByRole('radiogroup', { name: 'Speed' }).getByRole('radio', { name: '0.5×', exact: true }).check();
   await page.locator('body').press('Space');
   const half = await advanceOver(page, 1000);
   console.log(`advance over 1 s: ${normal} ms at 100%, ${half} ms at 50%`);

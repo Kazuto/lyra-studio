@@ -118,37 +118,26 @@ defineExpose({ open });
 </template>
 
 <style scoped>
-.calibration {
-  width: min(32rem, 90vw);
-  background: var(--bg-raised);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1.25rem 1.5rem;
-}
-.calibration::backdrop {
-  background: rgb(0 0 0 / 0.55);
+.calibration p + p {
+  margin-top: 10px;
 }
 .pad {
-  display: block;
   width: 100%;
   height: 6rem;
-  font-size: 1.2rem;
-  margin: 1rem 0;
+  margin: 16px 0;
+  font-size: 16px;
+  background: var(--color-bg);
 }
 .pad.active {
-  border-color: var(--accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  background: var(--color-accent-900);
 }
 .engine {
   display: flex;
-  gap: 0.75rem;
+  gap: 12px;
   align-items: center;
-  color: var(--text-muted);
-}
-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 1.25rem;
+  margin-top: 12px;
+  color: var(--color-neutral-400);
 }
 </style>

@@ -1,12 +1,13 @@
 // Project folder I/O. Layout (docs/design.md §3):
 //   MySong.lyra/project.json, media/, stems/, cache/ (safe to delete)
-import { constants } from 'node:fs';
-import { copyFile, mkdir, open, readdir, readFile, rename } from 'node:fs/promises';
+import { constants, readdirSync, readFileSync, rmSync, type BigIntStats } from 'node:fs';
+import { copyFile, cp, mkdir, open, readdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { CURRENT_SCHEMA_VERSION, parseProjectJson, serializeProject, type Project } from '@lyra/core';
+import { PROJECT_EXTENSION } from '../shared/project-name';
 
+export { PROJECT_EXTENSION };
 export const PROJECT_FILE = 'project.json';
-export const PROJECT_EXTENSION = '.lyra';
 const SUBDIRS = ['media', 'stems', 'cache'] as const;
 
 export interface LoadedProject {
@@ -88,8 +89,67 @@ export function resolveInProject(folder: string, relPath: string): string {
   return full;
 }
 
-export function withProjectExtension(path: string): string {
-  return path.toLowerCase().endsWith(PROJECT_EXTENSION) ? path : `${path}${PROJECT_EXTENSION}`;
+/**
+ * `parent/base.lyra`, or `parent/base 2.lyra` and so on if that is taken. The folder `except` counts
+ * as free, also under another case of its name on a drive that ignores case.
+ */
+export async function freeProjectFolder(parent: string, base: string, except?: string): Promise<string> {
+  const own = except === undefined ? null : await stat(except, { bigint: true }).catch(() => null);
+  for (let n = 1; ; n++) {
+    const folder = join(parent, `${n === 1 ? base : `${base} ${n}`}${PROJECT_EXTENSION}`);
+    let found: BigIntStats;
+    try {
+      found = await stat(folder, { bigint: true });
+    } catch {
+      return folder;
+    }
+    if (own && found.ino === own.ino && found.dev === own.dev) return folder;
+  }
+}
+
+/** Creates a new project in the first free `parent/base.lyra`, retrying if another one takes the name first. */
+export async function createProjectIn(parent: string, base: string, project: Project): Promise<string> {
+  await mkdir(parent, { recursive: true });
+  for (;;) {
+    const folder = await freeProjectFolder(parent, base);
+    try {
+      await mkdir(folder);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') continue;
+      throw error;
+    }
+    await createProjectFolder(folder, project);
+    return folder;
+  }
+}
+
+/**
+ * Deletes a new project folder nothing was done with: no song, stems, lyrics, title or artist, and no
+ * other files in it. Synchronous, because it also runs as the app quits. True if it was deleted.
+ */
+export function discardIfUntouched(folder: string): boolean {
+  try {
+    const { meta, audio, lines } = parseProjectJson(readFileSync(join(folder, PROJECT_FILE), 'utf8'));
+    if (meta.title.trim() || meta.artist.trim() || audio.original || audio.vocals || audio.instrumental || lines.length > 0) return false;
+    const known = new Set<string>([...SUBDIRS, PROJECT_FILE, `${PROJECT_FILE}.bak`]);
+    if (!readdirSync(folder).every((name) => known.has(name))) return false;
+    if (SUBDIRS.some((dir) => readdirSync(join(folder, dir)).length > 0)) return false;
+    rmSync(folder, { recursive: true, force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Moves a project folder to `to` (which must not exist): a rename, or a copy and delete across drives. */
+export async function moveProjectFolder(from: string, to: string): Promise<void> {
+  try {
+    await rename(from, to);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
+    await cp(from, to, { recursive: true, errorOnExist: true, force: false });
+    await rm(from, { recursive: true, force: true });
+  }
 }
 
 /** Keeps the pre-migration file once, as project.json.v<old>.bak. */
