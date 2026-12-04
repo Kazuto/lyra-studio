@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { findSyllable, moveSyllableEdge, shiftSyllables, syllableSequence } from '@lyra/core';
 import { useAudioStore } from '../stores/audio';
+import { useAutoTimingStore } from '../stores/autoTiming';
 import { useProjectStore } from '../stores/project';
 import { useTappingStore } from '../stores/tapping';
 import { useTransportStore } from '../stores/transport';
@@ -18,6 +19,9 @@ const project = useProjectStore();
 const transport = useTransportStore();
 const tapping = useTappingStore();
 const audio = useAudioStore();
+const auto = useAutoTimingStore();
+/** Height of the bar marking a syllable flagged by automatic timing. */
+const FLAG_HEIGHT = 4;
 
 const canvas = ref<HTMLCanvasElement | null>(null);
 const view = shallowRef<TimelineView>({ startMs: -500, msPerPx: 10 });
@@ -48,7 +52,7 @@ watch(
   },
   { immediate: true },
 );
-watch([() => project.version, () => tapping.selectedIds, () => tapping.currentId, view], () => (dirty = true));
+watch([() => project.version, () => tapping.selectedIds, () => tapping.currentId, () => auto.flaggedSet, view], () => (dirty = true));
 
 // Redraw the playhead after seeks while paused, and keep it in view (seeking from the lyrics list, undo, …).
 watch(
@@ -120,6 +124,10 @@ function draw(): void {
     ctx.fillRect(x0, LANE_TOP, Math.max(1, x1 - x0), LANE_HEIGHT);
     ctx.strokeStyle = color('--border');
     ctx.strokeRect(Math.round(x0) + 0.5, LANE_TOP + 0.5, Math.max(1, Math.round(x1 - x0) - 1), LANE_HEIGHT - 1);
+    if (auto.flaggedSet.has(s.id)) {
+      ctx.fillStyle = color('--warning');
+      ctx.fillRect(x0, LANE_TOP, Math.max(2, x1 - x0), FLAG_HEIGHT);
+    }
     if (x1 - x0 > 8) {
       ctx.save();
       ctx.beginPath();

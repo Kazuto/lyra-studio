@@ -35,6 +35,7 @@ test('wizard: song → lyrics → syllables → workspace, and reopening skips t
   await page.keyboard.press('Control+Shift+z');
   await expect(word('wonder|ful')).toBeVisible();
 
+  await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Start timing' }).click();
   await expect(page.getByRole('button', { name: 'Edit lyrics…' })).toBeVisible();
   await app.close();

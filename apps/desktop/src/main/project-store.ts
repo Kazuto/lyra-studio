@@ -65,15 +65,15 @@ export async function writeProjectFile(folder: string, text: string): Promise<vo
   await syncDirectory(folder);
 }
 
-/** Copies a file into media/ under a unique, sanitized name; returns its project-relative POSIX path. */
-export async function importMedia(folder: string, sourcePath: string): Promise<string> {
+/** Copies a file into media/ (or stems/) under a unique, sanitized name; returns its project-relative POSIX path. */
+export async function importMedia(folder: string, sourcePath: string, dir: 'media' | 'stems' = 'media'): Promise<string> {
   const ext = extname(sourcePath).toLowerCase();
   const stem = basename(sourcePath, extname(sourcePath)).replace(/[^\p{L}\p{N}._-]+/gu, '_').slice(0, 80) || 'media';
   for (let n = 1; ; n++) {
     const name = n === 1 ? `${stem}${ext}` : `${stem}-${n}${ext}`;
     try {
-      await copyFile(sourcePath, join(folder, 'media', name), constants.COPYFILE_EXCL);
-      return `media/${name}`;
+      await copyFile(sourcePath, join(folder, dir, name), constants.COPYFILE_EXCL);
+      return `${dir}/${name}`;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
     }

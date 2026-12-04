@@ -14,6 +14,8 @@
     "resolveJsonModule": true,
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    // Bundlers and Node's type stripping read .ts imports (@lyra/ml uses them so its eval runs in Node).
+    "allowImportingTsExtensions": true
   }
 }

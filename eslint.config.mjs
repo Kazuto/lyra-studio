@@ -19,16 +19,38 @@ export default tseslint.config(
       'vue/multi-word-component-names': 'off',
     },
   },
-  // Architecture boundaries (docs/design.md §3): core is pure; render draws but knows no UI framework.
+  // Architecture boundaries (docs/design.md §3): core is pure; render draws but knows no UI framework;
+  // ml depends on no workspace package, and only its node/ entry may touch Node and onnxruntime. In the
+  // app only the ML worker loads onnxruntime, so a crash in it (or a GPU driver) can't take main down.
   {
     files: ['packages/core/**/*.ts'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [...nodeAndElectron, ...vue, '@lyra/render'] }],
+      'no-restricted-imports': ['error', { patterns: [...nodeAndElectron, ...vue, '@lyra/render', '@lyra/ml'] }],
     },
   },
   {
     files: ['packages/render/**/*.ts'],
     rules: { 'no-restricted-imports': ['error', { patterns: [...nodeAndElectron, ...vue] }] },
+  },
+  {
+    files: ['packages/ml/src/**/*.ts'],
+    ignores: ['packages/ml/src/node/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [...nodeAndElectron, ...vue, '@lyra/*', 'onnxruntime-node'] }],
+    },
+  },
+  {
+    files: ['packages/ml/src/node/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: ['electron', 'electron/*', ...vue, '@lyra/*'] }] },
+  },
+  {
+    files: ['apps/desktop/src/**/*.{ts,vue}'],
+    ignores: ['apps/desktop/src/ml-worker/**'],
+    rules: { 'no-restricted-imports': ['error', { patterns: ['onnxruntime-node', '@lyra/ml/node'] }] },
+  },
+  {
+    files: ['apps/desktop/src/ml-worker/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: ['electron', 'electron/*', ...vue, '@lyra/core', '@lyra/render'] }] },
   },
   prettier,
 );

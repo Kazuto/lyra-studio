@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, watch } from 'vue';
+import { useAutoTimingStore } from '../stores/autoTiming';
 import { useProjectStore } from '../stores/project';
 import { useTappingStore } from '../stores/tapping';
 import { useTransportStore } from '../stores/transport';
@@ -7,6 +8,7 @@ import { useTransportStore } from '../stores/transport';
 const project = useProjectStore();
 const tapping = useTappingStore();
 const transport = useTransportStore();
+const auto = useAutoTimingStore();
 const lines = computed(() => project.doc?.lines ?? []);
 
 /** Click: select (Shift extends the range) and seek there. While tapping: continue tapping from here. */
@@ -44,8 +46,13 @@ watch(
             open: s.start !== null && s.end === null,
             selected: tapping.selectedIds.has(s.id),
             current: s.id === tapping.currentId,
+            flagged: auto.flaggedSet.has(s.id),
           }"
-          :title="s.start !== null ? `${(s.start / 1000).toFixed(2)} s` : 'not timed'"
+          :title="
+            s.start === null
+              ? 'not timed'
+              : `${(s.start / 1000).toFixed(2)} s${auto.flaggedSet.has(s.id) ? ' · automatic timing is unsure here' : ''}`
+          "
           @click="onClick($event, s.id, s.start)"
           >{{ s.text }}</span
         >
@@ -81,6 +88,10 @@ watch(
 }
 .syl.open {
   color: var(--split);
+}
+.syl.flagged {
+  text-decoration: underline wavy var(--warning);
+  text-underline-offset: 4px;
 }
 .syl.selected {
   border-bottom-color: var(--accent);

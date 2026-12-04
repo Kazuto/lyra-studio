@@ -5,6 +5,7 @@ import { useAudioStore } from '../stores/audio';
 import { useProjectStore } from '../stores/project';
 import { useUiStore } from '../stores/ui';
 import { formatDuration } from '../format';
+import StemRows from './StemRows.vue';
 
 const project = useProjectStore();
 const audio = useAudioStore();
@@ -37,6 +38,7 @@ function onMeta(field: 'title' | 'artist', e: Event): void {
       </span>
       <span v-else class="muted">MP3, WAV, FLAC, OGG, M4A, or a video file.</span>
     </div>
+    <StemRows v-if="doc.audio.original" class="stem-rows" />
 
     <div class="fields">
       <label>
@@ -65,6 +67,9 @@ function onMeta(field: 'title' | 'artist', e: Event): void {
   display: flex;
   align-items: center;
   gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.stem-rows {
   margin-bottom: 1.5rem;
 }
 .fields {

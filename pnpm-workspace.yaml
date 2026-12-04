@@ -3,5 +3,7 @@ packages:
   - packages/*
 allowBuilds:
   electron: true
+  # Its install script only downloads CUDA libraries; the CPU and WebGPU providers ship in the package.
+  onnxruntime-node: false
 minimumReleaseAgeExclude:
   - electron@45.6.1

@@ -4,6 +4,7 @@ import { PRODUCT_NAME } from '@lyra/core';
 import type { OpenedProject } from '../../shared/ipc-contract';
 import StartScreen from './StartScreen.vue';
 import { useAudioStore } from './stores/audio';
+import { useAutoTimingStore } from './stores/autoTiming';
 import { useProjectStore } from './stores/project';
 import { useTransportStore } from './stores/transport';
 import { useUiStore } from './stores/ui';
@@ -14,6 +15,7 @@ const project = useProjectStore();
 const audio = useAudioStore();
 const ui = useUiStore();
 const transport = useTransportStore();
+const autoTiming = useAutoTimingStore();
 const mode = ref<'wizard' | 'workspace'>('wizard');
 const wizardStep = ref<WizardStep>('audio');
 
@@ -26,7 +28,7 @@ function onOpened(opened: OpenedProject): Promise<void> {
     mode.value = ready ? 'workspace' : 'wizard';
     wizardStep.value = doc.audio.original ? 'lyrics' : 'audio';
     if (opened.recoveredFromBackup) ui.error = 'project.json was damaged; the previous save was restored.';
-    await audio.loadFor(doc);
+    await Promise.all([audio.loadFor(doc), autoTiming.loadFlags()]);
   });
 }
 

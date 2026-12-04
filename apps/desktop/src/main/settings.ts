@@ -1,4 +1,4 @@
-// Per-machine preferences (not per project): tap calibration and the time-stretch engine.
+// Per-machine preferences (not per project): tap calibration, the time-stretch engine, where automatic timing runs.
 import { app } from 'electron';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -35,11 +35,13 @@ export function sanitize(input: unknown, base: AppSettings): AppSettings {
   const o = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>;
   const calibrationMs = o['calibrationMs'];
   const stretchEngine = o['stretchEngine'];
+  const mlProvider = o['mlProvider'];
   return {
     calibrationMs:
       typeof calibrationMs === 'number' && Number.isFinite(calibrationMs) && Math.abs(calibrationMs) <= 1000
         ? Math.round(calibrationMs)
         : base.calibrationMs,
     stretchEngine: stretchEngine === 'finer' || stretchEngine === 'faster' ? stretchEngine : base.stretchEngine,
+    mlProvider: mlProvider === 'auto' || mlProvider === 'cpu' ? mlProvider : base.mlProvider,
   };
 }

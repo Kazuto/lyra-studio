@@ -28,6 +28,7 @@ test('realtime playback: play/pause with Space, half speed advances at half rate
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByLabel('Lyrics').fill('la la la');
   await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Start timing' }).click();
 
   const play = page.getByRole('button', { name: 'Play' });

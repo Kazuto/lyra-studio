@@ -1,3 +1,4 @@
+.env
 node_modules/
 out/
 dist/
@@ -5,5 +6,7 @@ dist/
 *.log
 .DS_Store
 apps/desktop/resources/bin/
+# Downloaded models and benchmark songs (packages/ml/bench).
+.cache/
 test-results/
 playwright-report/

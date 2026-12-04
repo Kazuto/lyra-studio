@@ -23,12 +23,19 @@ export async function launch(env: Record<string, string> = {}): Promise<Launched
   return { app, page };
 }
 
-/** Makes the next native save/open dialog return `path` without showing anything. */
+/** Makes the next native save/open dialog return `path` without showing anything (see `dialogDefaults`). */
 export async function stubDialogs(app: ElectronApplication, paths: { save?: string; open?: string }): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
-    if (p.save) dialog.showSaveDialog = (async () => ({ canceled: false, filePath: p.save })) as typeof dialog.showSaveDialog;
-    if (p.open) dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [p.open] })) as typeof dialog.showOpenDialog;
+    const g = globalThis as { dialogDefaults?: (string | undefined)[] };
+    const record = (args: unknown[]) => (g.dialogDefaults ??= []).push((args.at(-1) as { defaultPath?: string }).defaultPath);
+    if (p.save) dialog.showSaveDialog = (async (...args: unknown[]) => (record(args), { canceled: false, filePath: p.save })) as typeof dialog.showSaveDialog;
+    if (p.open) dialog.showOpenDialog = (async (...args: unknown[]) => (record(args), { canceled: false, filePaths: [p.open] })) as typeof dialog.showOpenDialog;
   }, paths);
+}
+
+/** Where each stubbed dialog would have opened, in order (`defaultPath`). */
+export function dialogDefaults(app: ElectronApplication): Promise<(string | undefined)[]> {
+  return app.evaluate(() => (globalThis as { dialogDefaults?: (string | undefined)[] }).dialogDefaults ?? []);
 }
 
 export function tempDir(): Promise<string> {
@@ -50,13 +57,16 @@ export function makeTone(path: string, seconds: number): void {
   ]);
 }
 
-/** New project with a generated tone and the given lyrics, through the wizard into the workspace. */
+/** New project with a generated tone (or `song`) and the given lyrics, through the wizard into the workspace. */
 export async function setupProject(
   { app, page }: LaunchedApp,
-  o: { dir: string; name?: string; seconds?: number; lyrics: string },
+  o: { dir: string; name?: string; seconds?: number; song?: string; lyrics: string },
 ): Promise<string> {
-  const song = join(o.dir, 'tone.mp3');
-  makeTone(song, o.seconds ?? 20);
+  let song = o.song;
+  if (!song) {
+    song = join(o.dir, 'tone.mp3');
+    makeTone(song, o.seconds ?? 20);
+  }
   const folder = join(o.dir, `${o.name ?? 'Song'}.lyra`);
   await stubDialogs(app, { save: folder, open: song });
   await page.getByRole('button', { name: 'New project…' }).click();
@@ -64,6 +74,7 @@ export async function setupProject(
   await expect(page.getByTestId('song-info')).toBeVisible();
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByLabel('Lyrics').fill(o.lyrics);
+  await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Start timing' }).click();
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();

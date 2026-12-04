@@ -14,9 +14,13 @@
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.e2e.json && vue-tsc -p tsconfig.web.json",
     "test:e2e": "playwright test"
   },
+  "dependencies": {
+    "onnxruntime-node": "1.31.1"
+  },
   "devDependencies": {
     "@fontsource/noto-sans": "5.3.0",
     "@lyra/core": "workspace:*",
+    "@lyra/ml": "workspace:*",
     "@lyra/render": "workspace:*",
     "@playwright/test": "1.65.1",
     "@types/node": "^24.19.4",
