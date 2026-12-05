@@ -23,3 +23,6 @@ export { hueOf, singerTurn, turnColors, turnHue } from './style/singer-colors';
 export { parseLyrics } from './syllabify/parse-lyrics';
 export { lyricsText, toggleSplitAt } from './syllabify/edit';
 export { suggestSyllables } from './syllabify/hyphenate';
+export { bgrColor, colorBgr, readRzlrc, writeRzlrc, type RzlrcLyrics, type RzlrcReport } from './interop/rzlrc';
+export { readRzmmpj, type YtmmProjectFiles } from './interop/rzmmpj';
+export { guessLanguage } from './interop/language';
