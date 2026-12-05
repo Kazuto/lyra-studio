@@ -1,4 +1,4 @@
-import type { LanguageCode, Line, PageOverride } from '../model/schema';
+import type { LanguageCode, Line, PageOverride, Singer } from '../model/schema';
 import { suggestSyllables } from './hyphenate';
 
 /**
@@ -26,18 +26,30 @@ export function toggleSplitAt(parts: readonly string[], at: number): string[] {
 /**
  * Lines back to editable lyrics text, the inverse of parseLyrics: stanza breaks become blank
  * lines, and a word's split is written out with the marker only where it differs from what
- * suggestSyllables would produce anyway.
+ * suggestSyllables would produce anyway. "[Name]" goes before a line whose singer differs from the
+ * line before (or, for the first line, from the first singer), and backing lines are wrapped in
+ * parentheses.
  */
 export function lyricsText(
   lines: readonly Line[],
   overrides: readonly PageOverride[],
   language: LanguageCode,
-  splitMarker = '/',
+  o: { splitMarker?: string; singers?: readonly Singer[] } = {},
 ): string {
+  const splitMarker = o.splitMarker ?? '/';
+  const names = new Map(o.singers?.map((s) => [s.id, s.name]));
   const breaks = new Set(overrides.filter((o) => o.kind === 'breakBefore').map((o) => o.lineId));
   const out: string[] = [];
+  let singerId = o.singers?.[0]?.id;
+
   lines.forEach((line, i) => {
     if (i > 0 && breaks.has(line.id)) out.push('');
+
+    const name = names.get(line.singerId);
+
+    if (line.singerId !== singerId && name !== undefined) out.push(`[${name}]`);
+
+    singerId = line.singerId;
     const words = line.words.map((w) => {
       const parts = w.syllables.map((s) => s.text);
       const suggested = suggestSyllables(parts.join(''), language);
@@ -45,7 +57,8 @@ export function lyricsText(
 
       return same ? parts.join('') : parts.join(splitMarker);
     });
-    out.push(words.join(' '));
+
+    out.push(line.backing ? `(${words.join(' ')})` : words.join(' '));
   });
 
   return out.join('\n');

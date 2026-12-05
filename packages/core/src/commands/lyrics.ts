@@ -1,15 +1,19 @@
 import type { Command } from '../history/command';
 import type { IdGen } from '../model/factory';
-import { findSyllable, findWord, syllableSequence } from '../model/queries';
-import type { Line, PageOverride, Syllable, Word } from '../model/schema';
+import { findSyllable, findWord, syllableSequence, trackOf } from '../model/queries';
+import type { Line, PageOverride, Singer, Syllable, Word } from '../model/schema';
+import { clearLineTiming, fitsInTrack } from '../timing/tracks';
 
-export function replaceLyrics(lines: Line[], overrides: PageOverride[]): Command {
+/** Replaces the lyrics; `singers`, if given, replaces the singers (keep any that lines still use). */
+export function replaceLyrics(lines: Line[], overrides: PageOverride[], singers?: Singer[]): Command {
   return {
     type: 'replaceLyrics',
     label: 'Replace lyrics',
     recipe: (d) => {
       d.lines = lines;
       d.paging.overrides = overrides;
+
+      if (singers?.length) d.singers = singers;
     },
   };
 }
@@ -122,14 +126,17 @@ function pairInOrder<T>(a: readonly T[], b: readonly T[], key: (t: T) => string,
 export interface LyricsDraft {
   lines: Line[];
   overrides: PageOverride[];
+  singers?: Singer[];
 }
 
 /**
  * Applies edited lyrics (`next`, freshly parsed) over the current ones, keeping timing wherever the
  * words are unchanged. Lines are matched in order, ignoring case, punctuation and syllable splits;
- * changed lines between two matches are paired in order. A paired line keeps its ID and singer, and
- * each of its unchanged words keeps its ID and timing (re-split if its syllables changed); other
- * words come in untimed. Kept times stay in their original order, so timing remains consistent.
+ * changed lines between two matches are paired in order. A paired line keeps its ID, and each of its
+ * unchanged words keeps its ID and timing (re-split if its syllables changed); other words come in
+ * untimed. Kept times stay in their original order, so timing remains consistent. The singer and
+ * whether a line is backing vocals come from the new text; a line moved to the other track keeps its
+ * timing only if it fits there.
  *
  * Page breaks come from the new text; other overrides of surviving lines are kept. `lostTimed` counts
  * the timed syllables of words that lose their timing.
@@ -137,6 +144,7 @@ export interface LyricsDraft {
 export function mergeLyrics(current: LyricsDraft, next: LyricsDraft, idGen: IdGen): LyricsDraft & { lostTimed: number } {
   const linePartner = pairInOrder(current.lines, next.lines, lineKey, true);
   const lineIds = new Map<string, string>();
+  const movedTrack = new Set<string>();
   const lines = next.lines.map((line, j): Line => {
     const pi = linePartner[j];
 
@@ -155,8 +163,15 @@ export function mergeLyrics(current: LyricsDraft, next: LyricsDraft, idGen: IdGe
 
       return { id: oldWord.id, syllables: resplitSyllables(oldWord.syllables, word.syllables.map((s) => s.text), idGen) };
     });
-    return { id: old.id, singerId: old.singerId, words };
+
+    if (trackOf(old) !== trackOf(line)) movedTrack.add(old.id);
+
+    return { ...line, id: old.id, words };
   });
+
+  for (const line of lines) {
+    if (movedTrack.has(line.id) && !fitsInTrack(lines, line)) clearLineTiming(line);
+  }
 
   const surviving = new Set(lines.map((l) => l.id));
   const overrides: PageOverride[] = [
@@ -168,7 +183,8 @@ export function mergeLyrics(current: LyricsDraft, next: LyricsDraft, idGen: IdGe
   const isTimed = (s: Syllable) => s.start !== null || s.end !== null;
   const timedWords = new Set(syllableSequence(lines).filter((r) => isTimed(r.syllable)).map((r) => r.word.id));
   const lostTimed = syllableSequence(current.lines).filter((r) => isTimed(r.syllable) && !timedWords.has(r.word.id)).length;
-  return { lines, overrides, lostTimed };
+
+  return { lines, overrides, ...(next.singers ? { singers: next.singers } : {}), lostTimed };
 }
 
 export function editSyllableText(id: string, text: string): Command {

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { produce } from 'immer';
 import { counterIdGen, mergeLyrics, parseLyrics, syllableSequence, type LyricsDraft, type Project } from '../src';
 import { isOrdered, makeProject, timed } from './helpers';
 
@@ -58,5 +59,43 @@ describe('mergeLyrics', () => {
     const merged = mergeLyrics(draft(p), parse('first line here\n\nsecond line here\nthird line here'), counterIdGen('x'));
 
     expect(merged.overrides).toEqual([{ kind: 'breakBefore', lineId: p.lines[1]!.id }]);
+  });
+});
+
+describe('mergeLyrics with singers and backing vocals', () => {
+  const singers = [{ id: 'singer-1', name: 'Mira' }];
+  const parseWith = (text: string, known = singers): LyricsDraft =>
+    parseLyrics(text, { language: 'en', idGen: counterIdGen('n'), singers: known });
+
+  test('the text decides the singer; timing is kept', () => {
+    const p = timed(makeProject('first line here\nsecond line here'));
+    const merged = mergeLyrics(draft(p), parseWith('first line here\n[Theo]\nsecond line here'), counterIdGen('x'));
+
+    expect(merged.singers!.map((s) => s.name)).toEqual(['Mira', 'Theo']);
+    expect(merged.lines[1]!.singerId).toBe(merged.singers![1]!.id);
+    expect(merged.lines[1]!.id).toBe(p.lines[1]!.id);
+    expect(timing(merged.lines)).toEqual(timing(p.lines));
+  });
+
+  test('a line marked as backing keeps its timing where it fits its new track, and loses it where not', () => {
+    const p = timed(makeProject('first line here\nsecond line here\nthird line here'));
+    const marked = mergeLyrics(draft(p), parseWith('first line here\n(second line here)\nthird line here'), counterIdGen('x'));
+
+    expect(marked.lines[1]!.backing).toBe(true);
+    expect(marked.lostTimed).toBe(0);
+    expect(timing(marked.lines)).toEqual(timing(p.lines));
+
+    // Backing vocals sung over the first line can't go back to the lead track with their timing.
+    const over = produce(marked.lines, (lines) => {
+      lines[1]!.words.flatMap((w) => w.syllables).forEach((s, i) => {
+        s.start = 1100 + i * 10;
+        s.end = 1105 + i * 10;
+      });
+    });
+    const unmarked = mergeLyrics({ lines: over, overrides: [] }, parseWith('first line here\nsecond line here\nthird line here'), counterIdGen('x'));
+
+    expect(unmarked.lines[1]!.backing).toBeUndefined();
+    expect(timing([unmarked.lines[1]!]).every((t) => t.endsWith(':---'))).toBe(true);
+    expect(isOrdered({ ...p, lines: unmarked.lines })).toBe(true);
   });
 });
