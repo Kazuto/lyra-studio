@@ -6,7 +6,7 @@ const XML = `<?xml version="1.0" encoding="UTF-16"?>
 <Lyric bEnableArea="1" dAudioDuration="61.5" Text="">
 \t<lrc3dlayout><item nDelWX="0" X="0"/></lrc3dlayout>
 \t<item dStartTime="10.06" dEndTime="12.53" n3DRhythm="0">
-\t\t<text>Sun&lt;10.38&gt;ny &lt;10.72&gt;days &lt;11.08&gt;&amp; &lt;11.42&gt;Grü&lt;11.77&gt;ße </text>
+\t\t<text>Sun&lt;10.38&gt;ny &lt;10.72&gt;days &lt;11.08&gt;&amp; &lt;11.2+0.22&gt;Grü&lt;11.77&gt;ße </text>
 \t</item>
 \t<item dStartTime="13.5" dEndTime="15" n3DRhythm="0">
 \t\t<text>la </text>
@@ -17,7 +17,7 @@ const XML = `<?xml version="1.0" encoding="UTF-16"?>
 </Lyric>`;
 
 describe('parseRzlrc', () => {
-  it('reads lines, syllable starts and word boundaries from the first layer', () => {
+  it('reads lines, syllable starts (after a rest too) and word boundaries from the first layer', () => {
     const lyrics = parseRzlrc(XML);
 
     expect(lyrics.audioDurationMs).toBe(61_500);
