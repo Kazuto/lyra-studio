@@ -1,6 +1,6 @@
 import { app, dialog, type WebContents } from 'electron';
-import { readFile, rm } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
 import { createProject, parseProjectJson, PRODUCT_NAME, serializeProject, type MediaRef } from '@lyra/core';
 import {
   IPC,
@@ -8,19 +8,21 @@ import {
   type LoadedAudio,
   type OpenedProject,
   type ProjectPlace,
+  type RzlrcExportResult,
+  type RzlrcFile,
   type StemKind,
+  type YtmmImport,
 } from '../shared/ipc-contract';
 import { projectFolderBase, UNTITLED } from '../shared/project-name';
-import { ensureDecoded, overviewOf } from './audio/media-cache';
-import { ensurePreviewVideo, IMAGE_EXTENSIONS, probeVisual, VIDEO_EXTENSIONS } from './background';
-import { probeAudio } from './ffmpeg/decode';
+import { ensureDecoded, overviewOf, type CachedAudio } from './audio/media-cache';
+import { ensurePreviewVideo, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS } from './background';
 import { registerExportIpc } from './export/export-job';
 import { handle, parentWindow } from './ipc-handle';
+import { importBackground, importSong, importStem } from './media-import';
 import { registerMlIpc } from './ml/ml-ipc';
 import {
   createProjectIn,
   freeProjectFolder,
-  importMedia,
   moveProjectFolder,
   PROJECT_EXTENSION,
   PROJECT_FILE,
@@ -40,6 +42,7 @@ import { recentFolder, rememberFolder } from './recent-folders';
 import { isRecentProject, recentProjects, rememberProject, renameRecentProject } from './recent-projects';
 import { listPresets, removePreset, savePreset } from './presets';
 import { getSettings, updateSettings } from './settings';
+import { importYtmmProject, readRzlrcFile, writeRzlrcFile } from './ytmm';
 
 const STEM_TITLES: Record<StemKind, string> = {
   vocals: 'Choose the vocal stem',
@@ -124,6 +127,48 @@ export function registerIpc(): void {
     return openFolder(event.sender, folder);
   });
 
+  handle(IPC.projectImportYtmm, async (event): Promise<YtmmImport | null> => {
+    const result = await dialog.showOpenDialog(parentWindow(event), {
+      title: 'Import YouTube Movie Maker project',
+      defaultPath: await recentFolder('ytmm'),
+      buttonLabel: 'Import',
+      properties: ['openFile'],
+      filters: [
+        { name: 'YouTube Movie Maker projects', extensions: ['rzmmpj'] },
+        { name: 'All files', extensions: ['*'] },
+      ],
+    });
+    const file = result.filePaths[0];
+
+    if (result.canceled || !file) return null;
+
+    void rememberFolder('ytmm', dirname(file));
+    const parent = (await recentFolder('project')) ?? defaultProjectsFolder();
+    const { folder, report } = await importYtmmProject(file, parent);
+
+    return { opened: await openFolder(event.sender, folder), report };
+  });
+
+  handle(IPC.projectReadRzlrc, async (event): Promise<RzlrcFile | null> => {
+    const result = await dialog.showOpenDialog(parentWindow(event), {
+      title: 'Import timed lyrics',
+      defaultPath: await recentFolder('ytmm'),
+      buttonLabel: 'Import',
+      properties: ['openFile'],
+      filters: [
+        { name: 'YouTube Movie Maker lyrics', extensions: ['rzlrc'] },
+        { name: 'All files', extensions: ['*'] },
+      ],
+    });
+    const file = result.filePaths[0];
+
+    if (result.canceled || !file) return null;
+
+    void rememberFolder('ytmm', dirname(file));
+
+    return readRzlrcFile(file);
+  });
+
   handle(IPC.projectRecent, () => recentProjects());
 
   handle(IPC.projectOpenRecent, async (event, folder: unknown) => {
@@ -161,14 +206,8 @@ export function registerIpc(): void {
     if (result.canceled || !source) return null;
 
     void rememberFolder('media', dirname(source));
-    const mediaPath = await importMedia(folder, source);
 
-    try {
-      return await loadAudio(event.sender, mediaPath);
-    } catch (error) {
-      await rm(resolveInProject(folder, mediaPath), { force: true });
-      throw error;
-    }
+    return playable(event.sender, await importSong(folder, source));
   });
 
   handle(IPC.audioImportStem, async (event, kind: unknown): Promise<MediaRef | null> => {
@@ -190,18 +229,8 @@ export function registerIpc(): void {
     if (result.canceled || !source) return null;
 
     void rememberFolder('media', dirname(source));
-    const path = await importMedia(folder, source, 'stems');
 
-    try {
-      const probe = await probeAudio(resolveInProject(folder, path));
-
-      if (probe.durationMs === null) throw new Error('Could not read the length of the file.');
-
-      return { path, durationMs: probe.durationMs, sampleRate: probe.sampleRate, channels: probe.channels };
-    } catch (error) {
-      await rm(resolveInProject(folder, path), { force: true });
-      throw error;
-    }
+    return importStem(folder, source);
   });
 
   handle(IPC.backgroundImport, async (event, kind: unknown): Promise<ImportedBackground | null> => {
@@ -224,20 +253,8 @@ export function registerIpc(): void {
     if (result.canceled || !source) return null;
 
     void rememberFolder('media', dirname(source));
-    const path = await importMedia(folder, source);
 
-    try {
-      const { width, height, durationMs } = await probeVisual(resolveInProject(folder, path));
-
-      if (kind === 'image') return { kind, media: { path, width, height } };
-
-      if (durationMs === null) throw new Error('Could not read the length of the video.');
-
-      return { kind, media: { path, width, height, durationMs } };
-    } catch (error) {
-      await rm(resolveInProject(folder, path), { force: true });
-      throw error;
-    }
+    return importBackground(folder, source, kind);
   });
 
   handle(IPC.backgroundPreview, async (event, kind: unknown, path: unknown) => {
@@ -251,6 +268,27 @@ export function registerIpc(): void {
     resolveInProject(folder, path);
 
     return mediaUrl(token, kind === 'image' ? path : await ensurePreviewVideo(folder, path));
+  });
+
+  handle(IPC.exportRzlrc, async (event, projectJson: unknown): Promise<RzlrcExportResult> => {
+    if (typeof projectJson !== 'string') throw new TypeError('projectJson must be a string');
+
+    const { folder } = await settledWindowProject(event.sender.id);
+    const project = parseProjectJson(projectJson);
+    const choice = await dialog.showSaveDialog(parentWindow(event), {
+      title: 'Export lyrics for YouTube Movie Maker',
+      defaultPath: join(dirname(folder), `${basename(folder, PROJECT_EXTENSION)}.rzlrc`),
+      filters: [{ name: 'YouTube Movie Maker lyrics', extensions: ['rzlrc'] }],
+      properties: ['createDirectory', 'showOverwriteConfirmation'],
+    });
+
+    if (choice.canceled || !choice.filePath) return { ok: false, cancelled: true };
+
+    const path =
+      extname(choice.filePath).toLowerCase() === '.rzlrc' ? choice.filePath : `${choice.filePath}.rzlrc`;
+    const { skipped } = await writeRzlrcFile(path, project, folder);
+
+    return { ok: true, path, skipped };
   });
 
   handle(IPC.settingsGet, () => getSettings());
@@ -322,8 +360,14 @@ function defaultProjectsFolder(): string {
 }
 
 async function loadAudio(sender: WebContents, mediaPath: string): Promise<LoadedAudio> {
-  const { folder, token } = windowProject(sender.id);
-  const cached = await ensureDecoded(folder, mediaPath);
+  const { folder } = windowProject(sender.id);
+
+  return playable(sender, await ensureDecoded(folder, mediaPath));
+}
+
+/** Decoded audio with the URLs the window plays it from. */
+function playable(sender: WebContents, cached: CachedAudio): LoadedAudio {
+  const { token } = windowProject(sender.id);
 
   return {
     media: cached.media,

@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue';
 import { PhFolder, PhInfo } from '@phosphor-icons/vue';
 import { setMeta, SUPPORTED_LANGUAGES, type LanguageCode } from '@lyra/core';
 import { PROJECT_EXTENSION, projectFolderBase } from '../../../shared/project-name';
+import { LANGUAGE_NAMES } from '../format';
 import { useAutoTimingStore } from '../stores/autoTiming';
 import { useProjectStore } from '../stores/project';
 import { useUiStore } from '../stores/ui';
@@ -12,7 +13,6 @@ const project = useProjectStore();
 const autoTiming = useAutoTimingStore();
 const ui = useUiStore();
 const doc = computed(() => project.doc!);
-const LANGUAGE_NAMES: Record<LanguageCode, string> = { en: 'English', de: 'German' };
 /**
  * What is typed but not yet applied (that happens on change), so the folder name follows the typing.
  * The fields show it too: Vue sets an input's bound value again on every render.

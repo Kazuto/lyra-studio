@@ -34,6 +34,8 @@ const api: LyraApi = {
     close: () => ipcRenderer.invoke(IPC.projectClose),
     chooseLocation: () => ipcRenderer.invoke(IPC.projectChooseLocation),
     place: () => ipcRenderer.invoke(IPC.projectPlace),
+    importYtmm: () => ipcRenderer.invoke(IPC.projectImportYtmm),
+    readRzlrc: () => ipcRenderer.invoke(IPC.projectReadRzlrc),
     save: (id, projectJson) => ipcRenderer.invoke(IPC.projectSave, id, projectJson),
   },
   audio: {
@@ -74,6 +76,7 @@ const api: LyraApi = {
   export: {
     start: (options, projectJson) => ipcRenderer.invoke(IPC.exportStart, options, projectJson),
     cancel: () => ipcRenderer.invoke(IPC.exportCancel),
+    rzlrc: (projectJson) => ipcRenderer.invoke(IPC.exportRzlrc, projectJson),
     onProgress(listener) {
       exportProgress = listener;
     },

@@ -1,3 +1,7 @@
+import type { LanguageCode } from '@lyra/core';
+
+export const LANGUAGE_NAMES: Record<LanguageCode, string> = { en: 'English', de: 'German' };
+
 /** m:ss, or m:ss.mmm with `millis`. */
 export function formatDuration(ms: number, millis = false): string {
   const total = Math.max(0, Math.round(ms));

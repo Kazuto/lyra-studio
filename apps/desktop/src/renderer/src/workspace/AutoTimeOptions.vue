@@ -2,6 +2,7 @@
 // What automatic timing listens to (the vocal stem or the whole song) and with which model,
 // including the model's download.
 import { computed, onMounted } from 'vue';
+import { LANGUAGE_NAMES } from '../format';
 import { type AudioSource, useAutoTimingStore } from '../stores/autoTiming';
 import { useProjectStore } from '../stores/project';
 import { useUiStore } from '../stores/ui';
@@ -12,7 +13,6 @@ const auto = useAutoTimingStore();
 const ui = useUiStore();
 const audio = computed(() => project.doc!.audio);
 const language = computed(() => project.doc!.meta.language);
-const LANGUAGE_NAMES: Record<string, string> = { en: 'English', de: 'German' };
 const megabytes = (bytes: number) => `${Math.ceil(bytes / 1024 / 1024)} MB`;
 
 onMounted(() => ui.run(() => auto.refreshModels()));
@@ -39,7 +39,7 @@ onMounted(() => ui.run(() => auto.refreshModels()));
       </select>
     </label>
     <p v-if="auto.model && !auto.model.languages.includes(language)" class="warning">
-      This model is not made for {{ LANGUAGE_NAMES[language] ?? language }} lyrics, so expect a rough draft.
+      This model is not made for {{ LANGUAGE_NAMES[language] }} lyrics, so expect a rough draft.
     </p>
     <div v-if="auto.model && !auto.model.installed" class="download">
       <p class="hint">

@@ -1,12 +1,23 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { counterIdGen, defaultIdGen, lyricsText, mergeLyrics, parseLyrics, replaceLyrics } from '@lyra/core';
+import { PhArrowSquareIn } from '@phosphor-icons/vue';
+import { counterIdGen, defaultIdGen, lyricsText, mergeLyrics, parseLyrics, readRzlrc, replaceLyrics } from '@lyra/core';
+import { formatDuration } from '../format';
 import { useProjectStore } from '../stores/project';
+import { useUiStore } from '../stores/ui';
+
+/** How far the length the imported lyrics were timed to may be off the song's (as for stems). */
+const LENGTH_TOLERANCE_MS = 500;
 
 const project = useProjectStore();
+const ui = useUiStore();
 const doc = computed(() => project.doc!);
-const initial = lyricsText(doc.value.lines, doc.value.paging.overrides, doc.value.meta.language, { singers: doc.value.singers });
+const currentText = () => lyricsText(doc.value.lines, doc.value.paging.overrides, doc.value.meta.language, { singers: doc.value.singers });
+/** The lyrics as they are in the project; typing makes `text` differ from them. */
+let initial = currentText();
 const text = ref(initial);
+/** What the last .rzlrc import brought in. */
+const imported = ref<{ name: string; lines: number; backing: number; lengthOffMs: number | null } | null>(null);
 
 const parse = (idGen = defaultIdGen) => parseLyrics(text.value, { language: doc.value.meta.language, idGen, singers: doc.value.singers });
 
@@ -43,6 +54,33 @@ function commit(): boolean {
   return true;
 }
 
+/** Replaces the lyrics with the timed lines of an .rzlrc (one undo step). */
+async function importRzlrc(): Promise<void> {
+  const file = await window.lyra.project.readRzlrc();
+
+  if (!file) return;
+
+  const lyrics = readRzlrc(file.xml, { idGen: defaultIdGen, singerId: doc.value.singers[0]!.id });
+
+  if (lyrics.lines.length === 0) throw new Error(`${file.name} has no lyrics lines.`);
+
+  if (text.value.trim() && !window.confirm('Replace the lyrics with the imported ones? You can undo it.')) return;
+
+  project.execute(replaceLyrics(lyrics.lines, []));
+  initial = currentText();
+  text.value = initial;
+
+  const song = doc.value.audio.original;
+  const off = song && lyrics.durationMs !== null ? lyrics.durationMs - song.durationMs : 0;
+
+  imported.value = {
+    name: file.name,
+    lines: lyrics.lines.length,
+    backing: lyrics.report.backing,
+    lengthOffMs: Math.abs(off) > LENGTH_TOLERANCE_MS ? off : null,
+  };
+}
+
 defineExpose({ commit, isEmpty: () => detected.value.lines === 0 });
 </script>
 
@@ -58,6 +96,18 @@ defineExpose({ commit, isEmpty: () => detected.value.lines === 0 });
           <code>[Mira]</code><span>The lines below are sung by Mira</span>
           <code>(ooh ooh)</code><span>A line in parentheses is backing vocals</span>
         </div>
+      </section>
+      <section>
+        <div class="kicker">Timed lyrics</div>
+        <button @click="ui.run(importRzlrc)"><PhArrowSquareIn />Import .rzlrc…</button>
+        <p v-if="imported" class="hint" data-testid="rzlrc-imported">
+          {{ imported.lines }} timed lines from {{ imported.name }}, {{ imported.backing }} of them backing vocals.
+        </p>
+        <p v-if="imported?.lengthOffMs" class="warning" role="alert">
+          They were timed to a song {{ formatDuration(Math.abs(imported.lengthOffMs), true) }}
+          {{ imported.lengthOffMs > 0 ? 'longer' : 'shorter' }} than this one. Is it the same recording?
+        </p>
+        <p v-else-if="!imported" class="hint">From KaddaOKTools or YouTube Movie Maker, with their timing.</p>
       </section>
       <section>
         <div class="kicker">Detected</div>
