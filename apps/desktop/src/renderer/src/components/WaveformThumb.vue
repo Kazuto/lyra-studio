@@ -6,7 +6,9 @@ const props = defineProps<{ levels: readonly number[] }>();
 /** Silence still shows as a thin line. */
 const MIN_LEVEL = 0.04;
 const path = computed(() =>
-  props.levels.map((v, i) => `M${i + 0.5} ${16 - Math.max(v, MIN_LEVEL) * 15}V${16 + Math.max(v, MIN_LEVEL) * 15}`).join(''),
+  props.levels
+    .map((v, i) => `M${i + 0.5} ${16 - Math.max(v, MIN_LEVEL) * 15}V${16 + Math.max(v, MIN_LEVEL) * 15}`)
+    .join(''),
 );
 </script>
 

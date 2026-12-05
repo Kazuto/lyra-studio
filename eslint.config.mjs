@@ -53,4 +53,17 @@ export default tseslint.config(
     rules: { 'no-restricted-imports': ['error', { patterns: ['electron', 'electron/*', ...vue, '@lyra/core', '@lyra/render'] }] },
   },
   prettier,
+  // Blank lines between the steps of a function: before a return, after declarations, around blocks.
+  {
+    rules: {
+      'padding-line-between-statements': [
+        'error',
+        { blankLine: 'always', prev: '*', next: 'return' },
+        { blankLine: 'always', prev: ['const', 'let'], next: '*' },
+        { blankLine: 'any', prev: ['const', 'let'], next: ['const', 'let'] },
+        { blankLine: 'always', prev: '*', next: ['if', 'for', 'while', 'do', 'switch', 'try', 'block-like'] },
+        { blankLine: 'always', prev: ['if', 'for', 'while', 'do', 'switch', 'try', 'block-like'], next: '*' },
+      ],
+    },
+  },
 );

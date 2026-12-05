@@ -21,6 +21,7 @@ function toggle(word: Word, at: number): void {
     word.syllables.map((s) => s.text),
     at,
   );
+
   project.execute(setWordSyllables(word.id, parts, defaultIdGen));
 }
 </script>

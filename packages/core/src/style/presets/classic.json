@@ -1,0 +1,31 @@
+{
+  "name": "Classic",
+  "style": {
+    "font": { "family": "Lyra Noto Sans", "weight": 700, "size": 0.075 },
+    "outline": 0.08,
+    "lineSpacing": 1.45,
+    "margin": 0.12,
+    "sideMargin": 0.05,
+    "position": "bottom",
+    "fadeMs": 150,
+    "colors": {
+      "unsungFill": "#ffffff",
+      "unsungOutline": "#14141f",
+      "sungFill": "#2f7bff",
+      "sungOutline": "#ffffff"
+    },
+    "wipe": "syllable",
+    "softEdge": false,
+    "singerNames": false,
+    "titleCard": false,
+    "countdown": { "enabled": false, "afterGapMs": 4000 },
+    "backing": {
+      "position": "top",
+      "scale": 0.75,
+      "italic": true,
+      "glow": false,
+      "colors": { "unsungFill": "#ffffffcc", "sungFill": "#8ab4ff" }
+    }
+  },
+  "background": { "color": "#101018", "dim": 0 }
+}

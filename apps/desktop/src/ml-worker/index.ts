@@ -24,18 +24,25 @@ port.on('message', ({ data }: { data: ToWorker }) => {
 async function align(job: AlignJobRequest): Promise<void> {
   if (running) {
     send({ type: 'failed', jobId: job.jobId, cancelled: false, message: 'Another alignment is running.' });
+
     return;
   }
+
   const abort = new AbortController();
+
   running = { jobId: job.jobId, abort };
+
   try {
     const vocab = await loadVocab(job.modelDir);
     let emissions = await readEmissions(job.emissionsPath);
     let provider: MlProvider | null = null;
+
     if (!emissions) {
       const runner = await loadModel(job);
+
       provider = runner.provider;
       const pcm = asFloat32(await readFile(job.pcmPath));
+
       send({ type: 'progress', jobId: job.jobId, phase: 'emissions', done: 0, total: 1 });
       emissions = await computeEmissions(pcm, runner, {
         windowSec: job.windowSec,
@@ -46,14 +53,18 @@ async function align(job: AlignJobRequest): Promise<void> {
       });
       await writeEmissions(job.emissionsPath, emissions);
     }
+
     const segments = job.segments.map((segment, k) => {
       abort.signal.throwIfAborted();
       send({ type: 'progress', jobId: job.jobId, phase: 'aligning', done: k, total: job.segments.length });
+
       return alignSegment(emissions, vocab, segment, job.options);
     });
+
     send({ type: 'done', jobId: job.jobId, provider, segments });
   } catch (error) {
     const cancelled = abort.signal.aborted;
+
     send({ type: 'failed', jobId: job.jobId, cancelled, message: cancelled ? 'Cancelled.' : errorMessage(error) });
   } finally {
     running = null;
@@ -62,24 +73,32 @@ async function align(job: AlignJobRequest): Promise<void> {
 
 async function loadVocab(modelDir: string): Promise<Vocab> {
   let vocab = vocabs.get(modelDir);
+
   if (!vocab) {
     const entries = JSON.parse(await readFile(join(modelDir, 'vocab.json'), 'utf8')) as Record<string, number>;
+
     vocab = parseVocab(entries, { blank: '<pad>', wordSeparator: '|' });
     vocabs.set(modelDir, vocab);
   }
+
   return vocab;
 }
 
 async function loadModel(job: AlignJobRequest): Promise<OrtRunner> {
   const key = JSON.stringify([job.modelDir, job.providers, job.threads]);
+
   if (model?.key === key) return model.runner;
+
   if (model) {
     await model.runner.release();
     model = null;
   }
+
   send({ type: 'progress', jobId: job.jobId, phase: 'loading-model', done: 0, total: 1 });
   const runner = await createOrtRunner(join(job.modelDir, 'model.onnx'), { providers: job.providers, threads: job.threads });
+
   model = { key, runner };
+
   return runner;
 }
 
@@ -88,6 +107,7 @@ async function readEmissions(path: string): Promise<Emissions | null> {
   try {
     const meta = JSON.parse(await readFile(`${path}.json`, 'utf8')) as EmissionsMeta;
     const data = asFloat32(await readFile(path));
+
     return data.length === meta.frames * meta.vocabSize ? { data, frames: meta.frames, vocabSize: meta.vocabSize } : null;
   } catch {
     return null;
@@ -96,6 +116,7 @@ async function readEmissions(path: string): Promise<Emissions | null> {
 
 async function writeEmissions(path: string, em: Emissions): Promise<void> {
   const meta: EmissionsMeta = { frames: em.frames, vocabSize: em.vocabSize };
+
   await writeFile(`${path}.tmp`, new Uint8Array(em.data.buffer, em.data.byteOffset, em.data.byteLength));
   await rename(`${path}.tmp`, path);
   await writeFile(`${path}.json.tmp`, JSON.stringify(meta));
@@ -105,6 +126,7 @@ async function writeEmissions(path: string, em: Emissions): Promise<void> {
 /** The file's bytes as Float32 (copied only if the buffer isn't 4-byte aligned). */
 function asFloat32(bytes: Buffer): Float32Array {
   if (bytes.byteOffset % 4 === 0) return new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 2);
+
   return new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
 }
 

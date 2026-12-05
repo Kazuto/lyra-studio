@@ -21,11 +21,13 @@ async function load(): Promise<string[]> {
   if (!cached) {
     try {
       const o: unknown = JSON.parse(await readFile(listFile(), 'utf8'));
+
       cached = Array.isArray(o) ? o.filter((f): f is string => typeof f === 'string') : [];
     } catch {
       cached = [];
     }
   }
+
   return cached;
 }
 
@@ -35,16 +37,19 @@ export async function rememberProject(folder: string): Promise<void> {
   writing = writing
     .then(async () => {
       const tmp = `${listFile()}.tmp`;
+
       await writeFile(tmp, `${JSON.stringify(cached, null, 2)}\n`);
       await rename(tmp, listFile());
     })
     .catch(() => {});
+
   return writing;
 }
 
 /** Lists a moved project (open, so the newest) under its new folder only. */
 export async function renameRecentProject(from: string, to: string): Promise<void> {
   cached = (await load()).filter((f) => f !== from);
+
   return rememberProject(to);
 }
 
@@ -64,6 +69,7 @@ export async function recentProjects(): Promise<RecentProject[]> {
         const [text, info] = await Promise.all([readFile(file, 'utf8'), stat(file)]);
         const project = parseProjectJson(text);
         const syllables = syllableSequence(project.lines);
+
         return {
           folder,
           title: project.meta.title,
@@ -78,5 +84,6 @@ export async function recentProjects(): Promise<RecentProject[]> {
       }
     }),
   );
+
   return read.filter((p) => p !== null);
 }

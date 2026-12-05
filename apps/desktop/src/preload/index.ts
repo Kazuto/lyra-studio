@@ -21,7 +21,11 @@ ipcRenderer.on(IPC.beforeClose, () => {
 
 const api: LyraApi = {
   productName: PRODUCT_NAME,
-  versions: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node },
+  versions: {
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+  },
   project: {
     create: () => ipcRenderer.invoke(IPC.projectCreate),
     open: () => ipcRenderer.invoke(IPC.projectOpen),
@@ -37,6 +41,10 @@ const api: LyraApi = {
     load: (path) => ipcRenderer.invoke(IPC.audioLoad, path),
     overview: (path) => ipcRenderer.invoke(IPC.audioOverview, path),
     importStem: (kind) => ipcRenderer.invoke(IPC.audioImportStem, kind),
+  },
+  background: {
+    import: (kind) => ipcRenderer.invoke(IPC.backgroundImport, kind),
+    preview: (kind, path) => ipcRenderer.invoke(IPC.backgroundPreview, kind, path),
   },
   ml: {
     status: () => ipcRenderer.invoke(IPC.mlStatus),
@@ -57,6 +65,11 @@ const api: LyraApi = {
   settings: {
     get: () => ipcRenderer.invoke(IPC.settingsGet),
     update: (patch) => ipcRenderer.invoke(IPC.settingsUpdate, patch),
+  },
+  presets: {
+    list: () => ipcRenderer.invoke(IPC.presetsList),
+    save: (preset) => ipcRenderer.invoke(IPC.presetsSave, preset),
+    remove: (id) => ipcRenderer.invoke(IPC.presetsRemove, id),
   },
   export: {
     start: (options, projectJson) => ipcRenderer.invoke(IPC.exportStart, options, projectJson),

@@ -52,12 +52,15 @@ const lyricsStep = ref<InstanceType<typeof LyricsStep> | null>(null);
 const kicker = computed(() => {
   const title = project.doc?.meta.title;
   const what = props.closable ? 'Edit project' : 'New project';
+
   return title ? `${what} · ${title}` : what;
 });
 
 const canContinue = computed(() => {
   if (step.value === 'audio') return project.doc?.audio.original != null;
+
   if (step.value === 'review' || step.value === 'timing') return (project.doc?.lines.length ?? 0) > 0;
+
   return true;
 });
 
@@ -68,7 +71,9 @@ const canContinue = computed(() => {
  */
 async function leave(): Promise<boolean> {
   if (step.value === 'lyrics' && !(lyricsStep.value?.commit() ?? true)) return false;
+
   if (project.naming && !autoTiming.running) await project.place();
+
   return true;
 }
 
@@ -76,8 +81,10 @@ async function leave(): Promise<boolean> {
 function go(to: number): Promise<void> {
   return ui.run(async () => {
     leaving.value = true;
+
     try {
       if (!(await leave())) return;
+
       if (to >= STEPS.length) emit('done');
       else step.value = STEPS[to]!.id;
     } finally {

@@ -10,11 +10,13 @@ async function timedProject(): Promise<{ launched: LaunchedApp; folder: string; 
   const dir = await tempDir();
   const first = await launch();
   const folder = await setupProject(first, { dir, lyrics: 'one two three four' });
+
   return { launched: await retimeAndReopen(first, folder, 500), folder, dir };
 }
 
 async function saved(page: Page, folder: string): Promise<string[]> {
   await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 5000 });
+
   return (await savedSyllables(folder)).map((s) => `${s.text} ${s.start ?? '-'}-${s.end ?? '-'}`);
 }
 
@@ -22,12 +24,15 @@ test('clicking the waveform while paused moves the playhead', async () => {
   const { launched, dir } = await timedProject();
   const { app, page } = launched;
   const timeline = page.getByTestId('timeline');
+
   await timeline.click({ position: { x: 400, y: 60 } });
   await page.waitForTimeout(200);
   const playhead = await timeline.evaluate((c: HTMLCanvasElement) => {
     const dpr = c.width / c.getBoundingClientRect().width;
+
     return [...c.getContext('2d')!.getImageData(Math.round(400 * dpr), Math.round(3 * dpr), 1, 1).data];
   });
+
   // The playhead's head is --color-accent, #9184d9.
   expect(playhead[2]).toBeGreaterThan(200);
   expect(playhead[0]).toBeLessThan(170);
@@ -40,6 +45,7 @@ test('a tapped syllable between neighbours can be dragged: it slides, the neighb
   const { launched, folder, dir } = await timedProject();
   const { app, page } = launched;
   const box = (await page.getByTestId('timeline').boundingBox())!;
+
   await page.mouse.move(box.x + 225, box.y + 125);
   await page.mouse.down();
   await page.mouse.move(box.x + 235, box.y + 125, { steps: 5 });
@@ -52,6 +58,7 @@ test('a tapped syllable between neighbours can be dragged: it slides, the neighb
 test('Delete clears the timing of the selected range', async () => {
   const { launched, folder, dir } = await timedProject();
   const { app, page } = launched;
+
   await page.locator('.syl', { hasText: 'three' }).click();
   await page.locator('.syl', { hasText: 'four' }).click({ modifiers: ['Shift'] });
   await expect(page.locator('.syl.selected')).toHaveCount(2);
@@ -66,9 +73,11 @@ test('Delete clears the timing of the selected range', async () => {
 test('editing one word of the lyrics only clears that word', async () => {
   const { launched, folder, dir } = await timedProject();
   const { app, page } = launched;
+
   await page.getByRole('button', { name: 'Edit lyrics…' }).click();
   await page.getByLabel('Lyrics').fill('one two tree four');
   let asked = '';
+
   page.once('dialog', (d) => {
     asked = d.message();
     void d.accept();
@@ -85,13 +94,16 @@ test('editing one word of the lyrics only clears that word', async () => {
 test('during calibration, Enter taps instead of starting playback or tapping', async () => {
   const { launched, dir } = await timedProject();
   const { app, page } = launched;
+
   await page.getByRole('button', { name: 'Tap calibration' }).click();
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('button', { name: 'Tap! (0)' })).toBeVisible();
+
   for (let i = 0; i < 3; i++) {
     await page.keyboard.press('Enter');
     await page.waitForTimeout(150);
   }
+
   await expect(page.getByRole('button', { name: 'Tap! (3)' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Stop tapping' })).toHaveCount(0);
   await page.keyboard.press('Escape');

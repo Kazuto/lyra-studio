@@ -44,10 +44,13 @@ export interface Mark {
 export function sing(vocab: Vocab, text: string, frame: number, framesPerChar = 2, p = 0.9): { marks: Mark[]; end: number } {
   const marks: Mark[] = [];
   let f = frame;
+
   for (const token of charTokens(text, vocab)) {
     for (let k = 0; k < framesPerChar; k++) marks.push({ frame: f + k, token, p });
+
     f += framesPerChar + 1;
   }
+
   return { marks, end: f - 1 };
 }
 
@@ -60,23 +63,29 @@ export function emissions(vocab: Vocab, frames: number, marks: readonly Mark[]):
   const data = new Float32Array(frames * V);
   const top = new Map(marks.map((m) => [m.frame, m]));
   const sep = vocab.wordSeparator;
+
   for (let t = 0; t < frames; t++) {
     const mark = top.get(t);
+
     for (let v = 0; v < V; v++) {
       let p: number;
+
       if (mark) p = v === mark.token ? (mark.p ?? 0.9) : (1 - (mark.p ?? 0.9)) / (V - 1);
       else if (v === vocab.blank) p = 0.7;
       else if (v === sep) p = 0.25;
       else p = 0.05 / (V - 2);
+
       data[t * V + v] = Math.log(p);
     }
   }
+
   return { data, frames, vocabSize: V };
 }
 
 /** Units for lines of words written with / between syllables: [['hel/lo', 'world'], ['bye']]. */
 export function units(lines: readonly (readonly string[])[]): AlignUnit[] {
   const out: AlignUnit[] = [];
+
   lines.forEach((words, l) =>
     words.forEach((word, w) =>
       word.split('/').forEach((text, s) =>
@@ -84,5 +93,6 @@ export function units(lines: readonly (readonly string[])[]): AlignUnit[] {
       ),
     ),
   );
+
   return out;
 }

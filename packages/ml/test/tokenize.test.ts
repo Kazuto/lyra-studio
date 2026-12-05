@@ -5,7 +5,9 @@ import { englishVocab, germanVocab, units } from './helpers.ts';
 
 const spell = (vocab: typeof englishVocab, tokens: ArrayLike<number>) => {
   const names = new Map([...vocab.chars].map(([c, id]) => [id, c]));
+
   if (vocab.wordSeparator !== null) names.set(vocab.wordSeparator, '|');
+
   return Array.from(tokens, (t) => names.get(t) ?? '?').join('');
 };
 
@@ -42,6 +44,7 @@ describe('charTokens', () => {
 describe('tokenize', () => {
   it('puts the separator between words and lines, not inside words', () => {
     const t = tokenize(units([['hel/lo', 'world'], ['bye']]), englishVocab);
+
     expect(spell(englishVocab, t.tokens)).toBe('HELLO|WORLD|BYE');
     expect(t.ranges).toEqual([
       { first: 0, count: 3 },
@@ -53,6 +56,7 @@ describe('tokenize', () => {
 
   it('gives units without letters an empty range and a single separator', () => {
     const t = tokenize(units([['have', '2', 'dogs']]), englishVocab);
+
     expect(spell(englishVocab, t.tokens)).toBe('HAVE|DOGS');
     expect(t.ranges[1]).toEqual({ first: 4, count: 0 });
     // A word whose first syllable has no letters still starts a new word.

@@ -8,9 +8,11 @@ test('the start screen lists recent projects and opens them; nothing else can be
   const [dir, userData] = await Promise.all([tempDir(), tempDir()]);
   const first = await launch({ LYRA_USER_DATA: userData });
   const older = await setupProject(first, { dir, name: 'Older', seconds: 5, lyrics: 'one two' });
+
   await first.app.close();
 
   const second = await launch({ LYRA_USER_DATA: userData });
+
   await second.page.getByRole('button', { name: 'New project…' }).click();
   await second.page.getByLabel('Title').fill('Newer');
   await second.page.getByLabel('Title').press('Tab');
@@ -18,6 +20,7 @@ test('the start screen lists recent projects and opens them; nothing else can be
 
   const { app, page } = await launch({ LYRA_USER_DATA: userData });
   const rows = page.getByRole('region', { name: 'Recent projects' }).getByRole('button');
+
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText('Newer');
   await expect(rows.nth(0).locator('.tag')).toHaveText('New');
@@ -30,6 +33,7 @@ test('the start screen lists recent projects and opens them; nothing else can be
 
   // The editor may only name folders main put on the list.
   const refused = await page.evaluate(() => window.lyra.project.openRecent('/').then(() => 'opened', (e: Error) => e.message));
+
   expect(refused).toContain('not in the recent list');
 
   await rows.nth(0).click();
@@ -39,17 +43,20 @@ test('the start screen lists recent projects and opens them; nothing else can be
 
   // The menu switches to another recent project; saves meant for the one before it are refused.
   const menu = page.getByRole('button', { name: 'Menu' });
+
   await menu.click();
   await expect(page.getByRole('menuitem', { name: /Older/ })).toHaveCount(0); // the open one
   await page.getByRole('menuitem', { name: /Newer/ }).click();
   await expect(page.getByLabel('Title')).toHaveValue('Newer');
   const stale = await page.evaluate(() => window.lyra.project.save('stale', '{}').then(() => 'saved', (e: Error) => e.message));
+
   expect(stale).toContain('no longer open');
 
   // Ctrl+W and the menu's Close project lead back to the start screen, closing the project in main too.
   await page.keyboard.press('Control+w');
   await expect(rows).toHaveCount(2);
   const closed = await page.evaluate(() => window.lyra.project.save('stale', '{}').then(() => 'saved', (e: Error) => e.message));
+
   expect(closed).toContain('No project is open');
   await rows.nth(1).click();
   await expect(page.getByTestId('timeline')).toBeVisible();

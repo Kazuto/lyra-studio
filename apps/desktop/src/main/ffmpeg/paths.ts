@@ -17,8 +17,10 @@ export function ffmpegPath(tool: FfmpegTool): string {
       : // out/main/index.js → apps/desktop/resources/bin/<platform>-<arch>
         join(__dirname, '..', '..', 'resources', 'bin', `${process.platform}-${process.arch}`));
   const path = join(dir, exe);
+
   if (!existsSync(path)) {
     throw new Error(`${tool} not found at ${path}. Run \`node scripts/fetch-ffmpeg.mjs\` (development builds).`);
   }
+
   return path;
 }

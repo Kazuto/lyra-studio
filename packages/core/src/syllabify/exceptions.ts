@@ -22,7 +22,10 @@ function toLengths(entries: readonly string[]): ReadonlyMap<string, readonly num
 /** Splits `word` per the exception list, keeping its original case; undefined if not listed. */
 export function exceptionSplit(word: string, language: LanguageCode): string[] | undefined {
   const lengths = EXCEPTIONS[language].get(word.toLowerCase());
+
   if (!lengths) return undefined;
+
   let i = 0;
+
   return lengths.map((n) => word.slice(i, (i += n)));
 }

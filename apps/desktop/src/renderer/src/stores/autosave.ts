@@ -26,8 +26,11 @@ export function createAutosaver(o: {
   const run = async (): Promise<void> => {
     clearTimeout(timer);
     timer = undefined;
+
     while (running) await running;
+
     if (!dirty || disposed) return;
+
     dirty = false;
     o.onState('saving');
     running = o.save(o.snapshot()).then(
@@ -37,6 +40,7 @@ export function createAutosaver(o: {
         o.onState('error', error);
       },
     );
+
     try {
       await running;
     } finally {
@@ -47,6 +51,7 @@ export function createAutosaver(o: {
   return {
     changed() {
       if (disposed) return;
+
       dirty = true;
       o.onState('pending');
       clearTimeout(timer);

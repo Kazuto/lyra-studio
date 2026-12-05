@@ -13,11 +13,16 @@ export const STRETCHED_LINE_MS = 800;
 /** For each aligned syllable of a run (in singing order, as passed to `alignSegment`), whether to flag it. */
 export function reviewFlags(units: readonly Pick<AlignUnit, 'lineStart'>[], timings: readonly SyllableTiming[]): boolean[] {
   const flags = timings.map((t) => t.confidence < FLAG_BELOW);
+
   for (let first = 0; first < units.length; ) {
     let next = first + 1;
+
     while (next < units.length && !units[next]!.lineStart) next++;
+
     if ((timings[next - 1]!.end - timings[first]!.start) / (next - first) > STRETCHED_LINE_MS) flags.fill(true, first, next);
+
     first = next;
   }
+
   return flags;
 }

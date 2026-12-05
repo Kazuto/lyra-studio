@@ -33,23 +33,31 @@ export interface EmissionOptions {
 
 function stats(x: Float32Array): { mean: number; variance: number } {
   let mean = 0;
+
   for (const v of x) mean += v;
+
   mean /= x.length || 1;
   let variance = 0;
+
   for (const v of x) variance += (v - mean) ** 2;
+
   return { mean, variance: variance / (x.length || 1) };
 }
 
 function samplesOf(seconds: number, what: string): number {
   const n = Math.round(seconds * SAMPLE_RATE);
+
   if (n % HOP !== 0) throw new Error(`${what} must be a multiple of ${HOP / SAMPLE_RATE} s`);
+
   return n;
 }
 
 export async function computeEmissions(pcm: Float32Array, runner: ModelRunner, options: EmissionOptions): Promise<Emissions> {
   const window = samplesOf(options.windowSec, 'window');
   const context = samplesOf(options.contextSec, 'context');
+
   if (window <= 0) throw new Error('window must be positive');
+
   const mode = options.normalize ?? 'window';
   const song = mode === 'window' ? null : stats(pcm);
   const total = Math.ceil(pcm.length / window);
@@ -67,24 +75,34 @@ export async function computeEmissions(pcm: Float32Array, runner: ModelRunner, o
     const own = mode === 'song' ? song! : stats(x);
     const variance = mode === 'floored' ? Math.max(own.variance, song!.variance / 4) : own.variance;
     const scale = 1 / Math.sqrt(variance + 1e-7);
+
     for (let i = 0; i < x.length; i++) x[i] = (x[i]! - own.mean) * scale;
 
     const out = await runner.run(x);
+
     if (!data) {
       V = out.vocabSize;
       data = new Float32Array(maxFrames * V);
     } else if (out.vocabSize !== V) throw new Error('the model changed its vocabulary size');
+
     // Window starts are multiples of HOP, so frame f of this window is song frame inStart / HOP + f.
     const first = inStart / HOP;
+
     for (let f = 0; f < out.frames; f++) {
       const g = first + f;
+
       if (g * HOP < centerStart || g * HOP >= centerEnd || g >= maxFrames) continue;
+
       data.set(out.logits.subarray(f * V, (f + 1) * V), g * V);
       filled = Math.max(filled, g + 1);
     }
+
     options.onProgress?.(w + 1, total);
   }
+
   if (!data) return { data: new Float32Array(0), frames: 0, vocabSize: 0 };
+
   logSoftmaxRows(data, filled, V);
+
   return { data: data.subarray(0, filled * V), frames: filled, vocabSize: V };
 }

@@ -1,16 +1,17 @@
 import { describe, expect, test } from 'vitest';
-import { buildExportArgs, frameCount } from './ffmpeg-args';
+import { buildExportArgs, frameCount, type ExportArgsInput } from './ffmpeg-args';
 
 describe('buildExportArgs', () => {
-  const args = buildExportArgs({
+  const input: ExportArgsInput = {
     width: 1920,
     height: 1080,
     fps: 30,
     frames: 300,
-    backgroundColor: '#101018',
+    background: { kind: 'color', color: '#101018' },
     audioPath: '/p/media/song.mp3',
     outPath: '/out/song.mp4.partial',
-  });
+  };
+  const args = buildExportArgs(input);
   const after = (flag: string, from = 0) => args[args.indexOf(flag, from) + 1];
 
   test('inputs: color background, RGBA overlay on stdin, the song', () => {
@@ -36,6 +37,31 @@ describe('buildExportArgs', () => {
     expect(after('-movflags')).toBe('+faststart');
     expect(args.slice(-3)).toEqual(['-f', 'mp4', '/out/song.mp4.partial']);
     expect(after('-t')).toBe('10.000000');
+  });
+
+  test('a picture fills the frame, dimmed in RGB before the overlay', () => {
+    const image = buildExportArgs({
+      ...input,
+      background: { kind: 'image', path: '/p/media/sky.png', dim: 0.4 },
+    });
+    const filter = image[image.indexOf('-filter_complex') + 1]!;
+
+    expect(image.slice(image.indexOf('-loop'), image.indexOf('/p/media/sky.png') + 1)).toEqual([
+      '-loop', '1', '-framerate', '30', '-i', '/p/media/sky.png',
+    ]);
+    expect(filter).toMatch(
+      /^\[0:v\]setpts=PTS-STARTPTS,fps=30,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1,format=gbrp,colorchannelmixer=rr=0\.6000:gg=0\.6000:bb=0\.6000\[bg\];\[bg\]\[1:v\]overlay=format=gbrp:/,
+    );
+  });
+
+  test('a video loops, and is not dimmed at 0', () => {
+    const video = buildExportArgs({ ...input, background: { kind: 'video', path: '/p/media/clip.mov', dim: 0 } });
+
+    expect(video.slice(video.indexOf('-stream_loop'), video.indexOf('/p/media/clip.mov') + 1)).toEqual([
+      '-stream_loop', '-1', '-i', '/p/media/clip.mov',
+    ]);
+    expect(video[video.indexOf('-filter_complex') + 1]).not.toContain('colorchannelmixer');
+    expect(video.slice(video.indexOf('-map'), video.indexOf('-map') + 4)).toEqual(['-map', '[v]', '-map', '2:a:0']);
   });
 
   test('frame count rounds up', () => {

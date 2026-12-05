@@ -10,6 +10,7 @@ const PHASES = { decoding: 'Preparing the audio', 'loading-model': 'Loading the 
 const label = computed(() => (auto.progress ? PHASES[auto.progress.phase] : 'Starting'));
 const percent = computed(() => {
   const p = auto.progress;
+
   return p && p.phase === 'emissions' && p.total > 0 ? ` ${Math.floor((p.done / p.total) * 100)} %` : '';
 });
 </script>

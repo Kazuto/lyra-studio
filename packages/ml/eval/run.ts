@@ -44,7 +44,9 @@ const { values: args } = parseArgs({
   },
 });
 const library = args.library ?? process.env['LYRA_EVAL_LIBRARY'];
+
 if (!library) throw new Error('--library (or LYRA_EVAL_LIBRARY) is required');
+
 const cacheRoot = process.env['LYRA_EVAL_CACHE'] ?? join(homedir(), '.cache', 'lyra-eval');
 const modelDir = join(args['models-dir'] ?? join(cacheRoot, 'models'), args.model);
 const source = args.source as 'vocals' | 'mix';
@@ -57,17 +59,22 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex').slice(0
 async function cached(path: string, make: () => Promise<Float32Array>): Promise<Float32Array> {
   if (existsSync(path)) {
     const b = await readFile(path);
+
     return new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4).slice();
   }
+
   const data = await make();
+
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, data);
+
   return data;
 }
 
 /** 16 kHz mono f32, cached by path, size and modification time. */
 async function decode(path: string): Promise<Float32Array> {
   const s = await stat(path);
+
   return cached(join(cacheRoot, 'pcm', `${hash(path)}.${s.size}-${Math.floor(s.mtimeMs)}.f32`), () => decodeMono(path));
 }
 
@@ -90,25 +97,33 @@ async function emissionsFor(song: LibrarySong, pcm: Float32Array): Promise<Emiss
       contextSec: Number(args.context),
       normalize: args.normalize as Normalization,
     });
+
     modelSeconds += (performance.now() - t0) / 1000;
     modelAudioSeconds += pcm.length / SAMPLE_RATE;
     vocabSize = em.vocabSize;
+
     return em.data.slice();
   });
+
   vocabSize ||= vocab.size;
+
   return { data, frames: data.length / vocabSize, vocabSize };
 }
 
 const DE = new Set('ich du und der die das nicht ist ein eine mein dein wir ihr sie es zu mit auf für wie was noch nur auch ja nein doch wenn dann kein keine mich dich uns euch hab habe bin bist sind wird wo den dem im am vom zum zur aus bei nach von über'.split(' '));
 const EN = new Set("i you the and a to me my it is in of that on for with your we be all this can what not don't i'm no just know but are was like love oh now never".split(' '));
+
 function language(lyrics: RzLyrics): 'de' | 'en' {
   let de = 0;
   let en = 0;
   const words = lyrics.lines.flatMap((l) => l.syllables.filter((s) => s.wordStart).map((s) => s.text.toLowerCase().replace(/[^\p{L}']/gu, '')));
+
   for (const w of words) {
     if (DE.has(w)) de++;
+
     if (EN.has(w)) en++;
   }
+
   return de > en ? 'de' : 'en';
 }
 
@@ -144,26 +159,36 @@ function evaluate(song: LibrarySong, lyrics: RzLyrics, em: Emissions, durationMs
     unvoiced: 0,
   };
   const whole = alignSegment(em, vocab, { fromMs: 0, toMs: durationMs, units: units.flat() }, options);
+
   if (!whole.ok) throw new Error(`${song.key}: ${whole.reason}`);
+
   const flagged = reviewFlags(units.flat(), whole.timings);
   let k = 0;
+
   lyrics.lines.forEach((line, l) => {
     let first = true;
     const timings = whole.timings.slice(k, k + line.syllables.length);
+
     k += line.syllables.length;
     line.syllables.forEach((s, i) => {
       if (charTokens(s.text, vocab).length === 0) {
         result.unvoiced++;
+
         return;
       }
+
       const error = timings[i]!.start - s.startMs;
+
       result.errors.push(error);
       result.confidence.push([timings[i]!.confidence, Math.abs(error), flagged[k - line.syllables.length + i]!]);
+
       if (first) result.lineStartErrors.push(error);
+
       first = false;
     });
     const nextStart = whole.timings[k]?.start ?? Infinity;
     const end = timings.at(-1)!.end;
+
     if (end < nextStart) result.lineEndGaps.push(line.endMs - end);
 
     const segment: Segment = {
@@ -172,14 +197,18 @@ function evaluate(song: LibrarySong, lyrics: RzLyrics, em: Emissions, durationMs
       units: units[l]!,
     };
     const anchored = alignSegment(em, vocab, segment, options);
+
     if (!anchored.ok) {
       if (!anchored.reason.startsWith('There are no letters')) result.anchoredFailures++;
+
       return;
     }
+
     line.syllables.forEach((s, i) => {
       if (charTokens(s.text, vocab).length > 0) result.anchoredErrors.push(anchored.timings[i]!.start - s.startMs);
     });
   });
+
   return result;
 }
 
@@ -188,32 +217,41 @@ const ms = (x: number) => `${Math.round(x)}`.padStart(6);
 
 const { songs: all, skipped } = await scanLibrary(library);
 const songs = all.filter((s) => !args.only || s.key.toLowerCase().includes(args.only.toLowerCase())).slice(0, args.limit ? Number(args.limit) : undefined);
+
 console.log(`${variant}${tuning}: ${songs.length} songs (${skipped.length} skipped: ${skipped.map((s) => `${s.key}: ${s.reason}`).join('; ') || 'none'})`);
 console.log(`${'song'.padEnd(44)} lang  sylls median    p90  ≤300ms worstLine anchored≤300`);
 
 const results: SongResult[] = [];
+
 for (const song of songs) {
   const lyrics = parseRzlrc(decodeRzlrc(await readFile(song.rzlrc)));
   const pcm = await decode(source === 'vocals' ? song.vocals : song.original);
   const durationMs = Math.round((pcm.length / SAMPLE_RATE) * 1000);
+
   if (lyrics.audioDurationMs !== null && Math.abs(lyrics.audioDurationMs - durationMs) > 500) {
     const diff = lyrics.audioDurationMs - durationMs;
+
     console.log(`${song.key.slice(0, 44).padEnd(44)} skipped: the project's audio is ${Math.abs(diff)} ms ${diff > 0 ? 'longer' : 'shorter'}`);
     continue;
   }
+
   const r = evaluate(song, lyrics, await emissionsFor(song, pcm), durationMs);
+
   results.push(r);
   const s = summary(r.errors);
   const worst = Math.max(...r.lineStartErrors.map(Math.abs));
+
   console.log(
     `${song.key.slice(0, 44).padEnd(44)} ${r.language}  ${String(s.n).padStart(5)} ${ms(s.median)} ${ms(s.p90)} ${pct(s.within300)} ${ms(worst)}    ${pct(summary(r.anchoredErrors).within300)}`,
   );
 }
+
 // Assigned inside emissionsFor, which control-flow analysis doesn't follow.
 await (runner as OrtRunner | null)?.release();
 
 function report(label: string, rs: SongResult[]) {
   if (rs.length === 0) return null;
+
   const syllables = summary(rs.flatMap((r) => r.errors));
   const lineStarts = rs.flatMap((r) => r.lineStartErrors);
   const anchored = summary(rs.flatMap((r) => r.anchoredErrors));
@@ -223,12 +261,14 @@ function report(label: string, rs: SongResult[]) {
   const bad = conf.filter(([, e]) => e > 300).length;
   const flags = [0.05, 0.1, 0.2, 0.3, 0.5].map((t) => {
     const flagged = conf.filter(([c]) => c < t);
+
     return {
       threshold: t,
       flagged: (100 * flagged.length) / (conf.length || 1),
       badCaught: (100 * flagged.filter(([, e]) => e > 300).length) / (bad || 1),
     };
   });
+
   console.log(`\n${label}: ${rs.length} songs, ${syllables.n} syllables (${rs.reduce((a, r) => a + r.unvoiced, 0)} without letters)`);
   console.log(`  syllable onsets  median ${ms(syllables.median)}  p90 ${ms(syllables.p90)}  p95 ${ms(syllables.p95)}  ≤100 ${pct(syllables.within100)}  ≤200 ${pct(syllables.within200)}  ≤300 ${pct(syllables.within300)}  bias ${ms(syllables.bias)}`);
   console.log(`  line starts      ≤1 s ${pct((100 * lineStarts.filter((e) => Math.abs(e) <= 1000).length) / lineStarts.length)}  songs with every line start ≤1 s: ${rs.filter((r) => r.lineStartErrors.every((e) => Math.abs(e) <= 1000)).length}/${rs.length}`);
@@ -237,7 +277,9 @@ function report(label: string, rs: SongResult[]) {
   console.log(`  confidence flags ${flags.map((f) => `<${f.threshold}: ${f.flagged.toFixed(1)}% flagged, ${f.badCaught.toFixed(0)}% of >300 ms caught`).join(' · ')}`);
   const review = conf.filter(([, , f]) => f);
   const reviewFlagged = { flagged: (100 * review.length) / (conf.length || 1), badCaught: (100 * review.filter(([, e]) => e > 300).length) / (bad || 1), precision: (100 * review.filter(([, e]) => e > 300).length) / (review.length || 1) };
+
   console.log(`  review flags     ${pct(reviewFlagged.flagged)} flagged, ${pct(reviewFlagged.badCaught)} of >300 ms caught, ${pct(reviewFlagged.precision)} of flags >300 ms off`);
+
   return { syllables, anchored, flags, reviewFlagged };
 }
 
@@ -247,10 +289,13 @@ const byLanguage = {
   en: report('English', results.filter((r) => r.language === 'en')),
 };
 const peakMb = Math.round(process.resourceUsage().maxRSS / 1024);
+
 if (modelAudioSeconds > 0) {
   console.log(`\nmodel: ${modelSeconds.toFixed(0)} s for ${modelAudioSeconds.toFixed(0)} s of audio (real-time factor ${(modelSeconds / modelAudioSeconds).toFixed(3)}) on ${args.provider}, peak RSS ${peakMb} MB`);
 }
+
 const out = join(cacheRoot, 'reports', `${variant}${tuning}.json`);
+
 await mkdir(dirname(out), { recursive: true });
 await writeFile(out, JSON.stringify({ variant, args, peakMb, modelSeconds, modelAudioSeconds, byLanguage, songs: results }));
 console.log(`report: ${out}`);

@@ -2,7 +2,7 @@
 // and project.json is validated against them on load.
 import { z } from 'zod';
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 /** Integer milliseconds from the start of the original audio. */
 const MsSchema = z.number().int().min(0);
@@ -48,7 +48,16 @@ export const SyllableSchema = z
   .refine((s) => s.start === null || s.end === null || s.start <= s.end, 'syllable ends before it starts');
 
 export const WordSchema = z.object({ id: IdSchema, syllables: z.array(SyllableSchema).min(1) });
-export const LineSchema = z.object({ id: IdSchema, singerId: IdSchema, words: z.array(WordSchema).min(1) });
+export const LineSchema = z.object({
+  id: IdSchema,
+  singerId: IdSchema,
+  /**
+   * Backing vocals: sung over the lead lines, so timed in their own order (a separate track), and
+   * shown apart from the lead lines in the style's backing look. Left out for lead lines.
+   */
+  backing: z.literal(true).optional(),
+  words: z.array(WordSchema).min(1),
+});
 
 /** Anchored to line IDs rather than times, so overrides survive re-alignment. */
 export const PageOverrideSchema = z.discriminatedUnion('kind', [
@@ -60,7 +69,7 @@ export const PageOverrideSchema = z.discriminatedUnion('kind', [
 
 export const PagingSchema = z.object({
   mode: z.enum(['pageSwap', 'rolling']),
-  linesPerPage: z.union([z.literal(2), z.literal(3), z.literal(4)]),
+  linesPerPage: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   /** Force a new page after an instrumental gap at least this long. */
   breakOnGapMs: MsSchema,
   /** Show a page this long before its first syllable. */
@@ -70,8 +79,95 @@ export const PagingSchema = z.object({
   overrides: z.array(PageOverrideSchema),
 });
 
-// M3 turns this into a discriminated union with image and video backgrounds.
-export const BackgroundSchema = z.object({ kind: z.literal('color'), color: ColorSchema });
+export const FontSchema = z.object({
+  /** CSS family name: a font the app bundles ("Lyra …") or one installed on the computer. */
+  family: z.string().min(1),
+  weight: z.number().int().min(100).max(900),
+  /** Text size as a fraction of the frame height. */
+  size: z.number().min(0.02).max(0.3),
+});
+
+/** How backing-vocal lines look. Their colors are layered over their singer's. */
+export const BackingStyleSchema = z.object({
+  /** At the top of the frame, or just above the lead lines. */
+  position: z.enum(['top', 'aboveLead']),
+  /** Text size relative to the lead lines. */
+  scale: z.number().min(0.4).max(1.2),
+  italic: z.boolean(),
+  /** A soft glow in the sung color around the sung part. */
+  glow: z.boolean(),
+  colors: WipeColorsSchema.partial(),
+});
+
+/** The look of the lyrics. Projects keep their own copy, so a project renders the same anywhere. */
+export const StyleSchema = z.object({
+  /** The preset this style was made from (it may have been changed since). */
+  presetId: z.string(),
+  font: FontSchema,
+  /** Outline thickness as a fraction of the text size. */
+  outline: z.number().min(0).max(0.4),
+  /** Distance between baselines as a multiple of the text size. */
+  lineSpacing: z.number().min(1).max(3),
+  /** Space between the lines and the top or bottom edge, as a fraction of the frame height. */
+  margin: z.number().min(0).max(0.4),
+  /** Minimum free space left and right, as a fraction of the frame width. */
+  sideMargin: z.number().min(0).max(0.3),
+  /** Where the lead lines sit on the frame. */
+  position: z.enum(['bottom', 'center', 'top']),
+  /** Fade in and out of lines and pages. */
+  fadeMs: MsSchema.max(2000),
+  /** Each singer's colors default to these. */
+  colors: WipeColorsSchema,
+  /** How the highlight moves: through each syllable, across each word, or across the whole line. */
+  wipe: z.enum(['syllable', 'word', 'line']),
+  softEdge: z.boolean(),
+  /** Show the singer's name above a line where the singer changes (with more than one singer). */
+  singerNames: z.boolean(),
+  /** Title and artist at the start, before the first lines appear. */
+  titleCard: z.boolean(),
+  /** Dots counting down to the first syllable after a gap of at least afterGapMs. */
+  countdown: z.object({ enabled: z.boolean(), afterGapMs: MsSchema }),
+  backing: BackingStyleSchema,
+});
+
+/** A picture in the project folder. */
+export const ImageRefSchema = z.object({
+  /** POSIX path relative to the project folder. */
+  path: z.string().min(1),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+});
+
+export const VideoRefSchema = ImageRefSchema.extend({ durationMs: MsSchema });
+
+/** How much darker the background is drawn (0 = as is), so the lyrics stay readable. */
+const DimSchema = z.number().min(0).max(0.9);
+
+/** The built-in generated backgrounds. */
+export const GENERATED_PATTERNS = ['flow', 'aurora', 'bokeh', 'waves', 'stars'] as const;
+
+/** A background a shader draws as the song plays: light in two colors over the background color. */
+export const GeneratedSchema = z.object({
+  pattern: z.enum(GENERATED_PATTERNS),
+  /** The colors of its light; the first two singers' sung colors when left out. */
+  colors: z.tuple([ColorSchema, ColorSchema]).optional(),
+  /** How fast it moves: 1 is the pattern's own pace. */
+  speed: z.number().min(0.25).max(4),
+  /** Lights up as lines and syllables start, and calms down while nobody sings. */
+  followSinging: z.boolean(),
+});
+
+/**
+ * What is behind the lyrics. Pictures and videos fill the frame (cropped to fit); a video loops. A
+ * generated background is drawn over the color. `color` stays when another kind is chosen, so
+ * switching back restores it.
+ */
+export const BackgroundSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('color'), color: ColorSchema, dim: DimSchema }),
+  z.object({ kind: z.literal('image'), color: ColorSchema, dim: DimSchema, media: ImageRefSchema }),
+  z.object({ kind: z.literal('video'), color: ColorSchema, dim: DimSchema, media: VideoRefSchema }),
+  z.object({ kind: z.literal('generated'), color: ColorSchema, dim: DimSchema, generated: GeneratedSchema }),
+]);
 
 export const ProjectSchema = z
   .object({
@@ -85,11 +181,12 @@ export const ProjectSchema = z
     singers: z.array(SingerSchema).min(1),
     lines: z.array(LineSchema),
     paging: PagingSchema,
-    themeId: IdSchema,
+    style: StyleSchema,
     background: BackgroundSchema,
   })
   .superRefine((p, ctx) => {
     const singers = new Set(p.singers.map((s) => s.id));
+
     p.lines.forEach((line, i) => {
       if (!singers.has(line.singerId)) {
         ctx.addIssue({ code: 'custom', path: ['lines', i, 'singerId'], message: `unknown singer ${line.singerId}` });
@@ -108,5 +205,12 @@ export type Line = z.infer<typeof LineSchema>;
 export type PageOverride = z.infer<typeof PageOverrideSchema>;
 export type Paging = z.infer<typeof PagingSchema>;
 export type PagingSettings = Omit<Paging, 'overrides'>;
+export type Font = z.infer<typeof FontSchema>;
+export type BackingStyle = z.infer<typeof BackingStyleSchema>;
+export type Style = z.infer<typeof StyleSchema>;
+export type ImageRef = z.infer<typeof ImageRefSchema>;
+export type VideoRef = z.infer<typeof VideoRefSchema>;
+export type Generated = z.infer<typeof GeneratedSchema>;
+export type GeneratedPattern = Generated['pattern'];
 export type Background = z.infer<typeof BackgroundSchema>;
 export type Project = z.infer<typeof ProjectSchema>;

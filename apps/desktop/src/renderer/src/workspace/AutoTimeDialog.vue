@@ -22,15 +22,18 @@ const lineTarget = computed(() => linesOfSelection(project.doc!.lines, tapping.s
 const lineCount = computed(() => project.doc!.lines.filter((l) => l.words.some((w) => w.syllables.some((s) => lineTarget.value.has(s.id)))).length);
 const segments = computed(() => auto.plan(target.value === 'lines' ? lineTarget.value : 'untimed'));
 const count = computed(() => segments.value.reduce((n, s) => n + s.units.filter((u) => u.apply).length, 0));
+const hasBacking = computed(() => project.doc!.lines.some((l) => l.backing));
 const canRun = computed(() => count.value > 0 && !auto.running && auto.download === null && auto.model?.installed === true);
 
 const description = computed(() => {
   if (count.value === 0) return target.value === 'lines' ? 'Select a syllable in each line to time.' : 'Every syllable is timed already.';
+
   const [first] = segments.value;
   const where =
     segments.value.length === 1
       ? `between ${formatDuration(first!.fromMs, true)} and ${formatDuration(first!.toMs, true)}`
       : `in ${segments.value.length} parts`;
+
   return `Times ${count.value} syllables ${where}. The timed syllables around them stay as they are.`;
 });
 
@@ -39,6 +42,7 @@ function open(): void {
     auto.summary = null;
     auto.error = null;
   }
+
   target.value = tapping.selectedIds.size > 0 ? 'lines' : 'untimed';
   source.value = project.doc!.audio.vocals ? 'vocals' : 'original';
   dialog.value?.showModal();
@@ -61,6 +65,7 @@ defineExpose({ open });
       </label>
     </div>
     <p class="hint" data-testid="auto-time-range">{{ description }}</p>
+    <p v-if="hasBacking" class="hint">Backing vocals aren’t timed automatically; tap them.</p>
     <AutoTimeOptions v-model:source="source" />
     <AutoTimeStatus class="status" />
     <footer>

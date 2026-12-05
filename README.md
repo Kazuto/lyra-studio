@@ -8,8 +8,7 @@ It is inspired by Karafun Studio and KaddaOKTools. KaddaOKTools times the lyrics
 leaves the rendering to Windows-only programs; Lyra Studio renders the video itself,
 so it runs on every platform.
 
-Lyra Studio is in early development. Next up are vocal separation and an automatic
-first draft of the timing, then themes and backgrounds, `.kbp` import and export, and
+Lyra Studio is in early development. Next up are `.kbp` import and export, and
 installers. [docs/design.md](docs/design.md) describes the plan and the architecture.
 
 ## Features
@@ -18,7 +17,14 @@ installers. [docs/design.md](docs/design.md) describes the plan and the architec
   `project.json`. Changes are saved as you go, with undo and redo.
 - **Lyrics:** paste the lyrics and Lyra Studio splits the words into syllables
   (English and German). Click between letters to split or join; write `beau/ti/ful`
-  to force a split. Editing the lyrics later keeps the timing of unchanged words.
+  to force a split. A line `[Mira]` names the singer of the lines below it, and a line
+  in parentheses, `(ooh ooh)`, is backing vocals. Editing the lyrics later keeps the
+  timing of unchanged words.
+- **Automatic timing:** add the vocal and instrumental stems you made (for example
+  with Ultimate Vocal Remover), and a speech recognition model times every syllable
+  for a first draft, on your computer. The model downloads on first use (English or
+  German). Syllables it is unsure of are flagged so you can check them, and selected
+  lines can be timed again at any point.
 - **Tap timing:** play the song at 100, 75, 50 or 25 % speed without changing its
   pitch and press → as each syllable starts and ↓ where one ends before a pause.
   Tapping starts at the selected syllable with a 2 s lead-in; click a syllable
@@ -27,6 +33,22 @@ installers. [docs/design.md](docs/design.md) describes the plan and the architec
 - **Timeline:** the waveform with every timed syllable. Drag an edge, or a whole
   syllable to slide it between its neighbours (Alt keeps the neighbours in place,
   Shift turns off snapping). Shift+click selects a range; Delete clears its timing.
+  Backing vocals have a lane of their own, and the Screen lane shows when each page
+  is on screen: drag its ends to show or clear a page earlier or later.
+- **Singers and backing vocals:** each singer gets colors of their own, and their
+  name can show above their lines. Backing vocals are timed on their own, as they are
+  sung over the lead, and show at the top or just above the lead lines, smaller and
+  in italics.
+- **Pages:** 1 to 4 lines on screen, swapped a page at a time or rolling line by
+  line. Pages break on their own after long gaps; start a new page at any line.
+- **Style:** presets (Classic, Lantern, Neon and Paper) and presets of your own;
+  bundled fonts or the ones installed on your computer; colors, outline and spacing;
+  a wipe by syllable, word or line, with an optional soft edge; a title card and
+  countdown dots before the singing starts.
+- **Backgrounds:** a color, a picture, a looping video, or a generated pattern (flow,
+  aurora, bokeh, waves or stars) that lights up as lines and syllables are sung, so
+  the video shows the singing even without vocals. Dim it as much as you like so the
+  lyrics stay readable.
 - **Preview:** the video as it will look, while you edit and while you tap.
 - **Export:** MP4 (H.264 and AAC) at 720p or 1080p and 25, 30 or 60 fps, drawn by
   the same code as the preview.
@@ -48,6 +70,7 @@ pnpm dev                        # the app with hot reload
 | `apps/desktop`          | The Electron app (Vue 3 and Pinia)                                   |
 | `packages/core`         | Project model, undo, timing, tapping, paging, syllables; no UI       |
 | `packages/render`       | Layout and drawing of the video frames, shared by preview and export |
+| `packages/ml`           | Alignment of the lyrics to the vocals with a speech model            |
 | `spikes/ml-feasibility` | The stem separation and alignment spike, its own workspace           |
 | `docs/design.md`        | Scope, architecture and decisions                                    |
 
@@ -76,5 +99,6 @@ the release.
 
 ## License
 
-GPL-3.0-or-later. The app bundles ffmpeg (GPL build), Rubber Band (GPL) and
-Noto Sans (SIL Open Font License).
+GPL-3.0-or-later. The app bundles ffmpeg (GPL build), Rubber Band (GPL) and the
+fonts Noto Sans, Inter, Montserrat, Nunito, Oswald and Playfair Display (SIL Open
+Font License).

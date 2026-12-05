@@ -14,12 +14,14 @@ function setup(saveImpl?: (text: string) => Promise<void>) {
     save: saveImpl ?? (async (text) => void saved.push(text)),
     onState: (s) => states.push(s),
   });
+
   return { saver, saved, states, edit: (v: string) => ((doc = v), saver.changed()) };
 }
 
 describe('autosave', () => {
   test('debounces: a burst of edits saves once, 1.5 s after the last', async () => {
     const { saved, edit } = setup();
+
     edit('v1');
     await vi.advanceTimersByTimeAsync(1000);
     edit('v2');
@@ -31,6 +33,7 @@ describe('autosave', () => {
 
   test('flush saves immediately, and only when something changed', async () => {
     const { saver, saved, edit } = setup();
+
     await saver.flush();
     expect(saved).toEqual([]);
     edit('v1');
@@ -50,10 +53,12 @@ describe('autosave', () => {
       saved.push(text);
       active--;
     });
+
     edit('v1');
     await vi.advanceTimersByTimeAsync(1500); // save of v1 starts
     edit('v2');
     const flushed = saver.flush(); // must wait for v1, then save v2
+
     await vi.advanceTimersByTimeAsync(3000);
     await flushed;
     expect(saved).toEqual(['v1', 'v2']);
@@ -65,8 +70,10 @@ describe('autosave', () => {
     const saved: string[] = [];
     const { saver, states, edit } = setup(async (text) => {
       if (fail) throw new Error('disk full');
+
       saved.push(text);
     });
+
     edit('v1');
     await saver.flush();
     expect(states.at(-1)).toBe('error');

@@ -6,8 +6,10 @@ import { handleProtocols, registerSchemes } from './protocols';
 import { createEditorWindow, initWindowLifecycle, isTrustedOrigin } from './windows';
 
 app.setName(PRODUCT_NAME);
+
 // Lets e2e runs keep settings away from the user's real profile.
 if (process.env['LYRA_USER_DATA']) app.setPath('userData', process.env['LYRA_USER_DATA']);
+
 registerSchemes();
 initWindowLifecycle();
 

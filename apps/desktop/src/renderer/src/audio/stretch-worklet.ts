@@ -36,9 +36,11 @@ class Stretcher {
       O.RubberBandOptionThreadingNever |
       O.RubberBandOptionChannelsTogether |
       (engine === 'finer' ? O.RubberBandOptionEngineFiner : O.RubberBandOptionEngineFaster);
+
     this.#state = rb.rubberband_new(sampleRate, 2, options, 1, 1);
     rb.rubberband_set_max_process_size(this.#state, MAX_BLOCK);
     const alloc = () => rb.malloc(MAX_BLOCK * 4);
+
     this.#inBufs = [alloc(), alloc()];
     this.#outBufs = [alloc(), alloc()];
     this.#inPtrs = rb.malloc(8);
@@ -50,6 +52,7 @@ class Stretcher {
   /** Starts a new stream at `rate` (0 < rate < 1). */
   reset(rate: number): void {
     const rb = this.#rb;
+
     rb.rubberband_reset(this.#state);
     rb.rubberband_set_time_ratio(this.#state, 1 / rate);
     this.#padLeft = rb.rubberband_get_preferred_start_pad(this.#state);
@@ -61,20 +64,26 @@ class Stretcher {
     const rb = this.#rb;
     let written = 0;
     let starved = 0;
+
     while (written < n) {
       const available = rb.rubberband_available(this.#state);
+
       if (available <= 0) {
         // Never block the audio thread: give up on this quantum (silence) if no output comes.
         if (++starved > 64) break;
+
         this.#feed(read);
         continue;
       }
+
       const want = Math.min(available, MAX_BLOCK, this.#discardLeft > 0 ? this.#discardLeft : n - written);
       const got = rb.rubberband_retrieve(this.#state, this.#outPtrs, want);
+
       if (this.#discardLeft > 0) {
         this.#discardLeft -= got;
         continue;
       }
+
       outL.set(rb.memReadF32(this.#outBufs[0], got), written);
       outR.set(rb.memReadF32(this.#outBufs[1], got), written);
       written += got;
@@ -88,8 +97,11 @@ class Stretcher {
     const l = new Float32Array(frames);
     const r = new Float32Array(frames);
     const pad = Math.min(this.#padLeft, frames);
+
     this.#padLeft -= pad;
+
     if (pad < frames) read(l.subarray(pad), r.subarray(pad));
+
     rb.memWrite(this.#inBufs[0], l);
     rb.memWrite(this.#inBufs[1], r);
     rb.rubberband_process(this.#state, this.#inPtrs, frames, 0);
@@ -120,7 +132,9 @@ class Player extends AudioWorkletProcessor {
       .then((module) => RubberBandInterface.initialize(module))
       .then((rb) => {
         this.#rb = rb;
+
         if (this.#rate < 1) this.#restart(this.#songFrame);
+
         this.#post({ type: 'ready' });
       })
       .catch((error: unknown) => this.#post({ type: 'error', message: `Rubber Band failed to load: ${String(error)}` }));
@@ -160,6 +174,7 @@ class Player extends AudioWorkletProcessor {
         this.#restart(this.#songFrame);
         break;
     }
+
     this.#reportNow = true;
     this.#post({ type: 'ack', command: c.type });
   }
@@ -168,6 +183,7 @@ class Player extends AudioWorkletProcessor {
     this.#startFrame = Math.max(0, Math.min(Math.round(frame), this.#left.length));
     this.#feedFrame = this.#startFrame;
     this.#emitted = 0;
+
     if (this.#rate < 1 && this.#rb) {
       this.#stretcher ??= new Stretcher(this.#rb, sampleRate, this.#engine);
       this.#stretcher.reset(this.#rate);
@@ -177,6 +193,7 @@ class Player extends AudioWorkletProcessor {
   #read = (l: Float32Array, r: Float32Array): void => {
     const from = Math.min(this.#feedFrame, this.#left.length);
     const to = Math.min(from + l.length, this.#left.length);
+
     l.set(this.#left.subarray(from, to));
     r.set(this.#right.subarray(from, to));
     this.#feedFrame += l.length;
@@ -184,18 +201,22 @@ class Player extends AudioWorkletProcessor {
 
   process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     const [outL, outR] = outputs[0] as [Float32Array, Float32Array];
+
     if (this.#playing && this.#songFrame >= this.#left.length) {
       this.#playing = false;
       this.#restart(this.#left.length);
       this.#reportNow = true;
       this.#post({ type: 'ended' });
     }
+
     // Report before rendering: `currentTime` is this quantum's start, which is where #songFrame is.
     if (this.#reportNow || this.#quanta % REPORT_EVERY === 0) {
       this.#report();
       this.#reportNow = false;
     }
+
     this.#quanta++;
+
     if (this.#playing) {
       if (this.#rate === 1) {
         this.#read(outL, outR);
@@ -206,6 +227,7 @@ class Player extends AudioWorkletProcessor {
       }
       // Stretching before Rubber Band has loaded: stay silent and hold position.
     }
+
     return true;
   }
 

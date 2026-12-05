@@ -19,24 +19,43 @@ export async function launch(env: Record<string, string> = {}): Promise<Launched
     cwd: appDir,
     // Ubuntu 24.04 runners restrict unprivileged user namespaces, which the Chromium sandbox needs.
     args: [...(process.env['CI'] ? ['--no-sandbox'] : []), join(appDir, 'out/main/index.js')],
-    env: { ...process.env, LYRA_TEST: '1', LYRA_USER_DATA: await tempDir(), LYRA_PROJECTS_DIR: projects, ...env } as Record<string, string>,
+    env: {
+      ...process.env,
+      LYRA_TEST: '1',
+      LYRA_USER_DATA: await tempDir(),
+      LYRA_PROJECTS_DIR: projects,
+      ...env,
+    } as Record<string, string>,
   });
   const page = await app.firstWindow();
+
   await page.waitForLoadState('domcontentloaded');
+
   return { app, page, projects };
 }
 
 /** Makes the next native save/open dialog return `path` without showing anything (see `dialogDefaults`). */
 /** Answers the next file dialogs: `save`, `open` (files), `folder` (folder pickers; `open` without one). */
-export async function stubDialogs(app: ElectronApplication, paths: { save?: string; open?: string; folder?: string }): Promise<void> {
+export async function stubDialogs(
+  app: ElectronApplication,
+  paths: { save?: string; open?: string; folder?: string },
+): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
     const g = globalThis as { dialogDefaults?: (string | undefined)[] };
-    const record = (args: unknown[]) => (g.dialogDefaults ??= []).push((args.at(-1) as { defaultPath?: string }).defaultPath);
-    if (p.save) dialog.showSaveDialog = (async (...args: unknown[]) => (record(args), { canceled: false, filePath: p.save })) as typeof dialog.showSaveDialog;
+    const record = (args: unknown[]) =>
+      (g.dialogDefaults ??= []).push((args.at(-1) as { defaultPath?: string }).defaultPath);
+
+    if (p.save)
+      dialog.showSaveDialog = (async (...args: unknown[]) => (
+        record(args),
+        { canceled: false, filePath: p.save }
+      )) as typeof dialog.showSaveDialog;
+
     if (p.open || p.folder) {
       dialog.showOpenDialog = (async (...args: unknown[]) => {
         record(args);
         const folders = (args.at(-1) as { properties?: string[] }).properties?.includes('openDirectory');
+
         return { canceled: false, filePaths: [(folders ? p.folder : undefined) ?? p.open] };
       }) as typeof dialog.showOpenDialog;
     }
@@ -55,16 +74,28 @@ export function tempDir(): Promise<string> {
 /** Path of the bundled ffmpeg or ffprobe (see scripts/fetch-ffmpeg.mjs). */
 export function ffmpegBin(tool: 'ffmpeg' | 'ffprobe'): string {
   const exe = process.platform === 'win32' ? `${tool}.exe` : tool;
+
   return join(appDir, 'resources/bin', `${process.platform}-${process.arch}`, exe);
 }
 
 /** A stereo test tone, encoded by the bundled ffmpeg. */
 export function makeTone(path: string, seconds: number, tags: Record<string, string> = {}): void {
   execFileSync(ffmpegBin('ffmpeg'), [
-    '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
-    '-f', 'lavfi', '-i', `sine=frequency=440:duration=${seconds}:sample_rate=44100`,
+    '-nostdin',
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    `sine=frequency=440:duration=${seconds}:sample_rate=44100`,
     ...Object.entries(tags).flatMap(([key, value]) => ['-metadata', `${key}=${value}`]),
-    '-ac', '2', '-b:a', '192k', path,
+    '-ac',
+    '2',
+    '-b:a',
+    '192k',
+    path,
   ]);
 }
 
@@ -72,15 +103,20 @@ export function makeTone(path: string, seconds: number, tags: Record<string, str
  * New project with `song`, titled `name` and kept in `dir`, on the wizard's song step. Returns the
  * folder it gets once that step is left.
  */
-export async function newProject({ app, page }: LaunchedApp, o: { dir: string; name: string; song: string }): Promise<string> {
+export async function newProject(
+  { app, page }: LaunchedApp,
+  o: { dir: string; name: string; song: string },
+): Promise<string> {
   await stubDialogs(app, { open: o.song, folder: o.dir });
   await page.getByRole('button', { name: 'New project…' }).click();
   await page.getByRole('button', { name: 'Import song…' }).click();
   await expect(page.getByTestId('song-info')).toBeVisible();
   await page.getByLabel('Title').fill(o.name);
   const saveTo = page.getByRole('button', { name: 'Save to' });
+
   await saveTo.click();
   await expect(saveTo).toContainText(basename(o.dir));
+
   return join(o.dir, `${o.name}.lyra`);
 }
 
@@ -91,17 +127,21 @@ export async function setupProject(
 ): Promise<string> {
   const { page } = launched;
   let song = o.song;
+
   if (!song) {
     song = join(o.dir, 'tone.mp3');
     makeTone(song, o.seconds ?? 20);
   }
+
   const folder = await newProject(launched, { dir: o.dir, name: o.name ?? 'Song', song });
+
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Lyrics').fill(o.lyrics);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Open in editor' }).click();
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
+
   return folder;
 }
 
@@ -110,7 +150,11 @@ export interface SavedSyllable {
   start: number | null;
   end: number | null;
 }
-type SavedDoc = { lines: { words: { syllables: SavedSyllable[] }[] }[] };
+type SavedDoc = {
+  lines: { words: { syllables: SavedSyllable[] }[] }[];
+  paging: { mode: string };
+  style: { font: { family: string } };
+};
 const syllablesOf = (doc: SavedDoc) => doc.lines.flatMap((l) => l.words.flatMap((w) => w.syllables));
 
 /** The syllables of the project as saved on disk, in singing order. */
@@ -123,32 +167,39 @@ export type Timing = (line: number, k: number) => [number, number];
 
 /**
  * Closes the app, times every syllable and reopens the project. A number times all syllables back
- * to back, that many ms each, from 1 s.
+ * to back, that many ms each, from 1 s. `edit` can change the saved project further.
  */
 export async function retimeAndReopen(
   launched: LaunchedApp,
   folder: string,
   timing: number | Timing,
   env: Record<string, string> = {},
+  edit: (doc: SavedDoc) => void = () => {},
 ): Promise<LaunchedApp> {
   await launched.app.close();
   const file = join(folder, 'project.json');
   const doc = JSON.parse(await readFile(file, 'utf8')) as SavedDoc;
   let i = 0;
+
   doc.lines.forEach((line, l) => {
     let k = 0;
+
     for (const s of line.words.flatMap((w) => w.syllables)) {
-      [s.start, s.end] = typeof timing === 'number' ? [1000 + i * timing, 1000 + (i + 1) * timing] : timing(l, k);
+      [s.start, s.end] =
+        typeof timing === 'number' ? [1000 + i * timing, 1000 + (i + 1) * timing] : timing(l, k);
       i++;
       k++;
     }
   });
+  edit(doc);
   await writeFile(file, `${JSON.stringify(doc, null, 2)}\n`);
   const again = await launch(env);
+
   await stubDialogs(again.app, { open: folder });
   await again.page.getByRole('button', { name: 'Open project…' }).click();
   await expect(again.page.getByTestId('timeline')).toBeVisible();
   // Until the audio is loaded the duration is 0, so seeks would clamp to the start.
   await expect(again.page.getByRole('button', { name: 'Play' })).toBeEnabled();
+
   return again;
 }

@@ -12,15 +12,19 @@ export interface StereoPcm {
 /** Fetches interleaved stereo Float32 PCM (the main-process cache format) as two channels. */
 export async function fetchPcm(url: string): Promise<StereoPcm> {
   const response = await fetch(url);
+
   if (!response.ok) throw new Error(`Could not load audio (${response.status})`);
+
   const interleaved = new Float32Array(await response.arrayBuffer());
   const frames = interleaved.length / 2;
   const left = new Float32Array(frames);
   const right = new Float32Array(frames);
+
   for (let i = 0, j = 0; i < frames; i++, j += 2) {
     left[i] = interleaved[j]!;
     right[i] = interleaved[j + 1]!;
   }
+
   return { left, right };
 }
 
@@ -36,6 +40,7 @@ export class AudioEngine {
       fetch(wasmUrl).then((r) => r.arrayBuffer()),
       ctx.audioWorklet.addModule(workletUrl),
     ]);
+
     return new AudioEngine(ctx, wasm);
   }
 
@@ -46,7 +51,9 @@ export class AudioEngine {
       outputChannelCount: [2],
       processorOptions: { wasm: this.wasm, engine },
     });
+
     node.connect(this.ctx.destination);
+
     return new Player(this.ctx, node);
   }
 }
@@ -77,6 +84,7 @@ export class Player {
   async load(pcm: StereoPcm): Promise<void> {
     const frames = pcm.left.length;
     const loaded = this.#waitFor((r) => r.type === 'loaded');
+
     this.clock.reset();
     this.#send({ type: 'load', left: pcm.left, right: pcm.right }, [pcm.left.buffer, pcm.right.buffer]);
     await loaded;
@@ -86,7 +94,9 @@ export class Player {
   /** Resolves once the worklet has taken the command (before any audio of it is rendered). */
   play(fromMs: number): Promise<void> {
     const started = this.#waitFor((r) => r.type === 'ack' && r.command === 'play');
+
     this.#send({ type: 'play', frame: msToFrame(fromMs) });
+
     return started;
   }
 
@@ -109,10 +119,13 @@ export class Player {
   /** The AudioContext time audible at a performance.now()-based timestamp (e.g. an event's). */
   contextTimeAt(performanceTime: number): number {
     if (!(this.ctx instanceof AudioContext)) return this.ctx.currentTime;
+
     const ts = this.ctx.getOutputTimestamp();
+
     if (ts.contextTime !== undefined && ts.performanceTime) {
       return ts.contextTime + (performanceTime - ts.performanceTime) / 1000;
     }
+
     // No output timestamp yet (nothing played): estimate from the render clock and latencies.
     return this.ctx.currentTime - this.ctx.baseLatency - this.ctx.outputLatency + (performanceTime - performance.now()) / 1000;
   }
@@ -135,9 +148,12 @@ export class Player {
     if (r.type === 'clock') this.clock.push(r);
     else if (r.type === 'ended') this.onEnded?.();
     else if (r.type === 'error') this.onError?.(r.message);
+
     this.#waiters = this.#waiters.filter((w) => {
       if (!w.match(r)) return true;
+
       w.resolve();
+
       return false;
     });
   }

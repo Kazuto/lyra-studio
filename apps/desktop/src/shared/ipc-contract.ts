@@ -1,5 +1,5 @@
 // The typed API the preload exposes to the renderer as `window.lyra`, and the channels behind it.
-import type { MediaRef } from '@lyra/core';
+import type { ImageRef, MediaRef, NamedPreset, Preset, VideoRef } from '@lyra/core';
 import type { SegmentResult } from '@lyra/ml';
 import type { ExportOptions, ExportProgress, ExportResult } from './export-job';
 import type { AlignSegmentRequest, MlProgressPhase } from './ml-protocol';
@@ -17,6 +17,8 @@ export const IPC = {
   audioLoad: 'lyra:audio:load',
   audioOverview: 'lyra:audio:overview',
   audioImportStem: 'lyra:audio:import-stem',
+  backgroundImport: 'lyra:background:import',
+  backgroundPreview: 'lyra:background:preview',
   mlStatus: 'lyra:ml:status',
   mlModels: 'lyra:ml:models',
   mlDownload: 'lyra:ml:download',
@@ -31,6 +33,9 @@ export const IPC = {
   mlSaveFlags: 'lyra:ml:save-flags',
   settingsGet: 'lyra:settings:get',
   settingsUpdate: 'lyra:settings:update',
+  presetsList: 'lyra:presets:list',
+  presetsSave: 'lyra:presets:save',
+  presetsRemove: 'lyra:presets:remove',
   beforeClose: 'lyra:window:before-close',
   readyToClose: 'lyra:window:ready-to-close',
   exportStart: 'lyra:export:start',
@@ -126,7 +131,8 @@ export interface AlignProgress {
   total: number;
 }
 
-export type AlignResult = { ok: true; segments: SegmentResult[] } | { ok: false; cancelled: boolean; error: string };
+export type AlignResult =
+  { ok: true; segments: SegmentResult[] } | { ok: false; cancelled: boolean; error: string };
 
 /** Separated tracks of the song, made with a tool such as Ultimate Vocal Remover. */
 export type StemKind = 'vocals' | 'instrumental';
@@ -142,6 +148,9 @@ export interface LoadedAudio {
   /** Title and artist from the file's tags, where it has them. */
   tags: { title?: string; artist?: string };
 }
+
+/** A picture or video copied into the project to show behind the lyrics. */
+export type ImportedBackground = { kind: 'image'; media: ImageRef } | { kind: 'video'; media: VideoRef };
 
 export interface LyraApi {
   readonly productName: string;
@@ -174,6 +183,15 @@ export interface LyraApi {
     /** A thumbnail waveform of a file in the project: levels 0–1, loudest = 1. */
     overview(path: string): Promise<number[]>;
   };
+  readonly background: {
+    /** Asks for a picture or a video, copies it into media/ and reads its size and length. Null if cancelled. */
+    import(kind: ImportedBackground['kind']): Promise<ImportedBackground | null>;
+    /**
+     * A lyra-media:// URL to show a background file of the project in the preview: the picture, or
+     * a smaller copy of the video, made in cache/ the first time (which can take a while).
+     */
+    preview(kind: ImportedBackground['kind'], path: string): Promise<string>;
+  };
   readonly ml: {
     /** Starts the ML worker if needed and reports its onnxruntime version. */
     status(): Promise<{ ortVersion: string }>;
@@ -195,6 +213,14 @@ export interface LyraApi {
   readonly settings: {
     get(): Promise<AppSettings>;
     update(patch: Partial<AppSettings>): Promise<AppSettings>;
+  };
+  /** The user's own style presets (the built-in ones come with @lyra/core). */
+  readonly presets: {
+    /** By name. */
+    list(): Promise<NamedPreset[]>;
+    /** Saves a preset under its name, replacing the one with that name if there is one. */
+    save(preset: Preset): Promise<NamedPreset>;
+    remove(id: string): Promise<void>;
   };
   readonly export: {
     /**

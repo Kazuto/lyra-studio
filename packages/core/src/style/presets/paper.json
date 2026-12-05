@@ -1,0 +1,31 @@
+{
+  "name": "Paper",
+  "style": {
+    "font": { "family": "Lyra Playfair Display", "weight": 700, "size": 0.07 },
+    "outline": 0.04,
+    "lineSpacing": 1.5,
+    "margin": 0.12,
+    "sideMargin": 0.06,
+    "position": "bottom",
+    "fadeMs": 300,
+    "colors": {
+      "unsungFill": "#2b2620",
+      "unsungOutline": "#f6f0e4",
+      "sungFill": "#c2410c",
+      "sungOutline": "#f6f0e4"
+    },
+    "wipe": "word",
+    "softEdge": false,
+    "singerNames": true,
+    "titleCard": true,
+    "countdown": { "enabled": true, "afterGapMs": 4000 },
+    "backing": {
+      "position": "top",
+      "scale": 0.75,
+      "italic": true,
+      "glow": false,
+      "colors": { "unsungFill": "#6b6255", "sungFill": "#9a3412" }
+    }
+  },
+  "background": { "color": "#f3ecdf", "dim": 0 }
+}

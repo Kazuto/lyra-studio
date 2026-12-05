@@ -31,32 +31,43 @@ const TARGETS = {
 const arg = process.argv.indexOf('--target');
 const target = arg > 0 ? process.argv[arg + 1] : `${process.platform}-${process.arch}`;
 const spec = TARGETS[target];
+
 if (!spec) {
   console.error(`No pinned ffmpeg build for ${target} yet. Known targets: ${Object.keys(TARGETS).join(', ')}`);
   process.exit(1);
 }
 
 const dest = join(root, 'apps/desktop/resources/bin', target);
+
 if (spec.binaries.every((b) => existsSync(join(dest, b)))) {
   console.log(`ffmpeg for ${target} already present in ${dest}`);
   process.exit(0);
 }
 
 const work = await mkdtemp(join(tmpdir(), 'lyra-ffmpeg-'));
+
 try {
   const archive = join(work, spec.url.split('/').pop());
+
   console.log(`downloading ${spec.url}`);
   const res = await fetch(spec.url);
+
   if (!res.ok) throw new Error(`download failed: ${res.status} ${res.statusText}`);
+
   await writeFile(archive, Buffer.from(await res.arrayBuffer()));
 
   const hash = createHash('sha256');
+
   for await (const chunk of createReadStream(archive)) hash.update(chunk);
+
   const actual = hash.digest('hex');
+
   if (actual !== spec.sha256) throw new Error(`checksum mismatch for ${archive}: ${actual}`);
 
   const out = join(work, 'x');
+
   await mkdir(out);
+
   if (archive.endsWith('.zip')) {
     try {
       execFileSync('unzip', ['-q', archive, '-d', out]);
@@ -66,12 +77,16 @@ try {
   } else {
     execFileSync('tar', ['-xJf', archive, '-C', out]);
   }
+
   const [top] = await readdir(out);
+
   await mkdir(dest, { recursive: true });
+
   for (const b of spec.binaries) {
     await copyFile(join(out, top, 'bin', b), join(dest, b));
     await chmod(join(dest, b), 0o755);
   }
+
   await copyFile(join(out, top, 'LICENSE.txt'), join(dest, 'LICENSE-ffmpeg.txt'));
   await writeFile(join(dest, 'SOURCE.json'), `${JSON.stringify({ url: spec.url, sha256: spec.sha256 }, null, 2)}\n`);
   console.log(`installed ${spec.binaries.join(', ')} into ${dest}`);

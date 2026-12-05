@@ -1,43 +1,78 @@
 import { describe, expect, test } from 'vitest';
-import { produce } from 'immer';
-import { counterIdGen, createProject, parseLyrics, syllableSequence, type Project } from '@lyra/core';
-import { CLASSIC_THEME, frameKey, frameState, layoutOverlay, wipeX, type TextMeasurer } from '../src';
+import { produce, type Draft } from 'immer';
+import {
+  counterIdGen,
+  createProject,
+  defaultStyle,
+  hueOf,
+  parseLyrics,
+  syllableSequence,
+  turnColors,
+  type Project,
+} from '@lyra/core';
+import {
+  BUNDLED_FONTS,
+  cssFamily,
+  frameKey,
+  frameState,
+  layoutOverlay,
+  NAME_BASELINE_EM,
+  namedLineSpacing,
+  overlayFonts,
+  wipeX,
+  type TextMeasurer,
+} from '../src';
 
 /** Every character is half the font size wide. */
-const fake: TextMeasurer = { measure: (text, font) => text.length * 0.5 * Number(/([\d.]+)px/.exec(font)![1]) };
+const fake: TextMeasurer = {
+  measure: (text, font) => text.length * 0.5 * Number(/([\d.]+)px/.exec(font)![1]),
+};
 const SIZE = { width: 1920, height: 1080 };
+const STYLE = defaultStyle();
+const BASE_PX = STYLE.font.size * 1080;
 
-function project(text: string): Project {
-  const { lines, overrides } = parseLyrics(text, { language: 'en', idGen: counterIdGen() });
+/**
+ * A page-swap project from lyrics. Syllables are 400 ms each, back to back from `start`, except a
+ * 1 s gap after the first syllable.
+ */
+function project(text: string, edit: (d: Draft<Project>) => void = () => {}, start = 3000): Project {
+  const { lines, overrides, singers } = parseLyrics(text, { language: 'en', idGen: counterIdGen() });
   const p = createProject({ title: 'T' });
-  // Syllables 400 ms each, back to back from 3000 ms, except a 1 s gap after the first word.
-  return produce({ ...p, lines, paging: { ...p.paging, overrides } }, (d) => {
-    let t = 3000;
-    syllableSequence(d.lines).forEach((r, i) => {
-      if (i === 1) t += 1000;
-      r.syllable.start = t;
-      r.syllable.end = t + 400;
-      t += 400;
-    });
-  });
+
+  return produce(
+    { ...p, lines, singers, paging: { ...p.paging, mode: 'pageSwap' as const, overrides } },
+    (d) => {
+      let t = start;
+
+      syllableSequence(d.lines).forEach((r, i) => {
+        if (i === 1) t += 1000;
+
+        r.syllable.start = t;
+        r.syllable.end = t + 400;
+        t += 400;
+      });
+      edit(d);
+    },
+  );
 }
+
+const layoutOf = (p: Project) => layoutOverlay(p, SIZE, fake);
 
 describe('layout', () => {
   const p = project('hel/lo world\nsec/ond line');
-  const layout = layoutOverlay(p, CLASSIC_THEME, SIZE, fake);
-  const [l1, l2] = layout.pages[0]!.lines;
+  const [l1, l2] = layoutOf(p).lines;
 
   test('centered lines in fixed slots above the bottom margin', () => {
-    const px = CLASSIC_THEME.fontSize * 1080;
-    expect(l1!.width).toBeCloseTo(11 * 0.5 * px);
+    expect(l1!.width).toBeCloseTo(11 * 0.5 * BASE_PX);
     expect(l1!.x).toBeCloseTo((1920 - l1!.width) / 2);
-    expect(l2!.baseline).toBeCloseTo(1080 * (1 - CLASSIC_THEME.bottomMargin));
-    expect(l2!.baseline - l1!.baseline).toBeCloseTo(CLASSIC_THEME.lineSpacing * px);
+    expect(l2!.baseline).toBeCloseTo(1080 * (1 - STYLE.margin));
+    expect(l2!.baseline - l1!.baseline).toBeCloseTo(STYLE.lineSpacing * BASE_PX);
   });
 
-  test('syllable boxes come from prefix widths and skip the space between words', () => {
+  test('syllables come from prefix widths and skip the space between words', () => {
     const unit = 0.5 * l1!.fontPx;
-    expect(l1!.syllables.map((s) => [s.x0 / unit, s.x1 / unit])).toEqual([
+
+    expect(l1!.segments.map((s) => [s.x0 / unit, s.x1 / unit])).toEqual([
       [0, 3],
       [3, 5],
       [6, 11],
@@ -45,27 +80,88 @@ describe('layout', () => {
   });
 
   test('a line wider than the frame shrinks to fit', () => {
-    const wide = layoutOverlay(project('x'.repeat(80)), CLASSIC_THEME, SIZE, fake).pages[0]!.lines[0]!;
-    expect(wide.width).toBeCloseTo(1920 * (1 - 2 * CLASSIC_THEME.sideMargin));
-    expect(wide.fontPx).toBeLessThan(CLASSIC_THEME.fontSize * 1080);
+    const wide = layoutOf(project('x'.repeat(80))).lines[0]!;
+
+    expect(wide.width).toBeCloseTo(1920 * (1 - 2 * STYLE.sideMargin));
+    expect(wide.fontPx).toBeLessThan(BASE_PX);
   });
 
-  test('singer colors override the theme', () => {
-    const q = produce(p, (d) => {
-      d.singers[0]!.colors = { sungFill: '#ff0000' };
+  test("a singer's colors go over the style's, turned to the hue of their own sung color", () => {
+    const colors = layoutOf(
+      produce(p, (d) => {
+        d.singers[0]!.colors = { sungFill: '#ff0000' };
+      }),
+    ).lines[0]!.colors;
+
+    expect(colors).toEqual({
+      ...turnColors(STYLE.colors, hueOf('#ff0000')! - hueOf(STYLE.colors.sungFill)!),
+      sungFill: '#ff0000',
     });
-    const colors = layoutOverlay(q, CLASSIC_THEME, SIZE, fake).pages[0]!.lines[0]!.colors;
-    expect(colors).toEqual({ ...CLASSIC_THEME.colors, sungFill: '#ff0000' });
+    // White stays white.
+    expect(colors.sungOutline).toBe(STYLE.colors.sungOutline);
+  });
+
+  test.each([
+    ['top', 1080 * STYLE.margin + BASE_PX],
+    ['center', 540 - 0.5 * STYLE.lineSpacing * BASE_PX + 0.35 * BASE_PX],
+  ] as const)('the lead block can sit at the %s', (position, first) => {
+    const [a, b] = layoutOf(
+      produce(p, (d) => {
+        d.style.position = position;
+      }),
+    ).lines;
+
+    expect(a!.baseline).toBeCloseTo(first);
+    expect(b!.baseline - a!.baseline).toBeCloseTo(STYLE.lineSpacing * BASE_PX);
   });
 });
 
-describe('wipe and frame keys', () => {
-  const p = project('hel/lo world');
-  const layout = layoutOverlay(p, CLASSIC_THEME, SIZE, fake);
-  const line = layout.pages[0]!.lines[0]!;
-  const [hel, lo, world] = line.syllables as [(typeof line.syllables)[0], (typeof line.syllables)[0], (typeof line.syllables)[0]];
+describe('backing vocals', () => {
+  const p = project('hel/lo world\n(ooh ooh)');
+  const backing = (q: Project) => layoutOf(q).lines.find((l) => l.track === 'backing')!;
+  const px = BASE_PX * STYLE.backing.scale;
 
-  test('wipe: nothing before, linear within, holds in gaps, full after', () => {
+  test("at the top of the frame, smaller, italic, in the backing colors over the singer's", () => {
+    const b = backing(p);
+
+    expect(b.baseline).toBeCloseTo(1080 * STYLE.margin + px);
+    expect(b.font).toMatch(new RegExp(`^italic 700 ${px.toFixed(2)}px`));
+    expect(b.colors).toEqual({ ...STYLE.colors, ...STYLE.backing.colors });
+    expect(b.glow).toBe(false);
+    expect(b.label).toBeNull();
+    expect(b.countdown).toBeNull();
+  });
+
+  test('right above the lead block, or below it when the lead block is at the top', () => {
+    const lead = layoutOf(p).lines.find((l) => l.track === 'lead')!;
+    const between = (STYLE.lineSpacing * BASE_PX + STYLE.lineSpacing * px) / 2;
+    const above = backing(
+      produce(p, (d) => {
+        d.style.backing.position = 'aboveLead';
+      }),
+    );
+    const below = backing(
+      produce(p, (d) => {
+        d.style.position = 'top';
+      }),
+    );
+
+    // The lead line is in slot 0 of 2.
+    expect(above.baseline).toBeCloseTo(lead.baseline - between);
+    expect(below.baseline).toBeCloseTo(1080 * STYLE.margin + BASE_PX + STYLE.lineSpacing * BASE_PX + between);
+  });
+});
+
+describe('wipe', () => {
+  const p = project('hel/lo world');
+  const line = layoutOf(p).lines[0]!;
+  const [hel, lo, world] = line.segments as [
+    (typeof line.segments)[0],
+    (typeof line.segments)[0],
+    (typeof line.segments)[0],
+  ];
+
+  test('by syllable: nothing before, linear within, holds in gaps, full after', () => {
     expect(wipeX(line, 2999)).toBe(0);
     expect(wipeX(line, 3200)).toBeCloseTo((hel.x0 + hel.x1) / 2);
     expect(wipeX(line, 3900)).toBe(hel.x1); // 1 s gap after "hel"
@@ -73,14 +169,225 @@ describe('wipe and frame keys', () => {
     expect(wipeX(line, 99_999)).toBe(world.x1);
   });
 
-  test('keys are null while a wipe moves or the page fades, and stable during a hold', () => {
-    const page = layout.pages[0]!.page;
-    expect(frameKey(layout, page.showAt - 1)).toBe('empty');
-    expect(frameKey(layout, page.showAt + 10)).toBeNull(); // fading in
+  test('the sung colors reach past a finished word into the space, and over the whole sung line', () => {
+    // "world" starts after a pause.
+    const late = produce(p, (d) => {
+      Object.assign(d.lines[0]!.words[1]!.syllables[0]!, { start: 5500, end: 5900 });
+    });
+    const reach = (t: number) => frameState(layoutOf(late), t).lines[0]!.reach;
+
+    expect(reach(3200)).toBeCloseTo((hel.x0 + hel.x1) / 2); // wiping: the wipe
+    expect(reach(3900)).toBe(hel.x1); // "hel" sung, "lo" next in the same word
+    expect(reach(5000)).toBeCloseTo((lo.x1 + world.x0) / 2); // "hello" sung
+    expect(reach(6000)).toBe(Infinity);
+  });
+
+  test('by word and by line: one sweep from the first start to the last end', () => {
+    const by = (wipe: 'word' | 'line') =>
+      layoutOf(
+        produce(p, (d) => {
+          d.style.wipe = wipe;
+        }),
+      ).lines[0]!.segments;
+
+    expect(by('word')).toEqual([
+      { x0: hel.x0, x1: lo.x1, start: 3000, end: 4800 },
+      { x0: world.x0, x1: world.x1, start: 4800, end: 5200 },
+    ]);
+    expect(by('line')).toEqual([{ x0: hel.x0, x1: world.x1, start: 3000, end: 5200 }]);
+  });
+
+  test('a soft edge is widest mid-segment and narrows to nothing at its ends', () => {
+    const soft = layoutOf(
+      produce(p, (d) => {
+        d.style.softEdge = true;
+      }),
+    );
+    const edge = (t: number) => frameState(soft, t).lines[0]!.edge;
+
+    expect(edge(3200)).toBeCloseTo(0.25 * BASE_PX);
+    expect(edge(3010)).toBeCloseTo(2 * wipeX(line, 3010));
+    expect(edge(3900)).toBe(0); // holding in the gap
+    expect(frameState(layoutOf(p), 3200).lines[0]!.edge).toBe(0);
+  });
+});
+
+describe('frames', () => {
+  test('keys are null while a wipe moves or a line fades, and stable during a hold', () => {
+    const layout = layoutOf(project('hel/lo world'));
+    const { showAt, clearAt } = layout.lines[0]!;
+
+    expect(frameKey(layout, showAt - 1)).toBe('empty');
+    expect(frameKey(layout, showAt + 10)).toBeNull(); // fading in
     expect(frameKey(layout, 3200)).toBeNull(); // wiping
     expect(frameKey(layout, 3500)).not.toBeNull();
     expect(frameKey(layout, 3500)).toBe(frameKey(layout, 4300)); // same hold in the gap
     expect(frameKey(layout, 3500)).not.toBe(frameKey(layout, 5000));
-    expect(frameState(layout, page.clearAt - 10).alpha).toBeLessThan(1); // fading out
+    expect(frameState(layout, clearAt - 10).lines[0]!.alpha).toBeLessThan(1); // fading out
+  });
+
+  test('rolling: each line fades on its own', () => {
+    const layout = layoutOf(
+      project('hel/lo world\nsec/ond line\nthird one', (d) => {
+        d.paging.mode = 'rolling';
+      }),
+    );
+    // "third one" takes the first line's slot as that line ends (5200).
+    const state = frameState(layout, 5200 + STYLE.fadeMs / 2);
+
+    expect(state.lines.map((v) => [v.line.text, v.alpha])).toEqual([
+      ['second line', 1],
+      ['third one', 0.5],
+    ]);
+    expect(state.lines[1]!.line.baseline).toBeCloseTo(layout.lines[0]!.baseline);
+  });
+});
+
+describe('singer names', () => {
+  const text = '[Mira]\none two\nthree four\n[Theo]\nfive six';
+  const labels = (edit: (d: Draft<Project>) => void) =>
+    layoutOf(project(text, edit)).lines.map((l) => l.label?.text ?? null);
+
+  const SPACING = STYLE.lineSpacing * BASE_PX;
+  const NAMED = namedLineSpacing(STYLE.lineSpacing) * BASE_PX;
+
+  test('centered above the first line of a page and where the singer changes', () => {
+    expect(labels((d) => (d.style.singerNames = true))).toEqual(['MIRA', null, 'THEO']);
+
+    const [first] = layoutOf(project(text, (d) => (d.style.singerNames = true))).lines;
+    const label = first!.label!;
+
+    expect(label.x + label.width / 2).toBeCloseTo(first!.x + first!.width / 2);
+    expect(label.baseline).toBeCloseTo(first!.baseline - NAME_BASELINE_EM * BASE_PX);
+  });
+
+  test('a name keeps the usual gap between lines to the line above, or at least a quarter em', () => {
+    expect(namedLineSpacing(2) - 2).toBeCloseTo(namedLineSpacing(1.45) - 1.45);
+    expect(namedLineSpacing(1)).toBeCloseTo(namedLineSpacing(1.2));
+    expect(namedLineSpacing(1)).toBeGreaterThan(1.5);
+  });
+
+  test('a line with a name goes further down from the line above; the others keep their place', () => {
+    const [mira, three, theo] = layoutOf(
+      project(text, (d) => {
+        d.style.singerNames = true;
+        d.paging.linesPerPage = 3;
+      }),
+    ).lines;
+
+    expect(mira!.baseline).toBeCloseTo(1080 * (1 - STYLE.margin) - 2 * SPACING);
+    expect(three!.baseline - mira!.baseline).toBeCloseTo(SPACING);
+    expect(theo!.baseline - three!.baseline).toBeCloseTo(NAMED);
+  });
+
+  test('rolling: each line is placed on its own, and only a line with a name goes further down', () => {
+    // Slots 0, 1, 0, 1: "b" shows with "a" and "c", Theo's "d" with "c".
+    const lines = layoutOf(
+      project('[Mira]\na\nb\nc\n[Theo]\nd', (d) => {
+        d.style.singerNames = true;
+        d.paging.mode = 'rolling';
+      }),
+    ).lines;
+    const [a, b, c, d] = lines.map((l) => l.baseline);
+
+    expect(lines.map((l) => l.label?.text ?? null)).toEqual(['MIRA', null, null, 'THEO']);
+    expect(c).toBe(a);
+    expect(b! - a!).toBeCloseTo(SPACING);
+    expect(d! - c!).toBeCloseTo(NAMED);
+  });
+
+  test('only when switched on and more than one singer sings', () => {
+    expect(labels(() => {})).toEqual([null, null, null]);
+
+    const [one, two] = layoutOf(project('one\ntwo', (d) => (d.style.singerNames = true))).lines;
+
+    expect([one!.label, two!.label]).toEqual([null, null]);
+    expect(two!.baseline - one!.baseline).toBeCloseTo(SPACING);
+  });
+});
+
+describe('countdown', () => {
+  const countdown = (on: boolean) =>
+    layoutOf(
+      project('one\ntwo\nthree', (d) => {
+        d.style.countdown.enabled = on;
+        // Lines show 5 s ahead, so the countdown is limited to its 3 s rather than by the line.
+        d.paging.leadInMs = 5000;
+        // "three" follows a 6 s pause.
+        d.lines[2]!.words[0]!.syllables[0]!.start = 11_000;
+        d.lines[2]!.words[0]!.syllables[0]!.end = 11_400;
+      }),
+    );
+
+  test('before the first line and after long pauses, a dot going on each beat', () => {
+    const layout = countdown(true);
+    const [one, two, three] = layout.lines;
+
+    expect(one!.countdown).toMatchObject({ from: one!.showAt, to: 3000 });
+    expect(two!.countdown).toBeNull();
+    expect(three!.countdown).toMatchObject({ from: 8000, to: 11_000 });
+
+    const dots = (t: number) => frameState(layout, t).lines.find((v) => v.line === three)!.dots;
+
+    expect([8000, 8999, 9000, 10_999, 11_000].map(dots)).toEqual([3, 3, 2, 1, 0]);
+  });
+
+  test('not when switched off', () => {
+    expect(countdown(false).lines.every((l) => l.countdown === null)).toBe(true);
+  });
+});
+
+describe('title card', () => {
+  const card = (start: number) =>
+    layoutOf(
+      project(
+        'one two',
+        (d) => {
+          d.style.titleCard = true;
+          d.meta.artist = 'Mira Vale';
+        },
+        start,
+      ),
+    );
+
+  test('title and artist until the first line shows, fading out', () => {
+    const layout = card(8000);
+    const until = layout.lines[0]!.showAt;
+
+    expect(layout.titleCard).toMatchObject({ until, texts: [{ text: 'T' }, { text: 'Mira Vale' }] });
+    expect(frameKey(layout, 100)).toBe('title');
+    expect(frameKey(layout, until - 10)).toBeNull();
+    expect(frameState(layout, until).title).toBe(0);
+  });
+
+  test('only with enough time before the first line', () => {
+    expect(card(3000).titleCard).toBeNull();
+  });
+});
+
+describe('fonts', () => {
+  test('a bundled family maps to its face, others to the installed font, all falling back to Noto Sans', () => {
+    expect(cssFamily('Lyra Noto Sans')).toBe('"Noto Sans Variable", sans-serif');
+    expect(cssFamily('Lyra Oswald')).toBe('"Oswald Variable", "Noto Sans Variable", sans-serif');
+    expect(cssFamily('Mira "Grotesk"')).toBe('"Mira \\"Grotesk\\"", "Noto Sans Variable", sans-serif');
+    expect(new Set(BUNDLED_FONTS.map((f) => f.family)).size).toBe(BUNDLED_FONTS.length);
+  });
+
+  test('an overlay needs its font upright, italic for backing lines, for all its text', () => {
+    const p = project('[Mira]\nhel/lo world\n(ooh)', (d) => (d.meta.artist = 'Theo'));
+    const { fonts, text } = overlayFonts(p);
+
+    expect(fonts).toEqual([
+      `700 16.00px ${cssFamily('Lyra Noto Sans')}`,
+      `italic 700 16.00px ${cssFamily('Lyra Noto Sans')}`,
+    ]);
+    expect(text.split('\n')).toEqual(['hello world', 'ooh', 'MIRA', 'T', 'Theo']);
+    expect(
+      overlayFonts(
+        produce(p, (d) => {
+          d.style.backing.italic = false;
+        }),
+      ).fonts,
+    ).toHaveLength(1);
   });
 });

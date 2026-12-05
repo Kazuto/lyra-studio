@@ -37,9 +37,11 @@ const { values: args } = parseArgs({ options: { model: { type: 'string', default
 const cache = new URL('../../../.cache/', import.meta.url).pathname;
 const songDir = join(cache, 'bench', 'cortez-feel');
 const model = findModel(args.model);
+
 if (!model) throw new Error(`unknown model ${args.model}`);
 
 await mkdir(songDir, { recursive: true });
+
 for (const [name, [url, sha256]] of Object.entries(SONG)) {
   try {
     await readFile(join(songDir, name));
@@ -48,6 +50,7 @@ for (const [name, [url, sha256]] of Object.entries(SONG)) {
     await fetchVerified(url, sha256, join(songDir, name), fetch);
   }
 }
+
 const modelDir = await installModel(process.env['LYRA_MODELS_DIR'] ?? join(cache, 'models'), model, {
   fetch,
   onProgress: (done, total) => done === 0 && console.log(`downloading ${model.id} (${Math.round(total / 1e6)} MB)`),
@@ -57,6 +60,7 @@ const modelDir = await installModel(process.env['LYRA_MODELS_DIR'] ?? join(cache
 const lines = (await readFile(join(songDir, 'lyrics.txt'), 'utf8')).split('\n').map((l) => l.trim().split(/\s+/).filter(Boolean)).filter((l) => l.length > 0);
 const units: AlignUnit[] = lines.flatMap((words, l) => words.map((text, w) => ({ id: `${l}.${w}`, text, wordStart: true, lineStart: w === 0 })));
 const reference = (await readFile(join(songDir, 'words.csv'), 'utf8')).trim().split('\n').slice(1).map((row) => Math.round(Number(row.split(',')[0]) * 1000));
+
 if (reference.length !== units.length) throw new Error(`${units.length} words in the lyrics, ${reference.length} annotated`);
 
 const pcm = await decodeMono(join(songDir, 'audio.mp3'));
@@ -65,10 +69,13 @@ const runner = await createOrtRunner(join(modelDir, 'model.onnx'), { providers: 
 const t0 = performance.now();
 const emissions = await computeEmissions(pcm, runner, DEFAULT_EMISSION_GRID);
 const seconds = (performance.now() - t0) / 1000;
+
 await runner.release();
 const durationMs = Math.round((pcm.length / SAMPLE_RATE) * 1000);
 const result = alignSegment(emissions, vocab, { fromMs: 0, toMs: durationMs, units }, { onsetOffsetMs: model.onsetOffsetMs, lineTailMs: model.lineTailMs });
+
 if (!result.ok) throw new Error(result.reason);
+
 const flagged = reviewFlags(units, result.timings);
 
 const errors = result.timings.map((t, i) => t.start - reference[i]!);
@@ -77,6 +84,7 @@ const words = summary(errors);
 const worstLine = Math.max(...lineStarts.map((l) => l.error));
 const worstUnflagged = Math.max(0, ...lineStarts.filter((l) => !l.flagged).map((l) => l.error));
 const flaggedFar = lineStarts.filter((l) => l.flagged && l.error > LIMITS.unflaggedLineStart).length;
+
 console.log(`${model.id} on Cortez – Feel (Stripped): ${words.n} words, ${lines.length} lines`);
 console.log(
   `  word onsets  median ${words.median} ms · p90 ${words.p90} ms · p95 ${words.p95} ms · ≤100 ms ${words.within100.toFixed(1)}% · ≤300 ms ${words.within300.toFixed(1)}% · bias ${words.bias} ms`,
@@ -89,6 +97,7 @@ const failures = [
   words.p90 > LIMITS.p90 && `p90 ${words.p90} ms > ${LIMITS.p90} ms`,
   worstUnflagged > LIMITS.unflaggedLineStart && `an unflagged line start is ${worstUnflagged} ms off (> ${LIMITS.unflaggedLineStart} ms)`,
 ].filter(Boolean);
+
 if (failures.length > 0) {
   console.error(`FAILED: ${failures.join('; ')}`);
   process.exit(1);

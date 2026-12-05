@@ -34,6 +34,7 @@ export const useProjectStore = defineStore('project', () => {
     close();
     naming.value = created || isUntitledFolder(opened.name);
     const h = new History(parseProjectJson(opened.projectJson));
+
     history = h;
     doc.value = h.doc;
     version.value = h.version;
@@ -75,6 +76,7 @@ export const useProjectStore = defineStore('project', () => {
   async function chooseLocation(): Promise<void> {
     await autosaver?.flush();
     const place = await window.lyra.project.chooseLocation();
+
     if (place) moved(place);
   }
 

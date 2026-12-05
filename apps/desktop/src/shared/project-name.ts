@@ -18,9 +18,12 @@ export function projectFolderBase(meta: { title: string; artist: string }): stri
   const title = clean(meta.title);
   const artist = clean(meta.artist);
   let base = (artist && title ? `${artist} - ${title}` : title || artist).slice(0, MAX_LENGTH);
+
   // Windows drops trailing dots and spaces, which would make the folder another one than named.
   base = base.replace(/[. ]+$/, '');
+
   if (!base) return UNTITLED;
+
   return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(base) ? `${base}_` : base;
 }
 

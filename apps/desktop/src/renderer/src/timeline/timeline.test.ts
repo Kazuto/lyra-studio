@@ -9,10 +9,12 @@ const ENTRY_MS = (PEAK_FRAMES / AUDIO_SAMPLE_RATE) * 1000; // ≈ 1.33 ms
 describe('PeakPyramid', () => {
   // 4096 entries; entry i has min −i, max i (scaled), so a range's max is its last index.
   const base = new Int16Array(4096 * 2);
+
   for (let i = 0; i < 4096; i++) {
     base[2 * i] = -i;
     base[2 * i + 1] = i;
   }
+
   const pyramid = new PeakPyramid(base);
 
   test('builds coarser levels by 4', () => {
@@ -21,9 +23,11 @@ describe('PeakPyramid', () => {
 
   test('ranges give the same extremes at any level', () => {
     const [min, max] = pyramid.range(0, 1024 * ENTRY_MS)!;
+
     expect(Math.round(max * 32767)).toBe(1023);
     expect(Math.round(min * 32767)).toBe(-1023);
     const [, narrow] = pyramid.range(10 * ENTRY_MS, 11 * ENTRY_MS)!;
+
     expect(Math.round(narrow * 32767)).toBe(10);
   });
 
@@ -44,6 +48,7 @@ describe('timeline view', () => {
     expect(timeToX(v, 1500)).toBe(50);
     expect(xToTime(v, 50)).toBe(1500);
     const z = zoomAt(v, 50, 0.5);
+
     expect(z.msPerPx).toBe(5);
     expect(xToTime(z, 50)).toBe(1500);
   });
@@ -66,6 +71,7 @@ describe('timeline view', () => {
 
   test('narrow syllables keep a grabbable body', () => {
     const zoomedOut: TimelineView = { startMs: 1000, msPerPx: 50 }; // a, b: 10 px wide each
+
     expect(hitTest(zoomedOut, timed, 5)).toEqual({ id: 'a', part: 'body' });
     expect(hitTest(zoomedOut, timed, 1)).toEqual({ id: 'a', part: 'start' });
     expect(hitTest(zoomedOut, timed, 9)).toEqual({ id: 'a', part: 'end' });

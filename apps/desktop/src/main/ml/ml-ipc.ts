@@ -21,12 +21,15 @@ const testMode = process.env['LYRA_TEST'] === '1';
 /** The registry, plus (in tests) models from LYRA_TEST_MODELS, a JSON file of ModelInfo. */
 async function registry(): Promise<readonly ModelInfo[]> {
   const extra = testMode ? process.env['LYRA_TEST_MODELS'] : undefined;
+
   return extra ? [...MODELS, ...(JSON.parse(await readFile(extra, 'utf8')) as ModelInfo[])] : MODELS;
 }
 
 async function model(id: unknown): Promise<ModelInfo> {
   const found = typeof id === 'string' ? findModel(id, await registry()) : undefined;
+
   if (!found) throw new Error(`Unknown model: ${String(id)}`);
+
   return found;
 }
 
@@ -40,10 +43,13 @@ const downloads = new Map<string, Download>();
 
 function download(editor: WebContents, m: ModelInfo): Promise<DownloadResult> {
   const running = downloads.get(m.id);
+
   if (running) {
     running.editors.add(editor);
+
     return running.promise;
   }
+
   const abort = new AbortController();
   const editors = new Set([editor]);
   const promise = installModel(modelsRoot(), m, {
@@ -57,10 +63,13 @@ function download(editor: WebContents, m: ModelInfo): Promise<DownloadResult> {
     .then((): DownloadResult => ({ ok: true }))
     .catch((error: unknown): DownloadResult => {
       const cancelled = abort.signal.aborted;
+
       return { ok: false, cancelled, error: cancelled ? 'Cancelled.' : error instanceof Error ? error.message : String(error) };
     })
     .finally(() => downloads.delete(m.id));
+
   downloads.set(m.id, { promise, abort, editors });
+
   return promise;
 }
 
@@ -90,9 +99,12 @@ export function registerMlIpc(): void {
   handle(IPC.mlAlign, (event, raw: unknown) => {
     const request = validateAlignRequest(raw);
     const { folder } = windowProject(event.sender.id);
+
     return runAlignJob(event.sender, request, async () => {
       const m = await model(request.modelId);
+
       if (!(await isInstalled(modelsRoot(), m))) throw new Error(`The model "${m.name}" is not downloaded.`);
+
       return { folder, model: m, modelDir: modelDir(modelsRoot(), m) };
     });
   });
@@ -107,7 +119,9 @@ export function registerMlIpc(): void {
   });
   handle(IPC.mlSaveFlags, async (event, json: unknown) => {
     if (typeof json !== 'string') throw new TypeError('flags must be a JSON string');
+
     const file = flagsPath((await settledWindowProject(event.sender.id)).folder);
+
     await mkdir(join(file, '..'), { recursive: true });
     await writeFile(`${file}.tmp`, json);
     await rename(`${file}.tmp`, file);

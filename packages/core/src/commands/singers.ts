@@ -1,0 +1,101 @@
+import type { Command } from '../history/command';
+import type { Singer, WipeColors } from '../model/schema';
+import { clearLineTiming, fitsInTrack } from '../timing/tracks';
+
+export function addSinger(singer: Singer): Command {
+  return {
+    type: 'addSinger',
+    label: 'Add singer',
+    recipe: (d) => {
+      if (!d.singers.some((s) => s.id === singer.id)) d.singers.push(singer);
+    },
+  };
+}
+
+export function renameSinger(id: string, name: string): Command {
+  return {
+    type: 'renameSinger',
+    label: 'Rename singer',
+    recipe: (d) => {
+      const singer = d.singers.find((s) => s.id === id);
+
+      if (singer) singer.name = name;
+    },
+  };
+}
+
+/** Sets the singer's own colors over the style's; undefined goes back to the style's. */
+export function setSingerColors(id: string, colors: Partial<WipeColors> | undefined): Command {
+  return {
+    type: 'setSingerColors',
+    label: 'Change singer colors',
+    recipe: (d) => {
+      const singer = d.singers.find((s) => s.id === id);
+
+      if (!singer) return;
+
+      if (colors && Object.keys(colors).length > 0) singer.colors = colors;
+      else delete singer.colors;
+    },
+  };
+}
+
+/** Removes a singer; their lines go to the first other singer. The last singer can't be removed. */
+export function removeSinger(id: string): Command {
+  return {
+    type: 'removeSinger',
+    label: 'Remove singer',
+    recipe: (d) => {
+      const heir = d.singers.find((s) => s.id !== id);
+
+      if (!heir || !d.singers.some((s) => s.id === id)) return;
+
+      for (const line of d.lines) {
+        if (line.singerId === id) line.singerId = heir.id;
+
+        for (const word of line.words)
+          for (const s of word.syllables) if (s.singerId === id) delete s.singerId;
+      }
+
+      d.singers = d.singers.filter((s) => s.id !== id);
+    },
+  };
+}
+
+export function setLinesSinger(lineIds: readonly string[], singerId: string): Command {
+  return {
+    type: 'setLinesSinger',
+    label: 'Change singer',
+    recipe: (d) => {
+      if (!d.singers.some((s) => s.id === singerId)) return;
+
+      const ids = new Set(lineIds);
+
+      for (const line of d.lines) if (ids.has(line.id)) line.singerId = singerId;
+    },
+  };
+}
+
+/**
+ * Moves lines to the backing track (or back to the lead). Each track keeps its timing in order, so a
+ * moved line whose timing doesn't fit between its new neighbours in that track loses its timing.
+ */
+export function setLinesBacking(lineIds: readonly string[], backing: boolean): Command {
+  return {
+    type: 'setLinesBacking',
+    label: backing ? 'Mark as backing vocals' : 'Mark as lead vocals',
+    recipe: (d) => {
+      const ids = new Set(lineIds);
+      const moved = d.lines.filter((l) => ids.has(l.id) && (l.backing === true) !== backing);
+
+      for (const line of moved) {
+        if (backing) line.backing = true;
+        else delete line.backing;
+      }
+
+      for (const line of moved) {
+        if (!fitsInTrack(d.lines, line)) clearLineTiming(line);
+      }
+    },
+  };
+}
