@@ -1,6 +1,7 @@
-import { lineTiming } from '../model/queries';
+import { lineTiming, type Track } from '../model/queries';
 import type { Line, Ms, Paging } from '../model/schema';
 
+/** Lead lines shown together (page-swap mode), or a run of lines between two breaks (rolling mode). */
 export interface Page {
   index: number;
   lineIds: readonly string[];
@@ -13,45 +14,95 @@ export interface Page {
   openEnded: boolean;
 }
 
-/**
- * Groups lines into pages and schedules when each page is on screen ('pageSwap' mode).
- *
- * A new page starts when the current one is full, before a line marked `breakBefore`, or after an
- * instrumental gap ≥ breakOnGapMs (unless the line is marked `noBreakBefore`). A page appears
- * leadInMs before its first syllable but never before the previous page clears; it clears tailMs
- * after its last syllable, or earlier if the next page needs the screen (never before its own last
- * syllable). `showAt` / `clearAt` overrides, keyed by a page's first line, replace computed times.
- *
- * A page whose last syllable has no end yet (it is being tapped, or its last lines are untimed) is
- * open-ended: it stays until the next page needs the screen, or indefinitely if none does, rather
- * than clearing tailMs after whatever was timed last.
- */
-export function computePages(lines: readonly Line[], paging: Paging): Page[] {
-  if (paging.mode === 'rolling') throw new Error('rolling paging mode is not implemented yet (M3)');
+/** When and where a line is on screen. */
+export interface Placement {
+  lineId: string;
+  track: Track;
+  /** Lead lines: the line slot, 0 at the top of the lead block. Backing lines: the backing row, 0 or 1. */
+  slot: number;
+  showAt: Ms;
+  clearAt: Ms;
+  /** The page (or rolling run) of a lead line; null for backing lines. */
+  page: number | null;
+  /** The line whose showAt / clearAt overrides set these times: its page's first line in page-swap mode, otherwise itself. */
+  timingLineId: string;
+}
 
-  const breakBefore = new Set<string>();
-  const noBreakBefore = new Set<string>();
-  const showAt = new Map<string, Ms>();
-  const clearAt = new Map<string, Ms>();
-  for (const o of paging.overrides) {
-    if (o.kind === 'breakBefore') breakBefore.add(o.lineId);
-    else if (o.kind === 'noBreakBefore') noBreakBefore.add(o.lineId);
-    else if (o.kind === 'showAt') showAt.set(o.lineId, o.at);
-    else clearAt.set(o.lineId, o.at);
+export interface LinePlan {
+  pages: Page[];
+  /** Every line that is on screen at some point, lead lines first. */
+  placements: Placement[];
+}
+
+/** Backing lines that overlap on screen take turns between this many rows. */
+export const BACKING_ROWS = 2;
+
+interface Overrides {
+  breakBefore: Set<string>;
+  noBreakBefore: Set<string>;
+  showAt: Map<string, Ms>;
+  clearAt: Map<string, Ms>;
+}
+
+interface Group {
+  lines: Line[];
+  firstStart: Ms | null;
+  lastEnd: Ms | null;
+}
+
+function readOverrides(paging: Paging): Overrides {
+  const o: Overrides = {
+    breakBefore: new Set(),
+    noBreakBefore: new Set(),
+    showAt: new Map(),
+    clearAt: new Map(),
+  };
+
+  for (const override of paging.overrides) {
+    if (override.kind === 'breakBefore') o.breakBefore.add(override.lineId);
+    else if (override.kind === 'noBreakBefore') o.noBreakBefore.add(override.lineId);
+    else if (override.kind === 'showAt') o.showAt.set(override.lineId, override.at);
+    else o.clearAt.set(override.lineId, override.at);
   }
 
-  // 1. Group lines.
-  const groups: { lines: Line[]; firstStart: Ms | null; lastEnd: Ms | null }[] = [];
+  return o;
+}
+
+/**
+ * Splits the lead lines into groups: before a line marked `breakBefore` (if the pause before it is
+ * at least `breakPauseMs`, or not known yet), after an instrumental gap ≥ breakOnGapMs (unless the
+ * line is marked `noBreakBefore`), and when a group has `max` lines. Backing lines aren't grouped;
+ * a break marked on one applies to the next lead line.
+ */
+function groupLines(
+  lines: readonly Line[],
+  paging: Paging,
+  o: Overrides,
+  max: number,
+  breakPauseMs = 0,
+): Group[] {
+  const groups: Group[] = [];
   let prevEnd: Ms | null = null;
+  let pendingBreak = false;
+
   for (const line of lines) {
+    if (line.backing) {
+      pendingBreak ||= o.breakBefore.has(line.id);
+      continue;
+    }
+
     const { firstStart, lastEnd } = lineTiming(line);
     const current = groups.at(-1);
-    const gap = prevEnd !== null && firstStart !== null ? firstStart - prevEnd : 0;
+    const gap = prevEnd !== null && firstStart !== null ? firstStart - prevEnd : null;
+    const marked = pendingBreak || o.breakBefore.has(line.id);
     const startNew =
       !current ||
-      current.lines.length >= paging.linesPerPage ||
-      breakBefore.has(line.id) ||
-      (gap >= paging.breakOnGapMs && !noBreakBefore.has(line.id));
+      current.lines.length >= max ||
+      (marked && (gap === null || gap >= breakPauseMs)) ||
+      ((gap ?? 0) >= paging.breakOnGapMs && !o.noBreakBefore.has(line.id));
+
+    pendingBreak = false;
+
     if (startNew) groups.push({ lines: [line], firstStart, lastEnd });
     else {
       current.lines.push(line);
@@ -63,28 +114,232 @@ export function computePages(lines: readonly Line[], paging: Paging): Page[] {
     if (lastEnd !== null) prevEnd = lastEnd;
   }
 
-  // 2. Schedule.
+  return groups;
+}
+
+const isOpenEnded = (line: Line) => {
+  const last = line.words.at(-1)?.syllables.at(-1);
+
+  return last !== undefined && last.end === null;
+};
+
+/**
+ * When a group of lines can be on screen: from leadInMs before its first syllable (but not before
+ * the group before clears) until tailMs after its last, or earlier if the next group needs the
+ * screen (never before its own last syllable). An open-ended group stays until the next one needs
+ * the screen, or indefinitely.
+ */
+function groupSpan(
+  groups: readonly Group[],
+  index: number,
+  prevClear: Ms,
+  paging: Paging,
+): { show: Ms; clear: Ms } | null {
+  const g = groups[index]!;
+
+  if (g.firstStart === null || g.lastEnd === null) return null;
+
+  const nextStart = groups.slice(index + 1).find((n) => n.firstStart !== null)?.firstStart ?? null;
+  let clear = isOpenEnded(g.lines.at(-1)!) ? Infinity : g.lastEnd + paging.tailMs;
+
+  if (nextStart !== null) clear = Math.min(clear, Math.max(g.lastEnd, nextStart - paging.leadInMs));
+
+  return { show: Math.max(g.firstStart - paging.leadInMs, prevClear), clear };
+}
+
+const pageOf = (g: Group, index: number, showAt: Ms, clearAt: Ms): Page => ({
+  index,
+  lineIds: g.lines.map((l) => l.id),
+  showAt,
+  clearAt,
+  firstStart: g.firstStart,
+  lastEnd: g.lastEnd,
+  openEnded: isOpenEnded(g.lines.at(-1)!),
+});
+
+/**
+ * Page-swap mode: lines are grouped into pages of up to linesPerPage, and a page appears and clears
+ * as a whole (see groupSpan). `showAt` / `clearAt` overrides, keyed by a page's first line, replace
+ * computed times. A page whose last syllable has no end yet (it is being tapped, or its last lines
+ * are untimed) is open-ended.
+ */
+function pageSwap(lines: readonly Line[], paging: Paging, o: Overrides): LinePlan {
+  const groups = groupLines(lines, paging, o, paging.linesPerPage);
   const pages: Page[] = [];
+  const placements: Placement[] = [];
   let prevClear: Ms = 0;
 
   groups.forEach((g, index) => {
-    const firstLineId = g.lines[0]!.id;
-    const lastSyllable = g.lines.at(-1)!.words.at(-1)?.syllables.at(-1);
-    const openEnded = lastSyllable !== undefined && lastSyllable.end === null;
-    const base = { index, lineIds: g.lines.map((l) => l.id), firstStart: g.firstStart, lastEnd: g.lastEnd, openEnded };
-    if (g.firstStart === null || g.lastEnd === null) {
-      pages.push({ ...base, showAt: prevClear, clearAt: prevClear });
+    const span = groupSpan(groups, index, prevClear, paging);
+
+    if (!span) {
+      pages.push(pageOf(g, index, prevClear, prevClear));
+
       return;
     }
-    const show = showAt.get(firstLineId) ?? Math.max(g.firstStart - paging.leadInMs, prevClear);
-    const nextStart = groups.slice(index + 1).find((n) => n.firstStart !== null)?.firstStart ?? null;
-    let clear = openEnded ? Infinity : g.lastEnd + paging.tailMs;
-    if (nextStart !== null) clear = Math.min(clear, Math.max(g.lastEnd, nextStart - paging.leadInMs));
-    clear = clearAt.get(firstLineId) ?? clear;
-    pages.push({ ...base, showAt: show, clearAt: Math.max(show, clear) });
-    prevClear = Math.max(show, clear);
+
+    const first = g.lines[0]!.id;
+    const show = o.showAt.get(first) ?? span.show;
+    const clear = Math.max(show, o.clearAt.get(first) ?? span.clear);
+
+    pages.push(pageOf(g, index, show, clear));
+    g.lines.forEach((line, slot) =>
+      placements.push({
+        lineId: line.id,
+        track: 'lead',
+        slot,
+        showAt: show,
+        clearAt: clear,
+        page: index,
+        timingLineId: first,
+      }),
+    );
+    prevClear = clear;
   });
-  return pages;
+
+  return { pages, placements };
+}
+
+/**
+ * Rolling mode: lines fill the slots from top to bottom, and each sung line makes way for the line
+ * linesPerPage after it, so there is always something to read ahead. A run of lines between two
+ * breaks (a long instrumental gap, or a `breakBefore` after a pause of at least leadInMs: without
+ * one, starting over would show the next line only as it is sung) starts with its first linesPerPage lines
+ * appearing together, like a page (see groupSpan). A later line appears tailMs after the line before
+ * it in its slot ends, or leadInMs before its own first syllable if that is earlier, but never before
+ * that line ends; the line before clears as it appears. The last lines of a run clear together.
+ * Untimed lines aren't shown, and `showAt` / `clearAt` overrides are keyed by the line itself.
+ */
+function rolling(lines: readonly Line[], paging: Paging, o: Overrides): LinePlan {
+  const runs = groupLines(lines, paging, o, Infinity, paging.leadInMs);
+  const pages: Page[] = [];
+  const placements: Placement[] = [];
+  let prevClear: Ms = 0;
+
+  runs.forEach((run, index) => {
+    const span = groupSpan(runs, index, prevClear, paging);
+
+    if (!span) {
+      pages.push(pageOf(run, index, prevClear, prevClear));
+
+      return;
+    }
+
+    const placed: Placement[] = [];
+    const inSlot: { placement: Placement; freedAt: Ms }[] = [];
+
+    run.lines.forEach((line, i) => {
+      const { firstStart, lastEnd } = lineTiming(line);
+
+      if (firstStart === null) return;
+
+      const slot = i % paging.linesPerPage;
+      const before = inSlot[slot];
+      let show = span.show;
+
+      if (before)
+        show = Math.max(
+          before.freedAt,
+          Math.min(firstStart - paging.leadInMs, before.freedAt + paging.tailMs),
+          span.show,
+        );
+
+      show = o.showAt.get(line.id) ?? show;
+
+      if (before && !o.clearAt.has(before.placement.lineId)) before.placement.clearAt = show;
+
+      const placement: Placement = {
+        lineId: line.id,
+        track: 'lead',
+        slot,
+        showAt: show,
+        clearAt: o.clearAt.get(line.id) ?? span.clear,
+        page: index,
+        timingLineId: line.id,
+      };
+
+      inSlot[slot] = { placement, freedAt: lastEnd ?? firstStart };
+      placed.push(placement);
+    });
+
+    for (const p of placed) p.clearAt = Math.max(p.showAt, p.clearAt);
+
+    const showAt = Math.min(...placed.map((p) => p.showAt));
+    const clearAt = Math.max(...placed.map((p) => p.clearAt));
+
+    pages.push(pageOf(run, index, showAt, clearAt));
+    placements.push(...placed);
+    prevClear = clearAt;
+  });
+
+  return { pages, placements };
+}
+
+/**
+ * Backing lines are sung over the lead, so they come and go on their own: each appears leadInMs
+ * before its first syllable and clears tailMs after its last (or stays while open-ended). Lines
+ * that are on screen at the same time take the first free row; when all rows are taken, the line
+ * that has been up longest makes way, but not before it ends. Overrides are keyed by the line.
+ */
+function placeBacking(lines: readonly Line[], paging: Paging, o: Overrides): Placement[] {
+  const rows: { placement: Placement; lastEnd: Ms }[] = [];
+  const placements: Placement[] = [];
+
+  for (const line of lines) {
+    if (!line.backing) continue;
+
+    const { firstStart, lastEnd } = lineTiming(line);
+
+    if (firstStart === null) continue;
+
+    let show = o.showAt.get(line.id) ?? Math.max(0, firstStart - paging.leadInMs);
+    const clear =
+      o.clearAt.get(line.id) ?? (isOpenEnded(line) || lastEnd === null ? Infinity : lastEnd + paging.tailMs);
+    let slot = rows.findIndex((r) => r.placement.clearAt <= show);
+
+    if (slot === -1 && rows.length < BACKING_ROWS) slot = rows.length;
+
+    if (slot === -1) {
+      slot = rows.reduce((best, r, k) => (r.placement.clearAt < rows[best]!.placement.clearAt ? k : best), 0);
+      const before = rows[slot]!;
+
+      if (!o.clearAt.has(before.placement.lineId))
+        before.placement.clearAt = Math.max(before.placement.showAt, before.lastEnd, show);
+
+      show = Math.max(show, before.placement.clearAt);
+    }
+
+    const placement: Placement = {
+      lineId: line.id,
+      track: 'backing',
+      slot,
+      showAt: show,
+      clearAt: Math.max(show, clear),
+      page: null,
+      timingLineId: line.id,
+    };
+
+    rows[slot] = { placement, lastEnd: lastEnd ?? firstStart };
+    placements.push(placement);
+  }
+
+  return placements;
+}
+
+/** Where and when every line is on screen, in the project's paging mode. */
+export function placeLines(lines: readonly Line[], paging: Paging): LinePlan {
+  const o = readOverrides(paging);
+  const lead = paging.mode === 'rolling' ? rolling(lines, paging, o) : pageSwap(lines, paging, o);
+  const placements = [...lead.placements, ...placeBacking(lines, paging, o)].filter(
+    (p) => p.showAt < p.clearAt,
+  );
+
+  return { pages: lead.pages, placements };
+}
+
+/** The pages of the lead lines: pages in page-swap mode, runs of lines between breaks in rolling mode. */
+export function computePages(lines: readonly Line[], paging: Paging): Page[] {
+  return placeLines(lines, paging).pages;
 }
 
 /** The page on screen at time t, if any. */

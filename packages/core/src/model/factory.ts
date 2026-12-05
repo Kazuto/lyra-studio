@@ -16,7 +16,8 @@ export function counterIdGen(prefix = 'id'): IdGen {
 export const DEFAULT_SINGER_ID = 'singer-1';
 
 export const DEFAULT_PAGING: Readonly<PagingSettings> = {
-  mode: 'pageSwap',
+  // Rolling always shows the next line ahead of time, which fast passages need.
+  mode: 'rolling',
   linesPerPage: 2,
   breakOnGapMs: 6000,
   leadInMs: 2500,
