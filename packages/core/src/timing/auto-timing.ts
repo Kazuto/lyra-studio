@@ -1,7 +1,7 @@
 // Automatic timing, the project side: which syllables to align between which anchors, and applying
 // the aligner's results as one undo step. The aligner itself (@lyra/ml) only sees the plain units.
 import type { Command } from '../history/command';
-import { findSyllable, syllableSequence, type SyllableRef } from '../model/queries';
+import { findSyllable, syllableSequence, trackSequence, type SyllableRef } from '../model/queries';
 import type { Line, Ms } from '../model/schema';
 
 /** One syllable to align; the shape @lyra/ml's AlignUnit expects, plus whether to apply the result. */
@@ -45,9 +45,12 @@ function fingerprint(seq: readonly SyllableRef[], i: number, j: number): string 
  * The segments to align for `target`: the given syllables, or every untimed one. Timed syllables
  * outside the target are anchors; each run of non-anchors that contains a target becomes a segment,
  * with its untimed non-targets aligned as context but left untimed.
+ *
+ * Only the lead lines are aligned. Backing vocals are sung over them, which an alignment that reads
+ * the lyrics in order can't follow, so they are left out entirely (neither targets nor anchors).
  */
 export function autoTimingPlan(lines: readonly Line[], target: ReadonlySet<string> | 'untimed', durationMs: Ms): AutoTimingSegment[] {
-  const seq = syllableSequence(lines);
+  const seq = trackSequence(lines, 'lead');
   const isTarget = (r: SyllableRef) => (target === 'untimed' ? !isTimed(r) : target.has(r.syllable.id));
   const isAnchor = (r: SyllableRef) => !isTarget(r) && isTimed(r);
   const segments: AutoTimingSegment[] = [];
@@ -94,8 +97,12 @@ export function isSegmentCurrent(lines: readonly Line[], segment: AutoTimingSegm
   const first = segment.units[0] && findSyllable(lines, segment.units[0].id);
 
   if (!first) return false;
-  const seq = syllableSequence(lines);
-  return fingerprint(seq, first.index, first.index + segment.units.length) === segment.fingerprint;
+
+  if (first.track !== 'lead') return false;
+
+  const seq = trackSequence(lines, 'lead');
+
+  return fingerprint(seq, first.trackIndex, first.trackIndex + segment.units.length) === segment.fingerprint;
 }
 
 /** Every syllable of the lines that contain one of `ids`. */
@@ -125,8 +132,9 @@ export function applyAutoTiming(segments: readonly AutoTimingSegment[], results:
         const times = results[k];
 
         if (!times || times.length !== segment.units.length || !isSegmentCurrent(d.lines, segment)) return;
-        const seq = syllableSequence(d.lines);
-        const first = findSyllable(d.lines, segment.units[0]!.id)!.index;
+
+        const seq = trackSequence(d.lines, 'lead');
+        const first = findSyllable(d.lines, segment.units[0]!.id)!.trackIndex;
         let last = segment.fromMs;
 
         segment.units.forEach((unit, u) => {

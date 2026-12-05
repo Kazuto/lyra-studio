@@ -6,13 +6,14 @@ import {
   editSyllableText,
   History,
   moveSyllableEdge,
+  setLinesBacking,
   setMeta,
   setSyllableTimes,
   setWordSyllables,
   shiftSyllables,
   type Command,
 } from '../src';
-import { ids, isOrdered, makeProject, timed } from './helpers';
+import { ids, isOrdered, makeProject, timed, withBacking } from './helpers';
 
 describe('History', () => {
   test('execute, undo, redo, labels', () => {
@@ -99,10 +100,13 @@ describe('History', () => {
   });
 });
 
-describe('History property: undo all / redo all', () => {
-  const base = timed(makeProject());
+describe.each([
+  ['lead only', timed(makeProject())],
+  ['with backing vocals over the lead', withBacking(timed(makeProject()))],
+])('History property (%s): undo all / redo all', (_, base) => {
   const sylIds = ids(base);
   const wordIds = base.lines.flatMap((l) => l.words.map((w) => w.id));
+  const lineIds = base.lines.map((l) => l.id);
   const idGen = counterIdGen('new');
 
   const commandArb: fc.Arbitrary<{ cmd: Command; gesture?: string }> = fc.oneof(
@@ -120,6 +124,9 @@ describe('History property: undo all / redo all', () => {
     fc
       .record({ id: fc.constantFrom(...wordIds), parts: fc.array(fc.string({ minLength: 1, maxLength: 4 }), { minLength: 1, maxLength: 4 }) })
       .map(({ id, parts }) => ({ cmd: setWordSyllables(id, parts, idGen) })),
+    fc
+      .record({ lines: fc.subarray(lineIds, { minLength: 1, maxLength: 2 }), on: fc.boolean() })
+      .map(({ lines, on }) => ({ cmd: setLinesBacking(lines, on) })),
   );
 
   test('random command sequences round-trip through undo and redo', () => {
@@ -143,13 +150,15 @@ describe('History property: undo all / redo all', () => {
     );
   });
 
-  test('edge moves and shifts keep timing ordered', () => {
+  test('edge moves, shifts and moves between tracks keep each track ordered', () => {
+    const keepsOrder = new Set(['moveSyllableEdge', 'shiftSyllables', 'clearTiming', 'setLinesBacking']);
+
     fc.assert(
       fc.property(fc.array(commandArb, { maxLength: 40 }), (steps) => {
         const h = new History(base);
 
         for (const { cmd } of steps) {
-          if (cmd.type === 'moveSyllableEdge' || cmd.type === 'shiftSyllables' || cmd.type === 'clearTiming') h.execute(cmd);
+          if (keepsOrder.has(cmd.type)) h.execute(cmd);
         }
 
         expect(isOrdered(h.doc)).toBe(true);

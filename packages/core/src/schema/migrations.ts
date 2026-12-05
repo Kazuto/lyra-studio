@@ -1,4 +1,5 @@
 import { CURRENT_SCHEMA_VERSION } from '../model/schema';
+import { defaultStyle } from '../style/presets';
 
 /** Upgrades a raw project.json object from `from` to `from + 1`. */
 export interface Migration {
@@ -6,8 +7,18 @@ export interface Migration {
   migrate(raw: Record<string, unknown>): Record<string, unknown>;
 }
 
-// Version 1 is the first format; future steps are appended here.
-export const MIGRATIONS: readonly Migration[] = [];
+export const MIGRATIONS: readonly Migration[] = [
+  {
+    // 2: the theme id (only "classic" ever existed) becomes the project's own style, and backgrounds
+    // get a dim level, ahead of pictures and videos.
+    from: 1,
+    migrate: ({ themeId: _, background, ...doc }) => ({
+      ...doc,
+      style: defaultStyle(),
+      background: { ...(background as Record<string, unknown>), dim: 0 },
+    }),
+  },
+];
 
 export class NewerSchemaError extends Error {
   constructor(readonly found: number) {

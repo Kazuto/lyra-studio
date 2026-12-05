@@ -1,0 +1,31 @@
+{
+  "name": "Lantern",
+  "style": {
+    "font": { "family": "Lyra Inter", "weight": 600, "size": 0.06 },
+    "outline": 0.06,
+    "lineSpacing": 1.55,
+    "margin": 0.1,
+    "sideMargin": 0.06,
+    "position": "bottom",
+    "fadeMs": 250,
+    "colors": {
+      "unsungFill": "#f4f1ff",
+      "unsungOutline": "#1b1830",
+      "sungFill": "#a99bff",
+      "sungOutline": "#1b1830"
+    },
+    "wipe": "syllable",
+    "softEdge": true,
+    "singerNames": true,
+    "titleCard": true,
+    "countdown": { "enabled": true, "afterGapMs": 4000 },
+    "backing": {
+      "position": "top",
+      "scale": 0.7,
+      "italic": true,
+      "glow": true,
+      "colors": { "unsungFill": "#d9d3f5cc", "sungFill": "#f2c879" }
+    }
+  },
+  "background": { "color": "#14121f", "dim": 0.4 }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "Neon",
+  "style": {
+    "font": { "family": "Lyra Montserrat", "weight": 800, "size": 0.068 },
+    "outline": 0.07,
+    "lineSpacing": 1.5,
+    "margin": 0.11,
+    "sideMargin": 0.05,
+    "position": "bottom",
+    "fadeMs": 200,
+    "colors": {
+      "unsungFill": "#e8faff",
+      "unsungOutline": "#0a0f24",
+      "sungFill": "#ff3df2",
+      "sungOutline": "#ffffff"
+    },
+    "wipe": "syllable",
+    "softEdge": true,
+    "singerNames": true,
+    "titleCard": true,
+    "countdown": { "enabled": true, "afterGapMs": 4000 },
+    "backing": {
+      "position": "top",
+      "scale": 0.72,
+      "italic": false,
+      "glow": true,
+      "colors": { "unsungFill": "#9ef3ffcc", "sungFill": "#3df2ff" }
+    }
+  },
+  "background": { "color": "#05060f", "dim": 0.5 }
+}

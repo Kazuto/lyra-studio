@@ -2,7 +2,7 @@
 // The controller feeds song times; each step returns the command to run (with one gestureId per
 // session, so a whole tap session undoes in one step).
 import type { Command } from '../history/command';
-import { findSyllable, syllableSequence } from '../model/queries';
+import { findSyllable, trackSequence } from '../model/queries';
 import type { Ms } from '../model/schema';
 import { clearOverrunFollowers } from '../timing/constraints';
 
@@ -63,7 +63,7 @@ function endAt(id: string, t: Ms): Command {
       const s = ref.syllable;
 
       s.end = s.start !== null ? Math.max(s.start, t) : t;
-      clearOverrunFollowers(syllableSequence(d.lines), ref.index, s.end);
+      clearOverrunFollowers(trackSequence(d.lines, ref.track), ref.trackIndex, s.end);
     },
   };
 }
@@ -73,14 +73,17 @@ function startAt(id: string, t: Ms): Command {
     type: 'tapStart',
     label: 'Tap timing',
     recipe: (d) => {
-      const sequence = syllableSequence(d.lines);
       const ref = findSyllable(d.lines, id);
 
       if (!ref) return;
+
+      const sequence = trackSequence(d.lines, ref.track);
+
       ref.syllable.start = t;
       ref.syllable.end = null;
-      // Earlier syllables must not run past the new start.
-      for (let k = ref.index - 1; k >= 0; k--) {
+
+      // Earlier syllables of the track must not run past the new start.
+      for (let k = ref.trackIndex - 1; k >= 0; k--) {
         const p = sequence[k]!.syllable;
 
         if (p.start !== null && p.start > t) {
@@ -93,7 +96,8 @@ function startAt(id: string, t: Ms): Command {
 
         if (p.start !== null || p.end !== null) break;
       }
-      clearOverrunFollowers(sequence, ref.index, t);
+
+      clearOverrunFollowers(sequence, ref.trackIndex, t);
     },
   };
 }

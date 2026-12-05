@@ -37,17 +37,19 @@ describe('project.json', () => {
   });
 
   test('runs the migration chain step by step', () => {
-    const v1 = makeProject();
-    const { meta, ...rest } = v1;
-    // A synthetic v0 that stored the title at the top level.
+    const latest = makeProject();
+    const { meta, ...rest } = latest;
+    // A synthetic v0 that stored the title at the top level (and a no-op step up to the latest version).
     const v0 = { ...rest, schemaVersion: 0, title: meta.title, artist: meta.artist, language: meta.language };
     const chain = [
       {
         from: 0,
         migrate: ({ title, artist, language, ...doc }: Record<string, unknown>) => ({ ...doc, meta: { title, artist, language } }),
       },
+      { from: 1, migrate: (doc: Record<string, unknown>) => doc },
     ];
-    expect(parseProjectJson(JSON.stringify(v0), chain)).toEqual(v1);
+
+    expect(parseProjectJson(JSON.stringify(v0), chain)).toEqual(latest);
     expect(() => migrate({ schemaVersion: 0 }, [])).toThrow(/no migration from schema version 0/);
   });
 });

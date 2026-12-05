@@ -1,5 +1,12 @@
 import { produce } from 'immer';
-import { counterIdGen, createProject, parseLyrics, syllableSequence, type Project } from '../src';
+import {
+  counterIdGen,
+  createProject,
+  parseLyrics,
+  syllableSequence,
+  trackSequence,
+  type Project,
+} from '../src';
 
 export const LYRICS = `Hel/lo dar/ling
 o/pen the door
@@ -40,15 +47,40 @@ export function ids(p: Project): string[] {
   return syllableSequence(p.lines).map((r) => r.syllable.id);
 }
 
-/** Checks the song-wide timing invariant: every timed value is non-decreasing in singing order. */
+/** Checks the timing invariant: within each track, every timed value is non-decreasing in singing order. */
 export function isOrdered(p: Project): boolean {
-  let last = -Infinity;
-  for (const { syllable: s } of syllableSequence(p.lines)) {
-    for (const t of [s.start, s.end]) {
-      if (t === null) continue;
-      if (t < last) return false;
-      last = t;
+  return (['lead', 'backing'] as const).every((track) => {
+    let last = -Infinity;
+
+    for (const { syllable: s } of trackSequence(p.lines, track)) {
+      for (const t of [s.start, s.end]) {
+        if (t === null) continue;
+
+        if (t < last) return false;
+
+        last = t;
+      }
     }
-  }
-  return true;
+
+    return true;
+  });
+}
+
+/**
+ * Makes the second line backing vocals, sung over the first (so the song-wide order is broken but
+ * each track is in order).
+ */
+export function withBacking(p: Project): Project {
+  return produce(p, (d) => {
+    const lead = d.lines[0]!.words[0]!.syllables[0]!.start!;
+    const backing = d.lines[1]!;
+
+    backing.backing = true;
+    backing.words
+      .flatMap((w) => w.syllables)
+      .forEach((s, i) => {
+        s.start = lead + 100 + i * 200;
+        s.end = lead + 300 + i * 200;
+      });
+  });
 }
