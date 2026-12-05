@@ -14,7 +14,7 @@ import {
   type Style,
   type WipeColors,
 } from '@lyra/core';
-import { BUNDLED_FONTS, bundledFont, cssFamily } from '@lyra/render';
+import { BUNDLED_FONTS, bundledFont, cssFamily, singerColors } from '@lyra/render';
 import ColorSwatch from '../components/ColorSwatch.vue';
 import RangeField from '../components/RangeField.vue';
 import SegmentedControl from '../components/SegmentedControl.vue';
@@ -44,16 +44,20 @@ const WEIGHTS: readonly [number, string][] = [
   [800, 'Extra bold'],
   [900, 'Black'],
 ];
-/** The singer color columns: fill and outline, sung and unsung. */
-const COLOR_KEYS: readonly { key: keyof WipeColors; name: string; ring: boolean }[] = [
-  { key: 'sungFill', name: 'sung fill', ring: false },
-  { key: 'sungOutline', name: 'sung outline', ring: true },
-  { key: 'unsungFill', name: 'unsung fill', ring: false },
-  { key: 'unsungOutline', name: 'unsung outline', ring: true },
+/** The singer color columns: fill and outline (shown around its fill), sung and unsung. */
+const COLOR_KEYS: readonly { key: keyof WipeColors; name: string; fill?: keyof WipeColors }[] = [
+  { key: 'sungFill', name: 'sung fill' },
+  { key: 'sungOutline', name: 'sung outline', fill: 'sungFill' },
+  { key: 'unsungFill', name: 'unsung fill' },
+  { key: 'unsungOutline', name: 'unsung outline', fill: 'unsungFill' },
 ];
 
 const doc = computed(() => project.doc!);
 const style = computed(() => doc.value.style);
+/** Each singer's colors: their own, or the defaults turned to their own hue. */
+const colorsOf = computed(
+  () => new Map(doc.value.singers.map((s) => [s.id, singerColors(style.value, doc.value, s.id)])),
+);
 const preset = computed(() => presets.find(style.value.presetId));
 const edited = computed(() => preset.value !== undefined && !matchesPreset(style.value, preset.value.preset));
 const presetTag = computed(() =>
@@ -229,7 +233,7 @@ const value = (e: Event) => (e.target as HTMLSelectElement).value;
           :key="c.key"
           :value="style.colors[c.key]"
           :label="`Default ${c.name}`"
-          :ring="c.ring"
+          :fill="c.fill && style.colors[c.fill]"
           @input="(v) => edit.set({ colors: { [c.key]: v } }, 'colors')"
           @change="edit.end('colors')"
         />
@@ -245,9 +249,9 @@ const value = (e: Event) => (e.target as HTMLSelectElement).value;
           <ColorSwatch
             v-for="c in COLOR_KEYS"
             :key="c.key"
-            :value="singer.colors?.[c.key] ?? style.colors[c.key]"
+            :value="colorsOf.get(singer.id)![c.key]"
             :label="`${singer.name} ${c.name}`"
-            :ring="c.ring"
+            :fill="c.fill && colorsOf.get(singer.id)![c.fill]"
             @input="(v) => setSingerColor(singer, c.key, v)"
             @change="project.endGesture(`singer-${singer.id}`)"
           />

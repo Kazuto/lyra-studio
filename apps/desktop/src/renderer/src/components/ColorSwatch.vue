@@ -1,12 +1,18 @@
 <script setup lang="ts">
-// A color input drawn as a swatch, or as a ring for an outline color. Colors can have alpha
-// (#rrggbbaa); the picker can't show it, so it picks the color and keeps the alpha.
-defineProps<{ value: string; label: string; ring?: boolean }>();
+// A color input drawn as a swatch, or, for an outline color, as a letter in `fill` outlined in it.
+// Colors can have alpha (#rrggbbaa); the picker can't show it, so it picks the color and keeps the alpha.
+defineProps<{ value: string; label: string; fill?: string }>();
 const emit = defineEmits<{ input: [value: string]; change: [] }>();
 </script>
 
 <template>
-  <label class="swatch" :class="{ ring }" :style="{ '--swatch': value }" :title="label">
+  <label
+    class="swatch"
+    :class="{ outline: fill }"
+    :style="{ '--swatch': value, '--fill': fill }"
+    :title="label"
+  >
+    <span v-if="fill" class="letter" aria-hidden="true">A</span>
     <input
       type="color"
       :aria-label="label"
@@ -27,11 +33,19 @@ const emit = defineEmits<{ input: [value: string]; change: [] }>();
   box-shadow: inset 0 0 0 1px var(--color-divider);
   cursor: pointer;
 }
-.swatch.ring {
+.swatch.outline {
+  display: grid;
+  place-items: center;
   background: none;
-  box-shadow:
-    inset 0 0 0 5px var(--swatch),
-    inset 0 0 0 6px var(--color-divider);
+}
+/* The outline is drawn outside the letter (paint-order), as the video draws it. */
+.letter {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--fill);
+  -webkit-text-stroke: 4px var(--swatch);
+  paint-order: stroke fill;
 }
 .swatch:has(input:focus-visible) {
   outline: 2px solid var(--color-accent);

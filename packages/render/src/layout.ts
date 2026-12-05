@@ -10,7 +10,7 @@ import {
   type Track,
   type WipeColors,
 } from '@lyra/core';
-import { cssFont, singerColors } from './style';
+import { cssFont, lineColors } from './style';
 
 export interface Size {
   width: number;
@@ -283,7 +283,7 @@ export function layoutOverlay(
       }
     });
 
-    const colors = singerColors(style, project, line.singerId);
+    const colors = lineColors(style, project, line);
     const before = lineBefore(line);
     const name = nameAbove(placement);
     const label = name ? labelFor(name, style, fitted, g.basePx, measurer) : null;
@@ -294,7 +294,7 @@ export function layoutOverlay(
       track: placement.track,
       outlinePx: style.outline * fitted.fontPx,
       segments: segmentsOf(boxes, style.wipe),
-      colors: backing ? { ...colors, ...style.backing.colors } : colors,
+      colors,
       glow: backing && style.backing.glow,
       showAt: placement.showAt,
       clearAt: placement.clearAt,

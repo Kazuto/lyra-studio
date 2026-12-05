@@ -121,6 +121,25 @@ describe('lyricsText', () => {
 describe('singers and backing vocals in lyrics', () => {
   const singers = [{ id: 'singer-1', name: 'Mira' }];
 
+  test('a name before the first line takes the place of a new project’s Singer 1', () => {
+    const fresh = [{ id: 'singer-1', name: 'Singer 1' }];
+    const named = parseLyrics('[Mira]\none\n[Theo]\ntwo', { language: 'en', idGen: counterIdGen(), singers: fresh });
+
+    expect(named.singers.map((s) => s.name)).toEqual(['Mira', 'Theo']);
+    expect(named.lines.map((l) => l.singerId)).toEqual(['singer-1', named.singers[1]!.id]);
+
+    // Once a line is sung by Singer 1, or the singer was changed, it stays.
+    const sung = parseLyrics('one\n[Mira]\ntwo', { language: 'en', idGen: counterIdGen(), singers: fresh });
+    const colored = parseLyrics('[Mira]\none', {
+      language: 'en',
+      idGen: counterIdGen(),
+      singers: [{ ...fresh[0]!, colors: { sungFill: '#ff0000' } }],
+    });
+
+    expect(sung.singers.map((s) => s.name)).toEqual(['Singer 1', 'Mira']);
+    expect(colored.singers.map((s) => s.name)).toEqual(['Singer 1', 'Mira']);
+  });
+
   test('[Name] gives the lines below to a singer, matched by name or added; (…) lines are backing', () => {
     const text = 'one two\n[Theo]\nthree four\n(ooh ooh)\n\n[mira]\nfive (six)\n[Theo]\nseven';
     const { lines, overrides, singers: all } = parseLyrics(text, { language: 'en', idGen: counterIdGen(), singers });

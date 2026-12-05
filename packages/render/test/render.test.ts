@@ -4,8 +4,10 @@ import {
   counterIdGen,
   createProject,
   defaultStyle,
+  hueOf,
   parseLyrics,
   syllableSequence,
+  turnColors,
   type Project,
 } from '@lyra/core';
 import {
@@ -84,14 +86,19 @@ describe('layout', () => {
     expect(wide.fontPx).toBeLessThan(BASE_PX);
   });
 
-  test("a singer's colors go over the style's", () => {
+  test("a singer's colors go over the style's, turned to the hue of their own sung color", () => {
     const colors = layoutOf(
       produce(p, (d) => {
         d.singers[0]!.colors = { sungFill: '#ff0000' };
       }),
     ).lines[0]!.colors;
 
-    expect(colors).toEqual({ ...STYLE.colors, sungFill: '#ff0000' });
+    expect(colors).toEqual({
+      ...turnColors(STYLE.colors, hueOf('#ff0000')! - hueOf(STYLE.colors.sungFill)!),
+      sungFill: '#ff0000',
+    });
+    // White stays white.
+    expect(colors.sungOutline).toBe(STYLE.colors.sungOutline);
   });
 
   test.each([
@@ -374,7 +381,7 @@ describe('fonts', () => {
       `700 16.00px ${cssFamily('Lyra Noto Sans')}`,
       `italic 700 16.00px ${cssFamily('Lyra Noto Sans')}`,
     ]);
-    expect(text.split('\n')).toEqual(['hello world', 'ooh', 'SINGER 1', 'MIRA', 'T', 'Theo']);
+    expect(text.split('\n')).toEqual(['hello world', 'ooh', 'MIRA', 'T', 'Theo']);
     expect(
       overlayFonts(
         produce(p, (d) => {

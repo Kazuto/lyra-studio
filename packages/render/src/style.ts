@@ -1,4 +1,4 @@
-import type { Project, Style, WipeColors } from '@lyra/core';
+import { singerTurn, turnColors, type Line, type Project, type Style, type WipeColors } from '@lyra/core';
 
 /** A font the app bundles. Projects name it by `family`; the app registers it as `face`. */
 export interface BundledFont {
@@ -79,9 +79,28 @@ export function overlayFonts(project: Project): { fonts: string[]; text: string 
   };
 }
 
-/** The style's colors with the singer's own over them. */
-export function singerColors(style: Style, project: Project, singerId: string): WipeColors {
-  const singer = project.singers.find((s) => s.id === singerId);
+/** How far a singer's colors turn from the style's (see singerTurn). */
+function turnOf(style: Style, project: Project, singerId: string): number {
+  const index = project.singers.findIndex((s) => s.id === singerId);
 
-  return { ...style.colors, ...singer?.colors };
+  return singerTurn(style.colors, Math.max(0, index), project.singers[index]?.colors?.sungFill);
+}
+
+/**
+ * The singer's colors: their own, over the style's turned to the singer's hue (the first singer's
+ * are the style's as they are, unless they picked a sung color of their own).
+ */
+export function singerColors(style: Style, project: Project, singerId: string): WipeColors {
+  const own = project.singers.find((s) => s.id === singerId)?.colors;
+
+  return { ...turnColors(style.colors, turnOf(style, project, singerId)), ...own };
+}
+
+/** A line's colors: its singer's, and for backing vocals the backing colors in the singer's hue over them. */
+export function lineColors(style: Style, project: Project, line: Line): WipeColors {
+  const colors = singerColors(style, project, line.singerId);
+
+  if (!line.backing) return colors;
+
+  return { ...colors, ...turnColors(style.backing.colors, turnOf(style, project, line.singerId)) };
 }

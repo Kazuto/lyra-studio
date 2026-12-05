@@ -1,4 +1,4 @@
-import { DEFAULT_SINGER_ID, type IdGen } from '../model/factory';
+import { DEFAULT_SINGER_ID, DEFAULT_SINGER_NAME, type IdGen } from '../model/factory';
 import type { LanguageCode, Line, PageOverride, Singer } from '../model/schema';
 import { suggestSyllables } from './hyphenate';
 
@@ -37,21 +37,29 @@ export function backingText(line: string): string | null {
   return inner.length > 0 ? inner : null;
 }
 
+/** Only the singer a new project starts with, as it was made. */
+const isUntouchedDefault = (singers: readonly Singer[]) =>
+  singers.length === 1 &&
+  singers[0]!.id === DEFAULT_SINGER_ID &&
+  singers[0]!.name === DEFAULT_SINGER_NAME &&
+  !singers[0]!.colors;
+
 /**
  * Pasted lyrics → untimed lines. One line per text line; a blank line marks a stanza break (the
  * next line starts a new page). A word containing the split marker ("beau/ti/ful") is split
  * exactly there; other words get suggested syllables.
  *
  * A line "[Name]" gives the lines below it to that singer, matched by name or added to `singers`
- * (which are returned, the given ones first); section headers like "[Chorus]" are skipped. A line
- * wrapped in parentheses is backing vocals.
+ * (which are returned, the given ones first); section headers like "[Chorus]" are skipped. A name
+ * before the first line takes the place of a new project's untouched "Singer 1", so it doesn't stay
+ * behind unused. A line wrapped in parentheses is backing vocals.
  */
 export function parseLyrics(
   text: string,
   o: { language: LanguageCode; idGen: IdGen; splitMarker?: string; singerId?: string; singers?: readonly Singer[] },
 ): { lines: Line[]; overrides: PageOverride[]; singers: Singer[] } {
   const marker = o.splitMarker ?? '/';
-  const singers: Singer[] = o.singers?.length ? [...o.singers] : [{ id: DEFAULT_SINGER_ID, name: 'Singer 1' }];
+  const singers: Singer[] = o.singers?.length ? [...o.singers] : [{ id: DEFAULT_SINGER_ID, name: DEFAULT_SINGER_NAME }];
   let singerId = o.singerId ?? singers[0]!.id;
   const lines: Line[] = [];
   const overrides: PageOverride[] = [];
@@ -68,6 +76,11 @@ export function parseLyrics(
 
       const key = named.toLowerCase();
       let singer = singers.find((s) => s.name.trim().toLowerCase() === key);
+
+      if (!singer && lines.length === 0 && isUntouchedDefault(singers)) {
+        singer = { id: DEFAULT_SINGER_ID, name: named };
+        singers[0] = singer;
+      }
 
       if (!singer) {
         singer = { id: o.idGen(), name: named };

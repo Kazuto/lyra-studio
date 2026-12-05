@@ -19,6 +19,7 @@ export * from './timing/auto-timing';
 export * from './tap/tap';
 export * from './paging/paging';
 export * from './style/presets';
+export { hueOf, singerTurn, turnColors, turnHue } from './style/singer-colors';
 export { parseLyrics } from './syllabify/parse-lyrics';
 export { lyricsText, toggleSplitAt } from './syllabify/edit';
 export { suggestSyllables } from './syllabify/hyphenate';

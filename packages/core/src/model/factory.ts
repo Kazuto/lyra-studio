@@ -14,6 +14,7 @@ export function counterIdGen(prefix = 'id'): IdGen {
 }
 
 export const DEFAULT_SINGER_ID = 'singer-1';
+export const DEFAULT_SINGER_NAME = 'Singer 1';
 
 export const DEFAULT_PAGING: Readonly<PagingSettings> = {
   // Rolling always shows the next line ahead of time, which fast passages need.
@@ -31,7 +32,7 @@ export function createProject(
     schemaVersion: CURRENT_SCHEMA_VERSION,
     meta: { title: init.title ?? 'Untitled', artist: init.artist ?? '', language: init.language ?? 'en' },
     audio: { original: null },
-    singers: [{ id: DEFAULT_SINGER_ID, name: 'Singer 1' }],
+    singers: [{ id: DEFAULT_SINGER_ID, name: DEFAULT_SINGER_NAME }],
     lines: [],
     paging: { ...DEFAULT_PAGING, overrides: [] },
     style: defaultStyle(),
