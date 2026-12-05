@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 
-/** The workspace's tabs: timing the lyrics, and exporting the video. */
-export type WorkspaceTab = 'edit' | 'render';
+/** The workspace's tabs: timing the lyrics, styling them, and exporting the video. */
+export type WorkspaceTab = 'edit' | 'style' | 'render';
 
 export const useUiStore = defineStore('ui', () => {
   const error = ref<string | null>(null);

@@ -1,5 +1,5 @@
 // The typed API the preload exposes to the renderer as `window.lyra`, and the channels behind it.
-import type { MediaRef } from '@lyra/core';
+import type { MediaRef, NamedPreset, Preset } from '@lyra/core';
 import type { SegmentResult } from '@lyra/ml';
 import type { ExportOptions, ExportProgress, ExportResult } from './export-job';
 import type { AlignSegmentRequest, MlProgressPhase } from './ml-protocol';
@@ -31,6 +31,9 @@ export const IPC = {
   mlSaveFlags: 'lyra:ml:save-flags',
   settingsGet: 'lyra:settings:get',
   settingsUpdate: 'lyra:settings:update',
+  presetsList: 'lyra:presets:list',
+  presetsSave: 'lyra:presets:save',
+  presetsRemove: 'lyra:presets:remove',
   beforeClose: 'lyra:window:before-close',
   readyToClose: 'lyra:window:ready-to-close',
   exportStart: 'lyra:export:start',
@@ -126,7 +129,8 @@ export interface AlignProgress {
   total: number;
 }
 
-export type AlignResult = { ok: true; segments: SegmentResult[] } | { ok: false; cancelled: boolean; error: string };
+export type AlignResult =
+  { ok: true; segments: SegmentResult[] } | { ok: false; cancelled: boolean; error: string };
 
 /** Separated tracks of the song, made with a tool such as Ultimate Vocal Remover. */
 export type StemKind = 'vocals' | 'instrumental';
@@ -195,6 +199,14 @@ export interface LyraApi {
   readonly settings: {
     get(): Promise<AppSettings>;
     update(patch: Partial<AppSettings>): Promise<AppSettings>;
+  };
+  /** The user's own style presets (the built-in ones come with @lyra/core). */
+  readonly presets: {
+    /** By name. */
+    list(): Promise<NamedPreset[]>;
+    /** Saves a preset under its name, replacing the one with that name if there is one. */
+    save(preset: Preset): Promise<NamedPreset>;
+    remove(id: string): Promise<void>;
   };
   readonly export: {
     /**

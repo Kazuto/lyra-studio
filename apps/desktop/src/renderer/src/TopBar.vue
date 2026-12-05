@@ -8,6 +8,7 @@ import {
   PhExport,
   PhFilmStrip,
   PhMicrophoneStage,
+  PhPalette,
   PhPencilSimple,
   PhTextAa,
   PhWarningCircle,
@@ -35,9 +36,15 @@ const audioFiles = ref<InstanceType<typeof AudioFilesDialog> | null>(null);
 
 const TABS: { id: WorkspaceTab; label: string; icon: typeof PhTextAa; key: string }[] = [
   { id: 'edit', label: 'Edit', icon: PhTextAa, key: '1' },
-  { id: 'render', label: 'Render', icon: PhFilmStrip, key: '2' },
+  { id: 'style', label: 'Style', icon: PhPalette, key: '2' },
+  { id: 'render', label: 'Render', icon: PhFilmStrip, key: '3' },
 ];
-const SAVE_LABELS: Record<SaveState, string> = { saved: 'Saved', pending: 'Edited', saving: 'Saving…', error: 'Not saved' };
+const SAVE_LABELS: Record<SaveState, string> = {
+  saved: 'Saved',
+  pending: 'Edited',
+  saving: 'Saving…',
+  error: 'Not saved',
+};
 const title = computed(() => project.doc && (project.doc.meta.title || project.name.replace(/\.lyra$/, '')));
 /** Work that belongs to the open project and has to end before it can be closed. */
 const busy = computed(() => tapping.active || exporter.running || auto.running);
@@ -75,10 +82,22 @@ const busy = computed(() => tapping.active || exporter.running || auto.running);
         <span class="save-state" :data-state="project.saveState">{{ SAVE_LABELS[project.saveState] }}</span>
       </span>
       <div class="history">
-        <button class="icon" aria-label="Undo" :title="project.undoLabel ? `Undo ${project.undoLabel}` : 'Undo'" :disabled="!project.canUndo" @click="project.undo()">
+        <button
+          class="icon"
+          aria-label="Undo"
+          :title="project.undoLabel ? `Undo ${project.undoLabel}` : 'Undo'"
+          :disabled="!project.canUndo"
+          @click="project.undo()"
+        >
           <PhArrowUUpLeft />
         </button>
-        <button class="icon" aria-label="Redo" :title="project.redoLabel ? `Redo ${project.redoLabel}` : 'Redo'" :disabled="!project.canRedo" @click="project.redo()">
+        <button
+          class="icon"
+          aria-label="Redo"
+          :title="project.redoLabel ? `Redo ${project.redoLabel}` : 'Redo'"
+          :disabled="!project.canRedo"
+          @click="project.redo()"
+        >
           <PhArrowUUpRight />
         </button>
       </div>
