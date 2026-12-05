@@ -151,6 +151,8 @@ const MENU_KEYS: Record<string, MenuAction> = {
   w: { kind: 'close' },
 };
 
+const TEXT_FIELDS = "textarea, input:not([type='radio'], [type='checkbox'], [type='range'], [type='color'])";
+
 function onKey(e: KeyboardEvent): void {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
 
@@ -165,7 +167,8 @@ function onKey(e: KeyboardEvent): void {
     return;
   }
 
-  if ((e.target as HTMLElement).closest('input, textarea, select')) return;
+  // Text fields undo their own typing; options, switches and sliders have no undo of their own.
+  if ((e.target as HTMLElement).closest(TEXT_FIELDS)) return;
 
   if (key === 'z' && !e.shiftKey) project.undo();
   else if (key === 'y' || (key === 'z' && e.shiftKey)) project.redo();
