@@ -12,8 +12,19 @@ declare global {
       stretchCheck(rate: number, engine: 'finer' | 'faster'): Promise<StretchCheck>;
       timelineStats(): { frames: number; totalMs: number; maxMs: number };
       resetTimelineStats(): void;
-      renderBench(width: number, height: number, fps: number, seconds: number): Promise<{ frames: number; drawn: number; fps: number }>;
-      renderStills(times: number[], width: number, height: number): Promise<string[]>;
+      renderBench(
+        width: number,
+        height: number,
+        fps: number,
+        seconds: number,
+      ): Promise<{ frames: number; drawn: number; fps: number }>;
+      renderStills(
+        times: number[],
+        width: number,
+        height: number,
+        variant?: { style?: Record<string, unknown>; paging?: Record<string, unknown> },
+      ): Promise<string[]>;
+      installedFonts(): Promise<string[] | null>;
     };
   }
 }

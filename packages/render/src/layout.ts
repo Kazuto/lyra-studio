@@ -1,5 +1,16 @@
-import { computePages, type Ms, type Page, type Project, type WipeColors } from '@lyra/core';
-import { singerColors, type Theme } from './theme';
+import {
+  lineTiming,
+  placeLines,
+  type Line,
+  type LinePlan,
+  type Placement,
+  type Ms,
+  type Project,
+  type Style,
+  type Track,
+  type WipeColors,
+} from '@lyra/core';
+import { cssFont, singerColors } from './style';
 
 export interface Size {
   width: number;
@@ -11,8 +22,8 @@ export interface TextMeasurer {
   measure(text: string, font: string): number;
 }
 
-export interface SyllableBox {
-  id: string;
+/** A stretch of a line the highlight sweeps over in one go: a syllable, a word or the whole line. */
+export interface WipeSegment {
   /** Horizontal extent relative to the line's x. */
   x0: number;
   x1: number;
@@ -20,90 +31,395 @@ export interface SyllableBox {
   end: Ms | null;
 }
 
-export interface LineLayout {
-  lineId: string;
+export interface TextLayout {
   text: string;
   font: string;
   fontPx: number;
-  outlinePx: number;
   /** Left edge and baseline of the text. */
   x: number;
   baseline: number;
   width: number;
-  syllables: SyllableBox[];
-  colors: WipeColors;
 }
 
-export interface PageLayout {
-  page: Page;
-  lines: LineLayout[];
+export interface Countdown {
+  /** The first dot goes at `from`, the last as the line starts at `to`. */
+  from: Ms;
+  to: Ms;
+  /** Center of the first dot; the others follow to the right. */
+  x: number;
+  y: number;
+  radius: number;
+  step: number;
+}
+
+export interface LineLayout extends TextLayout {
+  lineId: string;
+  track: Track;
+  outlinePx: number;
+  segments: WipeSegment[];
+  colors: WipeColors;
+  /** A glow in the sung color around the sung part. */
+  glow: boolean;
+  showAt: Ms;
+  clearAt: Ms;
+  /** The singer's name above the line. */
+  label: TextLayout | null;
+  /** Dots counting down to the first syllable after a long gap. */
+  countdown: Countdown | null;
+}
+
+export interface TitleCardLayout {
+  texts: TextLayout[];
+  colors: WipeColors;
+  outline: number;
+  /** Shown from the start until the first line appears. */
+  until: Ms;
 }
 
 export interface OverlayLayout {
   size: Size;
-  theme: Theme;
-  pages: PageLayout[];
+  fadeMs: number;
+  softEdge: boolean;
+  lines: LineLayout[];
+  titleCard: TitleCardLayout | null;
 }
 
-export function cssFont(theme: Theme, px: number): string {
-  return `${theme.fontWeight} ${px.toFixed(2)}px ${theme.fontFamily}`;
+/** The title card is shown only if there is at least this much time before the first line. */
+export const TITLE_CARD_MIN_MS = 2500;
+/** The countdown runs for at most this long. */
+export const COUNTDOWN_MS = 3000;
+export const COUNTDOWN_DOTS = 3;
+/** How far above its line's baseline a singer name sits, in em. */
+export const NAME_BASELINE_EM = 0.9;
+const COUNTDOWN_MIN_MS = 600;
+
+// Rough metrics of the overlay's text, in em, the same for every font: letters reach this far above
+// and below the baseline (outline included), singer names are this big, and the gap above a name is
+// at least MIN_NAME_GAP_EM.
+const ASCENT_EM = 0.75;
+const DESCENT_EM = 0.25;
+const NAME_SIZE_EM = 0.36;
+const NAME_CAP_EM = 0.72 * NAME_SIZE_EM;
+const MIN_NAME_GAP_EM = 0.25;
+
+/**
+ * Baseline distance, in em, from a line to the one below it when that one has a singer name above
+ * it. The name keeps the usual gap between lines (or at least MIN_NAME_GAP_EM) to the line above, so
+ * it clearly goes with its own line.
+ */
+export function namedLineSpacing(lineSpacing: number): number {
+  const gap = Math.max(lineSpacing - ASCENT_EM - DESCENT_EM, MIN_NAME_GAP_EM);
+
+  return gap + DESCENT_EM + NAME_BASELINE_EM + NAME_CAP_EM;
+}
+
+interface Geometry {
+  basePx: number;
+  maxWidth: number;
+  /** Baseline distance between lead lines, and to a line with a singer name above it. */
+  spacing: number;
+  namedSpacing: number;
+  /** Where a lead slot's lines go, unless one above them needs them further down (see layoutOverlay). */
+  lead: (slot: number) => number;
+  backing: (row: number) => number;
 }
 
 /**
- * Positions every page's lines in a frame of `size`. Pages use fixed line slots stacked above the
- * bottom margin, filled from the top. Syllable positions come from measuring the line's prefix up
- * to each syllable, so kerning across syllable boundaries is kept. Lines too wide for the frame
- * are shrunk to fit.
+ * Baselines of the lead slots and backing rows. The lead block sits at the style's position. Backing
+ * rows go at the top of the frame or right above the lead block, clear of a singer name above its
+ * first line, and below the block when it is at the top, clear of how far names can push its lines.
+ */
+function geometry(style: Style, linesPerPage: number, size: Size, names: boolean): Geometry {
+  const { height } = size;
+  const basePx = style.font.size * height;
+  const spacing = style.lineSpacing * basePx;
+  const namedSpacing = namedLineSpacing(style.lineSpacing) * basePx;
+  const backingPx = basePx * style.backing.scale;
+  const backingSpacing = style.lineSpacing * backingPx;
+  const last = linesPerPage - 1;
+
+  const lead = (slot: number) => {
+    if (style.position === 'top') return height * style.margin + basePx + slot * spacing;
+
+    if (style.position === 'center') return height / 2 + (slot - last / 2) * spacing + 0.35 * basePx;
+
+    return height * (1 - style.margin) - (last - slot) * spacing;
+  };
+
+  const between = (spacing + backingSpacing) / 2;
+  const nameReach = names ? (NAME_BASELINE_EM + NAME_CAP_EM - ASCENT_EM) * basePx : 0;
+  const pushed = names ? last * Math.max(0, namedSpacing - spacing) : 0;
+
+  const backing = (row: number) => {
+    if (style.position === 'top') return lead(last) + pushed + between + row * backingSpacing;
+
+    if (style.backing.position === 'top') return height * style.margin + backingPx + row * backingSpacing;
+
+    return lead(0) - between - nameReach - row * backingSpacing;
+  };
+
+  return { basePx, maxWidth: size.width * (1 - 2 * style.sideMargin), spacing, namedSpacing, lead, backing };
+}
+
+/** Lays out text centered at `baseline`, shrunk to fit `maxWidth`. */
+function fitText(
+  text: string,
+  font: (px: number) => string,
+  px: number,
+  maxWidth: number,
+  width: number,
+  baseline: number,
+  m: TextMeasurer,
+): TextLayout {
+  let fontPx = px;
+  let measured = m.measure(text, font(fontPx));
+
+  if (measured > maxWidth) {
+    fontPx *= maxWidth / measured;
+    measured = m.measure(text, font(fontPx));
+  }
+
+  return { text, font: font(fontPx), fontPx, x: (width - measured) / 2, baseline, width: measured };
+}
+
+/** Wipe segments from syllable boxes: each syllable, each word, or the whole line. */
+function segmentsOf(boxes: (WipeSegment & { word: number })[], wipe: Style['wipe']): WipeSegment[] {
+  if (wipe === 'syllable') return boxes.map(({ word: _, ...box }) => box);
+
+  const groups: (typeof boxes)[] = [];
+
+  for (const box of boxes) {
+    const last = groups.at(-1);
+
+    if (last && (wipe === 'line' || last[0]!.word === box.word)) last.push(box);
+    else groups.push([box]);
+  }
+
+  return groups.map((g) => {
+    const starts = g.map((b) => b.start).filter((t) => t !== null);
+    const last = g.at(-1)!;
+
+    return {
+      x0: g[0]!.x0,
+      x1: last.x1,
+      start: starts.length > 0 ? Math.min(...starts) : null,
+      end: last.end,
+    };
+  });
+}
+
+/**
+ * Positions every line that is on screen at some point in a frame of `size`, following the
+ * project's style and paging. Syllable positions come from measuring the line's prefix up to each
+ * syllable, so kerning across syllable boundaries is kept. Lines too wide for the frame shrink to fit.
+ *
+ * Singer names go above the first line of a page (or rolling run) and where the singer changes. A
+ * line with a name goes further down from the line above it, for the name; which line is above it
+ * changes while it shows (rolling), so it keeps clear of every one, and no line moves on screen.
  */
 export function layoutOverlay(
   project: Project,
-  theme: Theme,
   size: Size,
   measurer: TextMeasurer,
-  pages: Page[] = computePages(project.lines, project.paging),
+  plan: LinePlan = placeLines(project.lines, project.paging),
 ): OverlayLayout {
+  const { style } = project;
   const linesById = new Map(project.lines.map((l) => [l.id, l]));
-  const basePx = theme.fontSize * size.height;
-  const maxWidth = size.width * (1 - 2 * theme.sideMargin);
-  const slots = project.paging.linesPerPage;
-  const lastBaseline = size.height * (1 - theme.bottomMargin);
+  const lead = project.lines.filter((l) => !l.backing);
+  const leadIndex = new Map(lead.map((l, i) => [l.id, i]));
+  const names = style.singerNames && new Set(lead.map((l) => l.singerId)).size > 1;
+  const g = geometry(style, project.paging.linesPerPage, size, names);
+  const pageOf = new Map(plan.placements.map((p) => [p.lineId, p.page]));
+  const nameOf = new Map(project.singers.map((s) => [s.id, s.name.trim().toUpperCase()]));
+  const lineBefore = (line: Line) => lead[(leadIndex.get(line.id) ?? 0) - 1];
 
-  const layoutPage = (page: Page): PageLayout => ({
-    page,
-    lines: page.lineIds.map((id, slot) => {
-      const line = linesById.get(id)!;
-      const text = line.words.map((w) => w.syllables.map((s) => s.text).join('')).join(' ');
-      let fontPx = basePx;
-      let width = measurer.measure(text, cssFont(theme, fontPx));
-      if (width > maxWidth) {
-        fontPx *= maxWidth / width;
-        width = measurer.measure(text, cssFont(theme, fontPx));
+  const nameAbove = (p: Placement): string | null => {
+    const line = linesById.get(p.lineId)!;
+    const before = lineBefore(line);
+    const name = nameOf.get(line.singerId);
+    const changes = !before || before.singerId !== line.singerId || pageOf.get(before.id) !== p.page;
+
+    return names && p.track === 'lead' && name && changes ? name : null;
+  };
+
+  // Lead baselines, slot by slot from the top: each line at its slot's place, or further down to keep
+  // its distance from the lines on screen in the slot above while it shows.
+  const leadBaseline = new Map<string, number>();
+  const leadPlacements = plan.placements.filter((p) => p.track === 'lead').sort((a, b) => a.slot - b.slot);
+
+  for (const p of leadPlacements) {
+    const distance = nameAbove(p) ? g.namedSpacing : g.spacing;
+    let baseline = g.lead(p.slot);
+
+    for (const q of leadPlacements) {
+      const together = q.showAt < p.clearAt && p.showAt < q.clearAt;
+
+      if (q.slot === p.slot - 1 && together)
+        baseline = Math.max(baseline, leadBaseline.get(q.lineId)! + distance);
+    }
+
+    leadBaseline.set(p.lineId, baseline);
+  }
+
+  const lines = plan.placements.map((placement): LineLayout => {
+    const line = linesById.get(placement.lineId)!;
+    const backing = placement.track === 'backing';
+    const px = backing ? g.basePx * style.backing.scale : g.basePx;
+    const font = (fontPx: number) => cssFont(style.font, fontPx, backing && style.backing.italic);
+    const baseline = backing ? g.backing(placement.slot) : leadBaseline.get(line.id)!;
+    const text = line.words.map((w) => w.syllables.map((s) => s.text).join('')).join(' ');
+    const fitted = fitText(text, font, px, g.maxWidth, size.width, baseline, measurer);
+    const boxes: (WipeSegment & { word: number })[] = [];
+    let prefix = '';
+
+    line.words.forEach((word, wi) => {
+      if (wi > 0) prefix += ' ';
+
+      for (const s of word.syllables) {
+        const x0 = measurer.measure(prefix, fitted.font);
+
+        prefix += s.text;
+        boxes.push({ x0, x1: measurer.measure(prefix, fitted.font), start: s.start, end: s.end, word: wi });
       }
-      const font = cssFont(theme, fontPx);
-      const syllables: SyllableBox[] = [];
-      let prefix = '';
-      line.words.forEach((word, wi) => {
-        if (wi > 0) prefix += ' ';
-        for (const s of word.syllables) {
-          const x0 = measurer.measure(prefix, font);
-          prefix += s.text;
-          syllables.push({ id: s.id, x0, x1: measurer.measure(prefix, font), start: s.start, end: s.end });
-        }
-      });
-      return {
-        lineId: id,
-        text,
-        font,
-        fontPx,
-        outlinePx: theme.outline * fontPx,
-        x: (size.width - width) / 2,
-        baseline: lastBaseline - (slots - 1 - slot) * theme.lineSpacing * basePx,
-        width,
-        syllables,
-        colors: singerColors(theme, project, line.singerId),
-      };
-    }),
+    });
+
+    const colors = singerColors(style, project, line.singerId);
+    const before = lineBefore(line);
+    const name = nameAbove(placement);
+    const label = name ? labelFor(name, style, fitted, g.basePx, measurer) : null;
+
+    return {
+      ...fitted,
+      lineId: line.id,
+      track: placement.track,
+      outlinePx: style.outline * fitted.fontPx,
+      segments: segmentsOf(boxes, style.wipe),
+      colors: backing ? { ...colors, ...style.backing.colors } : colors,
+      glow: backing && style.backing.glow,
+      showAt: placement.showAt,
+      clearAt: placement.clearAt,
+      label,
+      countdown: backing
+        ? null
+        : countdownFor(line, before, style, placement.showAt, fitted, label, g.basePx),
+    };
   });
 
-  return { size, theme, pages: pages.map(layoutPage) };
+  return {
+    size,
+    fadeMs: style.fadeMs,
+    softEdge: style.softEdge,
+    lines,
+    titleCard: titleCardFor(project, plan, size, g, measurer),
+  };
+}
+
+function labelFor(
+  name: string,
+  style: Style,
+  fitted: TextLayout,
+  basePx: number,
+  measurer: TextMeasurer,
+): TextLayout {
+  const fontPx = NAME_SIZE_EM * basePx;
+  const font = cssFont({ family: style.font.family, weight: 700 }, fontPx);
+  const width = measurer.measure(name, font);
+
+  // Centered above the line.
+  return {
+    text: name,
+    font,
+    fontPx,
+    x: fitted.x + (fitted.width - width) / 2,
+    baseline: fitted.baseline - NAME_BASELINE_EM * basePx,
+    width,
+  };
+}
+
+/** Dots before the song's first line, and before a line that follows a gap of at least the style's afterGapMs. */
+function countdownFor(
+  line: Line,
+  before: Line | undefined,
+  style: Style,
+  showAt: Ms,
+  fitted: TextLayout,
+  label: TextLayout | null,
+  basePx: number,
+): Countdown | null {
+  const { firstStart } = lineTiming(line);
+
+  if (!style.countdown.enabled || firstStart === null) return null;
+
+  if (before) {
+    const prevEnd = lineTiming(before).lastEnd;
+
+    if (prevEnd === null || firstStart - prevEnd < style.countdown.afterGapMs) return null;
+  }
+
+  const from = Math.max(showAt, firstStart - COUNTDOWN_MS);
+
+  if (firstStart - from < COUNTDOWN_MIN_MS) return null;
+
+  const radius = 0.09 * basePx;
+  const step = 0.32 * basePx;
+  const gap = 0.3 * basePx;
+  // Above the start of the line, on the name's row; left of the name if they would touch.
+  let x = fitted.x + radius;
+
+  if (label && x + (COUNTDOWN_DOTS - 1) * step + radius + gap > label.x) {
+    x = label.x - gap - (COUNTDOWN_DOTS - 1) * step - radius;
+  }
+
+  return {
+    from,
+    to: firstStart,
+    x,
+    y: label ? label.baseline - 0.13 * basePx : fitted.baseline - basePx,
+    radius,
+    step,
+  };
+}
+
+/** Title and artist in the middle of the frame until the first line shows, if that is long enough. */
+function titleCardFor(
+  project: Project,
+  plan: LinePlan,
+  size: Size,
+  g: Geometry,
+  measurer: TextMeasurer,
+): TitleCardLayout | null {
+  const { style, meta } = project;
+  const until = Math.min(...plan.placements.map((p) => p.showAt));
+
+  if (!style.titleCard || until < TITLE_CARD_MIN_MS) return null;
+
+  const entries = [
+    { text: meta.title.trim(), px: 1.15 * g.basePx, weight: style.font.weight },
+    { text: meta.artist.trim(), px: 0.7 * g.basePx, weight: Math.min(style.font.weight, 600) },
+  ].filter((e) => e.text.length > 0);
+
+  if (entries.length === 0) return null;
+
+  const gap = 0.45 * g.basePx;
+  const height = entries.reduce((h, e) => h + e.px, 0) + gap * (entries.length - 1);
+  let baseline = (size.height - height) / 2;
+
+  const texts = entries.map((e) => {
+    baseline += e.px;
+    const fitted = fitText(
+      e.text,
+      (px) => cssFont({ family: style.font.family, weight: e.weight }, px),
+      e.px,
+      g.maxWidth,
+      size.width,
+      baseline,
+      measurer,
+    );
+
+    baseline += gap;
+
+    return fitted;
+  });
+
+  return { texts, colors: style.colors, outline: style.outline, until };
 }

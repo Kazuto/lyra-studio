@@ -1,11 +1,12 @@
 // Loaded only when the e2e tests launch the app (LYRA_TEST=1). Exposes measurements that need the
 // real Chromium audio stack but no speakers.
+import { History, setPagingSettings, setStyle, type PagingSettings, type StylePatch } from '@lyra/core';
 import { AUDIO_SAMPLE_RATE } from '../../shared/audio-format';
 import { clickTimesMs, renderClickTrack } from './audio/calibration';
 import { AudioEngine } from './audio/engine';
 import type { StretchEngine } from './audio/player-protocol';
 import { drawExportFrame, renderFrames } from './export/render-frames';
-import { loadOverlayFonts } from './render/fonts';
+import { installedFontFamilies, loadProjectFonts } from './render/fonts';
 import { layoutFor } from './render/overlay';
 import { useProjectStore } from './stores/project';
 import { useTransportStore } from './stores/transport';
@@ -27,7 +28,11 @@ async function stretchCheck(rate: number, engine: StretchEngine): Promise<Stretc
   const sr = AUDIO_SAMPLE_RATE;
   const track = renderClickTrack(sr);
   const seconds = track.left.length / sr / rate;
-  const ctx = new OfflineAudioContext({ numberOfChannels: 2, length: Math.ceil(seconds * sr), sampleRate: sr });
+  const ctx = new OfflineAudioContext({
+    numberOfChannels: 2,
+    length: Math.ceil(seconds * sr),
+    sampleRate: sr,
+  });
   const player = (await AudioEngine.create(ctx)).createPlayer(engine);
 
   await player.ready;
@@ -89,8 +94,13 @@ export interface RenderBench {
 }
 
 /** Export rendering of the open project without ffmpeg: draw + readback only (the bench's lower bound). */
-async function renderBench(width: number, height: number, fps: number, seconds: number): Promise<RenderBench> {
-  await loadOverlayFonts();
+async function renderBench(
+  width: number,
+  height: number,
+  fps: number,
+  seconds: number,
+): Promise<RenderBench> {
+  await loadProjectFonts(useProjectStore().doc!);
   const frames = Math.ceil(seconds * fps);
   const started = performance.now();
   const drawn = await renderFrames(useProjectStore().doc!, { width, height, fps, frames }, () => undefined);
@@ -98,13 +108,31 @@ async function renderBench(width: number, height: number, fps: number, seconds: 
   return { frames, drawn, fps: frames / ((performance.now() - started) / 1000) };
 }
 
+/** Style and paging changes to render the open project with, without changing it. */
+export interface StillsVariant {
+  style?: StylePatch;
+  paging?: Partial<PagingSettings>;
+}
+
 /**
  * Export frames of the open project at the given times, over its background as ffmpeg would
  * composite them, as PNG data URLs. For golden-frame tests.
  */
-async function renderStills(times: number[], width: number, height: number): Promise<string[]> {
-  await loadOverlayFonts();
-  const project = useProjectStore().doc!;
+async function renderStills(
+  times: number[],
+  width: number,
+  height: number,
+  variant: StillsVariant = {},
+): Promise<string[]> {
+  const history = new History(useProjectStore().doc!);
+
+  if (variant.style) history.execute(setStyle(variant.style));
+
+  if (variant.paging) history.execute(setPagingSettings(variant.paging));
+
+  const project = history.doc;
+
+  await loadProjectFonts(project);
   const layout = layoutFor(project);
   const canvas = new OffscreenCanvas(width, height);
   // willReadFrequently keeps the canvas on the CPU rasterizer, as in the export window.
@@ -143,6 +171,7 @@ export function installTestHooks(): void {
       resetTimelineStats,
       renderBench,
       renderStills,
+      installedFonts: installedFontFamilies,
     },
   });
 }

@@ -27,7 +27,10 @@ test('golden frames of the classic paged wipe', async () => {
   const env = { FONTCONFIG_FILE: join(__dirname, 'fixtures/fonts.conf') };
   const first = await launch(env);
   const folder = await setupProject(first, { dir, seconds: 14, lyrics: LYRICS });
-  const { app, page } = await retimeAndReopen(first, folder, timing, env);
+  // New projects roll; these frames guard the page-swap look from before styles existed.
+  const { app, page } = await retimeAndReopen(first, folder, timing, env, (doc) => {
+    doc.paging.mode = 'pageSwap';
+  });
 
   const stills = await page.evaluate((times) => window.__lyraTest.renderStills(times, 1280, 720), FRAMES.map(([, ms]) => ms));
 
@@ -38,6 +41,43 @@ test('golden frames of the classic paged wipe', async () => {
     // comparison, so the per-pixel threshold can be strict: an 8/255 shift of the sung color fails.
     expect.soft(png).toMatchSnapshot(`${FRAMES[i]![0]}.png`, { maxDiffPixelRatio: 0.001, threshold: 0.01 });
   });
+
+  await app.close();
+  await rm(dir, { recursive: true, force: true });
+});
+
+// Two singers, and backing vocals sung over the third line.
+const STYLED_LYRICS = ['[Mira]', 'Hello world', 'sing along with me', '[Theo]', 'here we go again', '(la la la)'].join('\n');
+const STYLED_STARTS = [3000, 4800, 9000, 9400];
+const styledTiming: Timing = (line, k) => [STYLED_STARTS[line]! + k * 400, STYLED_STARTS[line]! + (k + 1) * 400];
+const PAGES_OF_3 = { mode: 'pageSwap', linesPerPage: 3 };
+
+const STYLED_FRAMES: [name: string, ms: number, variant: { style?: Record<string, unknown>; paging?: Record<string, unknown> }][] = [
+  ['rolling', 7200, {}], // the third line has taken the first line's place
+  ['backing', 10_000, {}], // halfway through the second "la", at the top
+  ['backing-glow', 10_000, { style: { backing: { glow: true } } }],
+  ['top-three-lines', 5600, { style: { position: 'top' }, paging: PAGES_OF_3 }],
+  ['singer-names', 9600, { style: { singerNames: true }, paging: PAGES_OF_3 }],
+  ['word-wipe', 3600, { style: { wipe: 'word' } }], // three quarters through "Hello"
+  ['line-wipe', 3600, { style: { wipe: 'line' } }], // halfway through the line
+  ['soft-edge', 3200, { style: { softEdge: true } }], // halfway through "Hel"
+  ['countdown', 1500, { style: { countdown: { enabled: true } } }], // two dots left
+  ['title-card', 1000, { style: { titleCard: true }, paging: { leadInMs: 500 } }],
+];
+
+test('golden frames of the styles', async () => {
+  const dir = await tempDir();
+  const env = { FONTCONFIG_FILE: join(__dirname, 'fixtures/fonts.conf') };
+  const first = await launch(env);
+  const folder = await setupProject(first, { dir, seconds: 14, lyrics: STYLED_LYRICS });
+  const { app, page } = await retimeAndReopen(first, folder, styledTiming, env);
+
+  for (const [name, ms, variant] of STYLED_FRAMES) {
+    const [dataUrl] = await page.evaluate(([t, v]) => window.__lyraTest.renderStills([t], 1280, 720, v), [ms, variant] as const);
+    const png = Buffer.from(dataUrl!.slice(dataUrl!.indexOf(',') + 1), 'base64');
+
+    expect.soft(png).toMatchSnapshot(`${name}.png`, { maxDiffPixelRatio: 0.001, threshold: 0.01 });
+  }
 
   await app.close();
   await rm(dir, { recursive: true, force: true });
