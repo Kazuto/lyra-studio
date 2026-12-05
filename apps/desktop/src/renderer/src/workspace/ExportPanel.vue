@@ -1,15 +1,18 @@
 <script setup lang="ts">
 // The Render tab's left panel: what to export.
-import { computed } from 'vue';
-import { PhExport } from '@phosphor-icons/vue';
+import { computed, ref } from 'vue';
+import { PhExport, PhFileArrowUp } from '@phosphor-icons/vue';
+import { serializeProject } from '@lyra/core';
 import { EXPORT_FPS, EXPORT_RESOLUTIONS, type ExportResolution } from '../../../shared/export-job';
 import SegmentedControl from '../components/SegmentedControl.vue';
 import { formatDuration } from '../format';
 import { useExportStore } from '../stores/export';
 import { useProjectStore } from '../stores/project';
+import { useUiStore } from '../stores/ui';
 
 const project = useProjectStore();
 const exporter = useExportStore();
+const ui = useUiStore();
 const RESOLUTIONS = (Object.keys(EXPORT_RESOLUTIONS) as ExportResolution[]).map((r) => ({ value: r, label: r }));
 const FPS = EXPORT_FPS.map((fps) => ({ value: fps, label: String(fps) }));
 const audioOptions = computed(() => [
@@ -18,6 +21,18 @@ const audioOptions = computed(() => [
 ]);
 const size = computed(() => EXPORT_RESOLUTIONS[exporter.options.resolution]);
 const song = computed(() => project.doc?.audio.original ?? null);
+/** Lines an .rzlrc can hold: every syllable timed. */
+const timedLines = computed(
+  () => project.doc?.lines.filter((l) => l.words.every((w) => w.syllables.every((s) => s.start !== null && s.end !== null))).length ?? 0,
+);
+/** The .rzlrc saved last, and how many lines it had to leave out. */
+const savedRzlrc = ref<{ name: string; skipped: number } | null>(null);
+
+async function exportRzlrc(): Promise<void> {
+  const result = await window.lyra.export.rzlrc(serializeProject(project.doc!));
+
+  if (result.ok) savedRzlrc.value = { name: result.path.split(/[\\/]/).at(-1)!, skipped: result.skipped };
+}
 </script>
 
 <template>
@@ -43,6 +58,17 @@ const song = computed(() => project.doc?.audio.original ?? null);
       <span>{{ size.width }}×{{ size.height }} · {{ exporter.options.fps }} fps</span>
     </div>
     <button class="primary" :disabled="exporter.running || !song" @click="exporter.start()"><PhExport />Export…</button>
+    <div class="rzlrc">
+      <button :disabled="timedLines === 0" @click="ui.run(exportRzlrc)"><PhFileArrowUp />Export lyrics as .rzlrc…</button>
+      <p v-if="savedRzlrc" class="hint" data-testid="rzlrc-saved">
+        Saved {{ savedRzlrc.name }}.
+        <template v-if="savedRzlrc.skipped > 0">
+          {{ savedRzlrc.skipped }} {{ savedRzlrc.skipped === 1 ? 'line that isn’t' : 'lines that aren’t' }} fully timed
+          {{ savedRzlrc.skipped === 1 ? 'was' : 'were' }} left out.
+        </template>
+      </p>
+      <p v-else class="hint">The timed lyrics, for YouTube Movie Maker.</p>
+    </div>
   </section>
 </template>
 
@@ -78,6 +104,13 @@ h2 {
 }
 .spacer {
   flex: 1;
+}
+.rzlrc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 14px;
+  box-shadow: inset 0 1px 0 var(--color-divider);
 }
 .summary {
   display: flex;

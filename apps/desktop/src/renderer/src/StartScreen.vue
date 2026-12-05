@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { PhFolderOpen, PhMagnifyingGlass, PhMicrophoneStage, PhMusicNotes, PhPlus } from '@phosphor-icons/vue';
+import {
+  PhArrowSquareIn,
+  PhFolderOpen,
+  PhMagnifyingGlass,
+  PhMicrophoneStage,
+  PhMusicNotes,
+  PhPlus,
+} from '@phosphor-icons/vue';
 import { PRODUCT_NAME } from '@lyra/core';
 import type { RecentProject } from '../../shared/ipc-contract';
 import type { MenuAction } from './AppMenu.vue';
@@ -32,6 +39,7 @@ function status(p: RecentProject): { label: string; tag: string } {
 
 const create = () => emit('pick', { kind: 'new' });
 const openExisting = () => emit('pick', { kind: 'open' });
+const importYtmm = () => emit('pick', { kind: 'import' });
 const openRecent = (folder: string) => emit('pick', { kind: 'recent', folder });
 
 onMounted(() => void ui.run(async () => (recent.value = await window.lyra.project.recent())));
@@ -54,6 +62,9 @@ onMounted(() => void ui.run(async () => (recent.value = await window.lyra.projec
           <button @click="openExisting">
             <span class="label"><PhFolderOpen />Open project…</span>
             <span class="shortcut">{{ MOD }}O</span>
+          </button>
+          <button title="A .rzmmpj project from KaddaOKTools or YouTube Movie Maker" @click="importYtmm">
+            <span class="label"><PhArrowSquareIn />Import YTMM project…</span>
           </button>
         </div>
       </section>

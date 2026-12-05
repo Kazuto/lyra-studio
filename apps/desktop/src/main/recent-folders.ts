@@ -6,7 +6,10 @@ import { readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 /** Songs and stems share a folder (they usually sit together); projects have their own. */
-export type FolderKind = 'media' | 'project';
+export type FolderKind = 'media' | 'project' | 'ytmm';
+
+const KINDS: readonly FolderKind[] = ['media', 'project', 'ytmm'];
+
 type Folders = Partial<Record<FolderKind, string>>;
 
 let cached: Folders | null = null;
@@ -23,7 +26,7 @@ async function load(): Promise<Folders> {
 
       cached = {};
 
-      for (const kind of ['media', 'project'] as const) if (typeof o[kind] === 'string') cached[kind] = o[kind];
+      for (const kind of KINDS) if (typeof o[kind] === 'string') cached[kind] = o[kind];
     } catch {
       cached = {};
     }

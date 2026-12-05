@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { PRODUCT_NAME } from '@lyra/core';
-import type { OpenedProject } from '../../shared/ipc-contract';
+import type { OpenedProject, YtmmImportReport } from '../../shared/ipc-contract';
 import type { MenuAction } from './AppMenu.vue';
+import ImportReportDialog from './ImportReportDialog.vue';
 import StartScreen from './StartScreen.vue';
 import { isFontMissing } from './render/fonts';
 import TopBar from './TopBar.vue';
@@ -30,6 +31,8 @@ const wizardStep = ref<WizardStep>('audio');
 const wizardRun = ref(0);
 /** Whether the wizard was opened on a project the editor can already show (so it can be closed). */
 const wizardClosable = ref(false);
+/** What the YouTube Movie Maker project just imported brought in, until the report is closed. */
+const importReport = ref<YtmmImportReport | null>(null);
 /** The project's font while it isn't on this computer (Noto Sans stands in for it), until dismissed. */
 const missingFont = ref<string | null>(null);
 
@@ -108,6 +111,17 @@ function onMenu(action: MenuAction): Promise<void> {
       audio.clear();
       exporter.result = null;
       await window.lyra.project.close();
+
+      return;
+    }
+
+    if (action.kind === 'import') {
+      const imported = await window.lyra.project.importYtmm();
+
+      if (!imported) return;
+
+      await show(imported.opened, false);
+      importReport.value = imported.report;
 
       return;
     }
@@ -198,6 +212,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       @done="openEditor"
     />
     <WorkspaceView v-else />
+    <ImportReportDialog
+      v-if="importReport && project.doc"
+      :report="importReport"
+      @close="importReport = null"
+    />
   </div>
   <div class="banners">
     <p v-if="ui.error" class="banner error" role="alert">{{ ui.error }}</p>

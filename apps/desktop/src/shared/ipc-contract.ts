@@ -1,5 +1,5 @@
 // The typed API the preload exposes to the renderer as `window.lyra`, and the channels behind it.
-import type { ImageRef, MediaRef, NamedPreset, Preset, VideoRef } from '@lyra/core';
+import type { ImageRef, MediaRef, NamedPreset, Preset, RzlrcReport, VideoRef } from '@lyra/core';
 import type { SegmentResult } from '@lyra/ml';
 import type { ExportOptions, ExportProgress, ExportResult } from './export-job';
 import type { AlignSegmentRequest, MlProgressPhase } from './ml-protocol';
@@ -13,6 +13,8 @@ export const IPC = {
   projectClose: 'lyra:project:close',
   projectChooseLocation: 'lyra:project:choose-location',
   projectPlace: 'lyra:project:place',
+  projectImportYtmm: 'lyra:project:import-ytmm',
+  projectReadRzlrc: 'lyra:project:read-rzlrc',
   audioImport: 'lyra:audio:import',
   audioLoad: 'lyra:audio:load',
   audioOverview: 'lyra:audio:overview',
@@ -40,6 +42,7 @@ export const IPC = {
   readyToClose: 'lyra:window:ready-to-close',
   exportStart: 'lyra:export:start',
   exportCancel: 'lyra:export:cancel',
+  exportRzlrc: 'lyra:export:rzlrc',
   /** main → editor, and export window → main. */
   exportProgress: 'lyra:export:progress',
   // Between main and the export window only.
@@ -152,12 +155,52 @@ export interface LoadedAudio {
 /** A picture or video copied into the project to show behind the lyrics. */
 export type ImportedBackground = { kind: 'image'; media: ImageRef } | { kind: 'video'; media: VideoRef };
 
+/** The files of a YouTube Movie Maker project, by what they are for. */
+export type YtmmRole = 'song' | 'instrumental' | 'vocals' | 'background' | 'lyrics';
+
+export interface YtmmFileReport {
+  role: YtmmRole;
+  /** The file name the project names, or null if it names none. */
+  name: string | null;
+  found: boolean;
+  /** Why a file that was found couldn't be used. */
+  error?: string;
+}
+
+/** What importing a YouTube Movie Maker project brought in. */
+export interface YtmmImportReport {
+  files: YtmmFileReport[];
+  /** What reading the lyrics found, if there were any. */
+  lyrics: (RzlrcReport & { lines: number }) | null;
+}
+
+export interface YtmmImport {
+  opened: OpenedProject;
+  report: YtmmImportReport;
+}
+
+/** A picked .rzlrc, decoded. */
+export interface RzlrcFile {
+  name: string;
+  xml: string;
+}
+
+export type RzlrcExportResult = { ok: true; path: string; skipped: number } | { ok: false; cancelled: true };
+
 export interface LyraApi {
   readonly productName: string;
   readonly versions: { readonly electron: string; readonly chrome: string; readonly node: string };
   readonly project: {
     /** Creates an untitled project in the folder used last for projects; the wizard names and places it. */
     create(): Promise<OpenedProject>;
+    /**
+     * Asks for a YouTube Movie Maker project (.rzmmpj, as KaddaOKTools makes them) and creates a
+     * project from it in the folder used last for projects: its song, stems, background and lyrics,
+     * as far as they are found. Null if cancelled.
+     */
+    importYtmm(): Promise<YtmmImport | null>;
+    /** Asks for a YouTube Movie Maker lyrics file (.rzlrc) and returns its text. Null if cancelled. */
+    readRzlrc(): Promise<RzlrcFile | null>;
     /** Asks for a project folder to open. Null if cancelled. */
     open(): Promise<OpenedProject | null>;
     /** The projects opened most recently, newest first. */
@@ -231,6 +274,11 @@ export interface LyraApi {
     cancel(): Promise<void>;
     /** Sets the progress listener, replacing the previous one. */
     onProgress(listener: (progress: ExportProgress) => void): void;
+    /**
+     * Asks where to save, then writes the timed lines of `projectJson` as YouTube Movie Maker lyrics
+     * (.rzlrc). Lines that aren't fully timed are left out and counted.
+     */
+    rzlrc(projectJson: string): Promise<RzlrcExportResult>;
   };
   /** True when launched by the e2e tests (LYRA_TEST=1). */
   readonly testMode: boolean;

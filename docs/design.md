@@ -1,6 +1,6 @@
 # Lyra Studio — Design
 
-Status: draft v0.4 · 2026-12-05 · decisions from the initial planning interview, corrected after tooling research and the M0 spike (no built-in stem separation), updated for M3 (paging, styles, backing vocals)
+Status: draft v0.5 · 2026-12-05 · decisions from the initial planning interview, corrected after tooling research and the M0 spike (no built-in stem separation), updated for M3 (paging, styles, backing vocals) and M4 (YouTube Movie Maker files instead of `.kbp`)
 
 ## 1. Product scope
 
@@ -10,7 +10,7 @@ Lyra Studio is a cross-platform desktop editor (Windows, macOS, Linux) that goes
 audio (+ your own stems) + lyrics → syllable splits → AI draft alignment → timing fixes → styling → MP4
 ```
 
-It is inspired by Karafun Studio and KaddaOKTools. KaddaOKTools only times lyrics and hands rendering to Windows-only apps (YTMM, Karaoke Builder Studio). Lyra Studio owns its renderer, which is what makes it multi-platform.
+It is inspired by Karafun Studio and KaddaOKTools. KaddaOKTools only times lyrics and hands them to YouTube Movie Maker (YTMM), a Windows-only app, for rendering. Lyra Studio owns its renderer, which is what makes it multi-platform.
 
 License: GPL-3.0. Distributed through GitHub Releases.
 
@@ -24,7 +24,7 @@ License: GPL-3.0. Distributed through GitHub Releases.
 - Tap-timing with slowed playback (25–100%, pitch preserved) and drag editing on the waveform
 - Auto paging with manual overrides; both full-page swap and rolling line replacement
 - Styles from JSON presets (four built in, plus your own), bundled and installed fonts, and backgrounds with dimming: a color, a picture, a video, or a generated one that follows the singing
-- KBS `.kbp` import and export
+- YouTube Movie Maker files, as KaddaOKTools makes them: projects (`.rzmmpj`) come in with their song, stems, background and timed lyrics; timed lyrics (`.rzlrc`) come in and go back out
 - Western scripts (Latin, Cyrillic, Greek) with per-language auto-hyphenation
 
 ### Deferred (the model is ready, the feature is not in v1)
@@ -33,6 +33,7 @@ License: GPL-3.0. Distributed through GitHub Releases.
 - Per-syllable singers (`Syllable.singerId` already exists) and lead lines sung at the same time; backing vocals are in v1
 - Other layout modes (scrolling, word-pop) as further paging modes of the placement engine
 - `.ass`, enhanced LRC, UltraStar, MP3+G (CDG) export
+- Karaoke Builder Studio `.kbp` import and export, if its users ask for it
 - Per-line style overrides
 - Code signing, notarization, auto-update
 - Lyric transcription for songs without lyrics
@@ -63,12 +64,12 @@ License: GPL-3.0. Distributed through GitHub Releases.
 | Languages | Western scripts in v1; CJK-ready model | Keeps v1 layout simple without painting the format into a corner |
 | Audio | Web Audio; our own AudioWorklet holds the PCM and drives Rubber Band (`rubberband-wasm`, C API); latency compensation and calibration | Slowed, pitch-preserved playback for accurate tapping, with an exact song-position clock |
 | Project format | Project folder with versioned `project.json` | Human-readable, diffable, robust to crashes; zip it for sharing |
-| Interchange | KBS `.kbp` import + export only | The format today's KBS/KaddaOKTools users live in |
+| Interchange | YouTube Movie Maker: `.rzmmpj` import, `.rzlrc` import + export | The files KaddaOKTools hands its songs over in, so those songs move over, and timing can go back |
 | Paging | Auto paging with overrides that survive re-alignment | Works out of the box, fixable when the algorithm is wrong |
 | Styling | The project keeps its own copy of the style, made from a JSON preset; singer colors derive from it; no per-line styles in v1 | A project renders the same on any machine and after presets change; presets stay shareable files without style-inheritance complexity |
 | UX flow | New-project wizard, then one main workspace | Guided setup; no tab-hopping while fixing timing |
 | Release | GitHub Actions + electron-builder, unsigned in v1 | No cost or secrets before there is an audience |
-| Testing | Layered: core unit tests, golden frames, alignment benchmark, one e2e path | Timing math, the `.kbp` parser and wipe rendering are where silent bugs hide |
+| Testing | Layered: core unit tests, golden frames, alignment benchmark, one e2e path | Timing math, the `.rzlrc` reader and wipe rendering are where silent bugs hide |
 
 ## 3. Architecture
 
@@ -101,11 +102,10 @@ apps/desktop/      electron-vite app: main/, preload/, renderer/ (Vue 3 + Pinia)
 packages/core/     model, commands + undo, paging, syllabification, timing ops (no Vue, no DOM)
 packages/render/   layout and Canvas/WebGL drawing of the lyrics overlay (no Vue)
 packages/ml/       CTC alignment, tokenizer, model registry (the worker entry is apps/desktop/src/ml-worker)
-packages/kbp/      .kbp parser and writer
-fixtures/          short freely licensed songs, .kbp samples, golden frames
+fixtures/          short freely licensed songs, golden frames
 ```
 
-Dependency rule: `render` and `kbp` depend on `core`; `desktop` depends on everything; `ml` depends on no workspace package (core turns the project into plain alignment units of the same shape). Only `apps/desktop` imports Vue.
+Dependency rule: `render` depends on `core`; `desktop` depends on everything; `ml` depends on no workspace package (core turns the project into plain alignment units of the same shape). Only `apps/desktop` imports Vue.
 
 Package scope is `@lyra/*`. Workspace packages export their TypeScript source (`"exports": {".": "./src/index.ts"}`) and appear in `apps/desktop`'s devDependencies, so electron-vite bundles them; they are never loaded as `.ts` at runtime.
 
@@ -210,6 +210,18 @@ Rules:
 - **Backing lines** come and go on their own: each appears `leadInMs` before its first syllable and clears `tailMs` after its last. Backing lines on screen at the same time take turns between two rows.
 - **Overrides:** `breakBefore` and `noBreakBefore` start or join a page at a line. `showAt` and `clearAt` replace the computed times, keyed by a page's first line in page-swap mode and by the line itself otherwise. The line inspector and the timeline set them; "Automatic times" removes them.
 
+### YouTube Movie Maker files (`packages/core/src/interop`)
+
+Neither format is documented. What follows was learned from KaddaOKTools (MIT licensed), which reads and writes both, and from the files of about 80 hand-timed songs. Core reads and writes the text; main decodes and encodes the bytes, as the encodings vary: lyrics are UTF-16 with a byte order mark, while projects also turn up as UTF-8 or in the Windows code page while declaring UTF-16.
+
+- **`.rzlrc` (timed lyrics):** one or more `<Lyric>` layers, each `<item dStartTime dEndTime>` a line in seconds. Its text marks where each piece ends: `Sun<10.38>ny ` ends "Sun" at 10.38, where "ny" starts, and `<10.38+0.5>` leaves a half-second rest before the next piece. Whitespace separates words, and the pieces of a word are its syllables.
+- **Layers:** projects spread a song over several. Copies of a layer (for effects) repeat its lines at the same times and are dropped; layers taking every other page are merged by time; lines wholly in parentheses (usually a "Top" layer) become backing vocals.
+- **Track order:** where a line ends after the next one in its track starts, its last syllable is cut back to that start. A lead line that starts while the line before is still being sung becomes backing vocals; one that overlaps in both tracks comes in untimed. The import report counts each case.
+- **Colors and font:** the first layer's sung and unsung fill and outline (BGR numbers) and font name go into the project's style, the background color into its background.
+- **`.rzmmpj` (project):** `<line eLine=…>` tracks, fixed per role: 2 the song, 46 the instrumental, 47 the vocals, 15 the background, 4 the lyrics. KaddaOKTools places the audio 0.1 s after the lyrics on the YTMM timeline; the lyrics are timed against the audio file itself, so the import keeps their times.
+- **Moved files:** a project names its files by the paths they had where it was saved, usually another computer's Windows paths. Each is looked for by its last folders and name under the project's folder and up to five folders above it, longest match first; at least the folder it is in has to match. Files that aren't found or can't be used are reported and left out.
+- **Export:** lead lines go in one layer and backing vocals, in parentheses, in a second one placed at the top, with the layer settings KaddaOKTools writes for a new file. Times are rounded to hundredths of a second, rests get `+`, and lines that aren't fully timed are left out and counted.
+
 ### Project folder
 
 ```
@@ -268,13 +280,13 @@ Jobs report progress and can be cancelled. Results arrive as one undoable comman
 
 The look follows the Nocturne design system (dark, outlined controls, one violet accent), with Inter and Phosphor icons bundled locally because the CSP allows no CDN.
 
-- **Start screen:** new or open a project, and the recently opened projects with their timing status, length and last edit. Main keeps the list (`recent-projects.json` in userData); the editor can only open a folder that is on it.
-- **New-project wizard:** a card with four steps: the song and optionally its vocal and instrumental stems (each with a small waveform), the lyrics (with a hint for `[Name]` and `(backing)` lines), the suggested syllable splits, then an automatic draft (or tapping in the editor). The wizard asks for every file; it never guesses from the folder contents (a known KaddaOKTools annoyance). "Edit lyrics…" reopens it at the lyrics step, closable.
+- **Start screen:** new or open a project, import a YouTube Movie Maker project, and the recently opened projects with their timing status, length and last edit. Main keeps the list (`recent-projects.json` in userData); the editor can only open a folder that is on it. An import names the new project after the song and opens it with a report of each file found or missing, the changes made to keep the lines in order, and the guessed language to confirm.
+- **New-project wizard:** a card with four steps: the song and optionally its vocal and instrumental stems (each with a small waveform), the lyrics (with a hint for `[Name]` and `(backing)` lines), the suggested syllable splits, then an automatic draft (or tapping in the editor). The wizard asks for every file; it never guesses from the folder contents (a known KaddaOKTools annoyance). Its lyrics step can also take timed lyrics from an `.rzlrc`. "Edit lyrics…" reopens it at the lyrics step, closable.
 - **Where projects go:** New project asks nothing. It starts as `Untitled.lyra` in the folder used last for projects (at first `Documents/Lyra Studio`). The song's tags fill in an empty title and artist, the song step's "Save to" moves the project elsewhere, and leaving a wizard step (or closing the window) renames the folder after the song, `Artist - Title.lyra`, with the characters no platform allows in a file name left out and a number added if the name is taken. Once the editor opens, the folder keeps its name. A new project left untouched (no song, lyrics, title or artist, nothing else in its folder) is deleted again when it is closed.
 - **Workspace:** a top bar (save state, undo, edit lyrics, audio files, export) and three tabs (keys 1–3).
   - *Edit*: the lyrics panel (page dividers, a dot in each line's singer color, backing lines indented in italics), the preview with transport, an inspector for the selected lines, and the waveform timeline. The inspector taps, auto-times, clears and finds the next flagged syllable; sets the lines' singer and whether they are backing vocals; and shows one line's time on screen, with a switch to start a new page there. The timeline has a lane for backing lines above the lead lines, blocks in their singer's color, and a Screen lane whose bar ends drag to move when a page shows or clears (double-click resets).
   - *Style*: on the left the preset (built-in or the user's own, "Save preset…"), the font, the singers (name, four colors, remove, add), the wipe and the layout (page swap or rolling, lines on screen, position, singer names). On the right the background (a color, a picture, a video, or a generated pattern with its light colors, speed and "Follow the singing"; and dim), the title card and countdown, and the look of backing vocals. Every change is undoable.
-  - *Render*: export settings on the left and the export's progress or result on the right.
+  - *Render*: export settings on the left and the export's progress or result on the right, and the timed lyrics as an `.rzlrc` for YouTube Movie Maker.
 
 ## 4. Milestones
 
@@ -284,16 +296,16 @@ The look follows the Nocturne design system (dark, outlined controls, one violet
 | M1 | Vertical slice, no ML in the app | Monorepo, CI (lint, unit tests). Core model with undo. Project folder I/O. Load audio, paste lyrics, syllable splits, tap-timing at reduced speed, waveform dragging, auto-paged preview with the default theme, MP4 export on a solid background. First golden-frame tests. |
 | M2 | Automatic timing | Stem import, ml-worker, model download manager, alignment with anchors and confidence flags, background jobs in the wizard and workspace with progress and cancel. Evaluation on hand-timed songs decides the shipped models. Alignment benchmark in CI (CPU). |
 | M3 | Paging and styling | Page overrides, page-swap and rolling modes, the Style tab with JSON presets and the user's own, fonts, per-singer colors, backing vocals, image/video backgrounds, title card, countdown dots, per-line singer picker. |
-| M4 | KBS interop | `.kbp` import and export with round-trip fixture tests. Unknown or unsupported fields are preserved, not dropped. |
+| M4 | YouTube Movie Maker interop | `.rzmmpj` import (song, stems, background, lyrics, colors and font, with moved files found again) and `.rzlrc` import and export. Every hand-timed song of the evaluation library reads, keeps its tracks in order and survives a write and read. |
 | M5 | Release | electron-builder on a GitHub Actions matrix: Windows NSIS + portable zip, macOS dmg (arm64 + x64), Linux AppImage + .deb (+ AUR). Unsigned-install instructions in the README. |
 
 ## 5. Testing
 
-- **Unit (Vitest):** timing commands and undo, the v1 → v2 migration, paging and placement in both modes, lyrics with singers and backing lines, singer colors, syllabification, CTC Viterbi and the alignment rules, the ffmpeg arguments for backgrounds, `.kbp` round-trips against fixture files.
+- **Unit (Vitest):** timing commands and undo, the v1 → v2 migration, paging and placement in both modes, lyrics with singers and backing lines, singer colors, syllabification, CTC Viterbi and the alignment rules, the ffmpeg arguments for backgrounds, reading `.rzlrc` layers, rests and overlaps, `.rzlrc` write → read round trips, and finding the moved files of a project.
 - **Golden frames:** render frames at fixed timestamps in headless Electron and pixel-diff against stored baselines (with a small tolerance for font anti-aliasing differences between operating systems): the Classic paged wipe, and each style option (rolling, three lines at the top, word and line wipe, soft edge, title card, countdown, singer names, backing lines with and without glow), and each generated background (with a looser tolerance, as software WebGL may round differently on another CPU).
 - **Alignment benchmark** (`pnpm --filter @lyra/ml bench`): a freely licensed song from JamendoLyrics with annotated word onsets, downloaded pinned by sha256 rather than committed, runs in CI on the CPU with the default model. It fails above a 75 ms median or 200 ms p90 word onset error (the default model measures 41 and 107 ms), or on an unflagged line start more than 1 s off (whole-song alignment can place the first words in an intro, but must flag them). Accuracy on real songs is measured locally against hand-timed projects (`packages/ml/eval`), which stay out of the repository.
 - **ML integration:** a tiny generated ONNX model (a few KB) is served from a local HTTP server in the e2e tests, so they exercise the download, the real worker and the wizard and workspace flows without the network and stay fast.
-- **End-to-end (Playwright for Electron):** the path from the wizard to an exported MP4, plus the workspace flows: tapping, automatic timing, the Style tab and presets, backgrounds (checked in exported frames with ffmpeg), and the Edit tab's singer, backing and page controls.
+- **End-to-end (Playwright for Electron):** the path from the wizard to an exported MP4, plus the workspace flows: tapping, automatic timing, the Style tab and presets, backgrounds (checked in exported frames with ffmpeg), the Edit tab's singer, backing and page controls, and YouTube Movie Maker import and export.
 
 ## 6. Risks and open questions
 
@@ -305,7 +317,7 @@ The look follows the Nocturne design system (dark, outlined controls, one violet
 - **CPU-only machines and memory.** The int8 large models need about 2 GB and 18 s per song on the CPU, the base model about 1.2 GB and 11 s. The worker releases the model when idle. Shorter windows saved little memory and didn't change accuracy.
 - **WebGPU** in onnxruntime-node is experimental and untested on Windows and macOS. A worker crash falls back to the CPU and is remembered.
 - **Hyphenation is not sung syllabification.** TeX patterns avoid splits a singer would make (e.g. single-letter syllables). The wizard's split review step must make corrections fast.
-- **KaddaOKTools code reuse.** Check its license before borrowing anything (especially `.kbp` handling).
+- **Undocumented YouTube Movie Maker files.** The formats were learned from KaddaOKTools and real files, not a specification. Exported `.rzlrc` files use the layer settings KaddaOKTools writes, which YTMM accepts, but haven't been opened in YTMM by us yet.
 - **Installed fonts** make a project depend on the computer: on one without the font it is drawn in Noto Sans, with a warning. Bundling the font into the project folder would fix that, where the font's license allows.
 - **Long video backgrounds** take a while to convert into their preview copy the first time (it is cached afterwards).
 - **Generated backgrounds without a GPU.** With software WebGL (SwiftShader), a 1080p30 export draws 25–55 frames a second depending on the pattern, about real time; with a GPU the shaders cost little and reading the frames back dominates.

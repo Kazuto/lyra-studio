@@ -1,6 +1,9 @@
 // Reads the timed lyrics of an .rzlrc project (UTF-16LE XML): each <item dStartTime dEndTime> is a
-// line whose <text> marks every syllable after the first with its start time, `Now <15.21>my mind`.
-// Projects often have several <Lyric> layers (copies for effects, titles); the first holds the timing.
+// line whose <text> marks every syllable after the first with its start time, `Now <15.21>my mind`;
+// `<15.21+0.4>` ends the syllable before at 15.21 and starts the next 0.4 s later. Projects often
+// have several <Lyric> layers (copies for effects, titles); the first holds the timing. The app
+// reads all of them with readRzlrc in @lyra/core, which plain Node can't load (it imports without
+// file extensions), so the evaluation keeps this small reader.
 
 export interface RzSyllable {
   text: string;
@@ -51,13 +54,13 @@ export function parseRzlrc(xml: string): RzLyrics {
 
     if (startMs === null || endMs === null) continue;
 
-    const parts = unescape(m[2]!).split(/<(\d+(?:\.\d+)?)>/);
+    const parts = unescape(m[2]!).split(/<(\d+(?:\.\d+)?)(?:\+(\d+(?:\.\d+)?))?>/);
     const syllables: RzSyllable[] = [];
     let previous = '';
 
-    for (let k = 0; k < parts.length; k += 2) {
+    for (let k = 0; k < parts.length; k += 3) {
       const raw = parts[k]!;
-      const at = k === 0 ? startMs : Math.round(Number(parts[k - 1]) * 1000);
+      const at = k === 0 ? startMs : Math.round((Number(parts[k - 2]) + Number(parts[k - 1] ?? 0)) * 1000);
       const text = raw.trim();
 
       if (text) syllables.push({ text, startMs: at, wordStart: syllables.length === 0 || /\s$/.test(previous) || /^\s/.test(raw) });
