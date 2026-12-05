@@ -173,7 +173,8 @@ async function startExport(
 }
 
 function exportBackground(background: Background, folder: string): ExportBackground {
-  if (background.kind === 'color') return { kind: 'color', color: background.color };
+  // A generated background is drawn into the frames themselves (dimmed there), so they cover the color.
+  if (background.kind === 'color' || background.kind === 'generated') return { kind: 'color', color: background.color };
 
   return { kind: background.kind, path: resolveInProject(folder, background.media.path), dim: background.dim };
 }

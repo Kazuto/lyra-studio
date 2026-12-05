@@ -22,7 +22,11 @@ declare global {
         times: number[],
         width: number,
         height: number,
-        variant?: { style?: Record<string, unknown>; paging?: Record<string, unknown> },
+        variant?: {
+          style?: Record<string, unknown>;
+          paging?: Record<string, unknown>;
+          background?: Record<string, unknown>;
+        },
       ): Promise<string[]>;
       installedFonts(): Promise<string[] | null>;
     };

@@ -17,7 +17,7 @@ export const useBackgroundStore = defineStore('background', () => {
     () => {
       const background = project.doc?.background;
 
-      if (!background || background.kind === 'color') return null;
+      if (background?.kind !== 'image' && background?.kind !== 'video') return null;
 
       return { folder: project.folder, kind: background.kind, path: background.media.path };
     },

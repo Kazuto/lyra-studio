@@ -82,3 +82,26 @@ test('golden frames of the styles', async () => {
   await app.close();
   await rm(dir, { recursive: true, force: true });
 });
+
+const PATTERNS = ['flow', 'aurora', 'bokeh', 'waves', 'stars'] as const;
+
+test('golden frames of the generated backgrounds', async () => {
+  const dir = await tempDir();
+  const env = { FONTCONFIG_FILE: join(__dirname, 'fixtures/fonts.conf') };
+  const first = await launch(env);
+  const folder = await setupProject(first, { dir, seconds: 14, lyrics: STYLED_LYRICS });
+  const { app, page } = await retimeAndReopen(first, folder, styledTiming, env);
+
+  for (const pattern of PATTERNS) {
+    // Just after the first line starts, as it lights up.
+    const background = { kind: 'generated', color: '#0b0b16', dim: 0, generated: { pattern, speed: 1, followSinging: true } };
+    const [dataUrl] = await page.evaluate((v) => window.__lyraTest.renderStills([3100], 1280, 720, v), { background });
+    const png = Buffer.from(dataUrl!.slice(dataUrl!.indexOf(',') + 1), 'base64');
+
+    // Software WebGL (SwiftShader) may round a little differently on another CPU.
+    expect.soft(png).toMatchSnapshot(`generated-${pattern}.png`, { maxDiffPixelRatio: 0.01, threshold: 0.05 });
+  }
+
+  await app.close();
+  await rm(dir, { recursive: true, force: true });
+});

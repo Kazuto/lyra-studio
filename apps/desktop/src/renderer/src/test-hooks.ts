@@ -1,11 +1,19 @@
 // Loaded only when the e2e tests launch the app (LYRA_TEST=1). Exposes measurements that need the
 // real Chromium audio stack but no speakers.
-import { History, setPagingSettings, setStyle, type PagingSettings, type StylePatch } from '@lyra/core';
+import {
+  History,
+  setBackground,
+  setPagingSettings,
+  setStyle,
+  type Background,
+  type PagingSettings,
+  type StylePatch,
+} from '@lyra/core';
 import { AUDIO_SAMPLE_RATE } from '../../shared/audio-format';
 import { clickTimesMs, renderClickTrack } from './audio/calibration';
 import { AudioEngine } from './audio/engine';
 import type { StretchEngine } from './audio/player-protocol';
-import { drawExportFrame, renderFrames } from './export/render-frames';
+import { drawExportFrame, generatedLayer, renderFrames } from './export/render-frames';
 import { installedFontFamilies, loadProjectFonts } from './render/fonts';
 import { layoutFor } from './render/overlay';
 import { useProjectStore } from './stores/project';
@@ -108,10 +116,11 @@ async function renderBench(
   return { frames, drawn, fps: frames / ((performance.now() - started) / 1000) };
 }
 
-/** Style and paging changes to render the open project with, without changing it. */
+/** Style, paging and background changes to render the open project with, without changing it. */
 export interface StillsVariant {
   style?: StylePatch;
   paging?: Partial<PagingSettings>;
+  background?: Background;
 }
 
 /**
@@ -130,6 +139,8 @@ async function renderStills(
 
   if (variant.paging) history.execute(setPagingSettings(variant.paging));
 
+  if (variant.background) history.execute(setBackground(variant.background));
+
   const project = history.doc;
 
   await loadProjectFonts(project);
@@ -137,10 +148,12 @@ async function renderStills(
   const canvas = new OffscreenCanvas(width, height);
   // willReadFrequently keeps the canvas on the CPU rasterizer, as in the export window.
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  const generated = generatedLayer(project, { width, height });
   const stills: string[] = [];
 
   for (const t of times) {
-    drawExportFrame(ctx, layout, { width, height }, t);
+    generated?.draw(t);
+    drawExportFrame(ctx, layout, { width, height }, t, generated?.canvas);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'destination-over';
     ctx.fillStyle = project.background.color;
@@ -158,6 +171,8 @@ async function renderStills(
       }),
     );
   }
+
+  generated?.dispose();
 
   return stills;
 }

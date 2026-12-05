@@ -1,6 +1,6 @@
 import { nanoid } from 'nanoid';
 import { BUILT_IN_PRESETS, DEFAULT_PRESET_ID, defaultStyle } from '../style/presets';
-import { CURRENT_SCHEMA_VERSION, type LanguageCode, type PagingSettings, type Project } from './schema';
+import { CURRENT_SCHEMA_VERSION, type Generated, type LanguageCode, type PagingSettings, type Project } from './schema';
 
 export type IdGen = () => string;
 
@@ -24,6 +24,9 @@ export const DEFAULT_PAGING: Readonly<PagingSettings> = {
   leadInMs: 2500,
   tailMs: 1000,
 };
+
+/** What a generated background starts with when it is first chosen. */
+export const DEFAULT_GENERATED: Readonly<Generated> = { pattern: 'aurora', speed: 1, followSinging: true };
 
 export function createProject(
   init: { title?: string; artist?: string; language?: LanguageCode } = {},

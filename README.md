@@ -45,8 +45,10 @@ installers. [docs/design.md](docs/design.md) describes the plan and the architec
   bundled fonts or the ones installed on your computer; colors, outline and spacing;
   a wipe by syllable, word or line, with an optional soft edge; a title card and
   countdown dots before the singing starts.
-- **Backgrounds:** a color, a picture or a looping video, dimmed as much as you like
-  so the lyrics stay readable.
+- **Backgrounds:** a color, a picture, a looping video, or a generated pattern (flow,
+  aurora, bokeh, waves or stars) that lights up as lines and syllables are sung, so
+  the video shows the singing even without vocals. Dim it as much as you like so the
+  lyrics stay readable.
 - **Preview:** the video as it will look, while you edit and while you tap.
 - **Export:** MP4 (H.264 and AAC) at 720p or 1080p and 25, 30 or 60 fps, drawn by
   the same code as the preview.

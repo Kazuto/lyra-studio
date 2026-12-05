@@ -1,8 +1,16 @@
 <script setup lang="ts">
-// The video as it will look: the background (color, picture or video, dimmed) under a transparent
-// canvas with the lyrics.
+// The video as it will look: the background (color, picture or video, dimmed, or a generated one
+// drawn by WebGL) under a transparent canvas with the lyrics.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import type { OverlayLayout } from '@lyra/render';
+import {
+  createGeneratedRenderer,
+  generatedFrame,
+  generatedSize,
+  singingCues,
+  type GeneratedRenderer,
+  type OverlayLayout,
+  type SingingCues,
+} from '@lyra/render';
 import { drawFrame, layoutFor } from '../render/overlay';
 import { loadProjectFonts } from '../render/fonts';
 import { overlayFonts } from '@lyra/render';
@@ -19,12 +27,18 @@ const transport = useTransportStore();
 const background = useBackgroundStore();
 const canvas = ref<HTMLCanvasElement | null>(null);
 const video = ref<HTMLVideoElement | null>(null);
+const generatedCanvas = ref<HTMLCanvasElement | null>(null);
 /** The picture or video behind the lyrics, if there is one. */
 const media = computed(() => {
   const b = project.doc?.background;
 
-  return b && b.kind !== 'color' ? b : null;
+  return b?.kind === 'image' || b?.kind === 'video' ? b : null;
 });
+const generated = computed(() => project.doc?.background.kind === 'generated');
+/** WebGL2 isn't available, so a generated background can't be drawn. */
+const unsupported = ref(false);
+let renderer: GeneratedRenderer | null = null;
+let cues: SingingCues | null = null;
 const layout = shallowRef<OverlayLayout | null>(null);
 /** Counts finished font loads: the layout is measured again after each. */
 const fontLoads = ref(0);
@@ -52,10 +66,18 @@ watch(
     }
 
     layout.value = doc ? layoutFor(doc) : null;
+    cues = doc ? singingCues(doc) : null;
     dirty = true;
   },
   { immediate: true },
 );
+
+watch(generatedCanvas, (el) => {
+  renderer?.dispose();
+  renderer = el ? createGeneratedRenderer(el) : null;
+  unsupported.value = el !== null && renderer === null;
+  dirty = true;
+});
 
 function followSong(el: HTMLVideoElement, t: number, durationMs: number): void {
   const at = loopedSeconds(t, durationMs);
@@ -89,9 +111,24 @@ function frame(): void {
 
   const t = transport.nowMs();
 
-  if (video.value && doc.background.kind === 'video') followSong(video.value, t, doc.background.media.durationMs);
+  if (video.value && doc.background.kind === 'video')
+    followSong(video.value, t, doc.background.media.durationMs);
 
   if (!dirty && t === drawnAt) return;
+
+  const under = generatedCanvas.value;
+  const g = renderer && cues ? generatedFrame(doc, cues, t) : null;
+
+  if (under && g) {
+    const size = generatedSize(g.pattern, { width: el.width, height: el.height });
+
+    if (under.width !== size.width || under.height !== size.height) {
+      under.width = size.width;
+      under.height = size.height;
+    }
+
+    renderer!.draw(g);
+  }
 
   drawFrame(el.getContext('2d')!, layout.value, t, el.width, el.height);
   drawnAt = t;
@@ -119,6 +156,7 @@ onBeforeUnmount(() => {
   document.fonts.removeEventListener('loadingdone', onFontsLoaded);
   cancelAnimationFrame(raf);
   observer?.disconnect();
+  renderer?.dispose();
 });
 </script>
 
@@ -143,9 +181,18 @@ onBeforeUnmount(() => {
       data-testid="preview-background"
       @loadedmetadata="soughtTo = NaN"
     ></video>
+    <canvas
+      v-else-if="generated"
+      ref="generatedCanvas"
+      class="layer"
+      data-testid="preview-generated"
+    ></canvas>
     <div v-if="media" class="layer dim" :style="{ opacity: media.dim }"></div>
     <canvas ref="canvas" data-testid="preview"></canvas>
     <p v-if="background.preparing" class="status">Preparing video…</p>
+    <p v-else-if="generated && unsupported" class="status">
+      This computer can’t draw generated backgrounds, so the background color is used.
+    </p>
   </div>
 </template>
 

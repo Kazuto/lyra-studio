@@ -1,8 +1,19 @@
 <script setup lang="ts">
 // The Style tab's right panel: the background, what shows between lines, and the backing vocals.
 import { computed, ref, watch } from 'vue';
-import { PhFilmStrip, PhImage } from '@phosphor-icons/vue';
-import { setBackground, type Background, type BackingStyle, type ImageRef, type VideoRef } from '@lyra/core';
+import { PhArrowCounterClockwise, PhFilmStrip, PhImage } from '@phosphor-icons/vue';
+import {
+  DEFAULT_GENERATED,
+  GENERATED_PATTERNS,
+  setBackground,
+  type Background,
+  type BackingStyle,
+  type Generated,
+  type GeneratedPattern,
+  type ImageRef,
+  type VideoRef,
+} from '@lyra/core';
+import { generatedColors } from '@lyra/render';
 import ColorSwatch from '../components/ColorSwatch.vue';
 import RangeField from '../components/RangeField.vue';
 import SegmentedControl from '../components/SegmentedControl.vue';
@@ -31,8 +42,8 @@ function setBackgroundColor(color: string): void {
 
 /** The kind picked: a picture or video becomes the background once a file is chosen for it. */
 const picked = ref<Background['kind']>(doc.value.background.kind);
-/** The picture and video used last, to switch back to without choosing them again. */
-const used: { image?: ImageRef; video?: VideoRef } = {};
+/** The picture, video and generated background used last, to switch back to as they were. */
+const used: { image?: ImageRef; video?: VideoRef; generated?: Generated } = {};
 
 watch(
   // The project can close before this panel is gone.
@@ -44,6 +55,7 @@ watch(
 
     if (b.kind === 'image') used.image = b.media;
     else if (b.kind === 'video') used.video = b.media;
+    else if (b.kind === 'generated') used.generated = b.generated;
   },
   { immediate: true },
 );
@@ -56,8 +68,15 @@ const backgroundKind = computed({
     picked.value = kind;
 
     if (kind === 'color') project.execute(setBackground({ kind, color, dim }));
-    else if (kind === 'image' && used.image) project.execute(setBackground({ kind, color, dim, media: used.image }));
-    else if (kind === 'video' && used.video) project.execute(setBackground({ kind, color, dim, media: used.video }));
+    else if (kind === 'image' && used.image)
+      project.execute(setBackground({ kind, color, dim, media: used.image }));
+    else if (kind === 'video' && used.video)
+      project.execute(setBackground({ kind, color, dim, media: used.video }));
+    else if (kind === 'generated') {
+      project.execute(
+        setBackground({ kind, color, dim, generated: used.generated ?? { ...DEFAULT_GENERATED } }),
+      );
+    }
   },
 });
 
@@ -65,12 +84,12 @@ const backgroundKind = computed({
 const media = computed(() => {
   const b = doc.value.background;
 
-  return b.kind !== 'color' && b.kind === picked.value ? b.media : null;
+  return (b.kind === 'image' || b.kind === 'video') && b.kind === picked.value ? b.media : null;
 });
 const mediaInfo = computed(() => {
   const b = doc.value.background;
 
-  if (!media.value || b.kind === 'color') return '';
+  if (!media.value || (b.kind !== 'image' && b.kind !== 'video')) return '';
 
   const size = `${b.media.width} × ${b.media.height}`;
 
@@ -94,8 +113,56 @@ function chooseMedia(kind: 'image' | 'video'): void {
   });
 }
 
+const PATTERN_NAMES: Record<GeneratedPattern, string> = {
+  flow: 'Flow',
+  aurora: 'Aurora',
+  bokeh: 'Bokeh',
+  waves: 'Waves',
+  stars: 'Stars',
+};
+
+const generated = computed(() => {
+  const b = doc.value.background;
+
+  return b.kind === 'generated' ? b.generated : null;
+});
+const lightColors = computed(() => (generated.value ? generatedColors(doc.value, generated.value) : null));
+const speedPct = computed(() => Math.round((generated.value?.speed ?? 1) * 100));
+
+function setGenerated(patch: Partial<Generated>, gestureId?: string): void {
+  const b = doc.value.background;
+
+  if (b.kind !== 'generated') return;
+
+  project.execute(
+    setBackground({ ...b, generated: { ...b.generated, ...patch } }),
+    gestureId ? { gestureId } : {},
+  );
+}
+
+function setLightColor(index: 0 | 1, color: string): void {
+  const [a, b] = lightColors.value!;
+
+  setGenerated({ colors: index === 0 ? [color, b] : [a, color] }, 'background-light');
+}
+
+/** Back to the singers' colors. */
+function resetLightColors(): void {
+  const b = doc.value.background;
+
+  if (b.kind !== 'generated' || !b.generated.colors) return;
+
+  const { colors: _, ...rest } = b.generated;
+
+  project.execute(setBackground({ ...b, generated: rest }));
+}
+
+const value = (e: Event) => (e.target as HTMLSelectElement).value;
+
 function setDim(pct: number): void {
-  project.execute(setBackground({ ...doc.value.background, dim: pct / 100 }), { gestureId: 'background-dim' });
+  project.execute(setBackground({ ...doc.value.background, dim: pct / 100 }), {
+    gestureId: 'background-dim',
+  });
 }
 </script>
 
@@ -111,9 +178,10 @@ function setDim(pct: number): void {
           { value: 'color', label: 'Color' },
           { value: 'image', label: 'Image' },
           { value: 'video', label: 'Video' },
+          { value: 'generated', label: 'Generated' },
         ]"
       />
-      <div v-if="picked === 'color'" class="color-row">
+      <div v-if="picked === 'color' || picked === 'generated'" class="color-row">
         <ColorSwatch
           :value="doc.background.color"
           label="Background color"
@@ -122,7 +190,62 @@ function setDim(pct: number): void {
         />
         <span class="tabular">{{ doc.background.color }}</span>
       </div>
-      <template v-else>
+      <template v-if="picked === 'generated' && generated">
+        <div class="field">
+          <label for="background-pattern">Pattern</label>
+          <select
+            id="background-pattern"
+            :value="generated.pattern"
+            @change="setGenerated({ pattern: value($event) as GeneratedPattern })"
+          >
+            <option v-for="p in GENERATED_PATTERNS" :key="p" :value="p">{{ PATTERN_NAMES[p] }}</option>
+          </select>
+        </div>
+        <div class="color-row">
+          <ColorSwatch
+            :value="lightColors![0]"
+            label="First light color"
+            @input="(v) => setLightColor(0, v)"
+            @change="project.endGesture('background-light')"
+          />
+          <ColorSwatch
+            :value="lightColors![1]"
+            label="Second light color"
+            @input="(v) => setLightColor(1, v)"
+            @change="project.endGesture('background-light')"
+          />
+          <span>{{ generated.colors ? 'Light' : 'Light, in the singers’ colors' }}</span>
+          <button
+            v-if="generated.colors"
+            class="icon"
+            title="The singers’ colors"
+            aria-label="Light in the singers’ colors"
+            @click="resetLightColors"
+          >
+            <PhArrowCounterClockwise />
+          </button>
+        </div>
+        <RangeField
+          label="Speed"
+          :value="speedPct"
+          :min="25"
+          :max="400"
+          :step="5"
+          :text="`${speedPct} %`"
+          @input="(pct) => setGenerated({ speed: pct / 100 }, 'background-speed')"
+          @change="project.endGesture('background-speed')"
+        />
+        <label class="switch">
+          <span>Follow the singing</span>
+          <input
+            type="checkbox"
+            class="toggle"
+            :checked="generated.followSinging"
+            @change="setGenerated({ followSinging: !generated.followSinging })"
+          />
+        </label>
+      </template>
+      <template v-else-if="picked === 'image' || picked === 'video'">
         <button
           class="media-box"
           :title="media ? 'Choose another file' : undefined"
@@ -146,25 +269,29 @@ function setDim(pct: number): void {
           <span class="tabular">{{ mediaInfo }}</span>
         </div>
         <p v-if="background.error" class="hint error">{{ background.error }}</p>
-        <RangeField
-          v-if="media"
-          label="Dim"
-          :value="dimPct"
-          :min="0"
-          :max="90"
-          :step="1"
-          :text="`${dimPct} %`"
-          @input="setDim"
-          @change="project.endGesture('background-dim')"
-        />
-        <p class="hint">
-          {{
-            picked === 'image'
-              ? 'The image fills the frame; what doesn’t fit is cut off.'
-              : 'The video fills the frame, starts with the song and plays again from the start when it ends.'
-          }}
-        </p>
       </template>
+      <RangeField
+        v-if="media || generated"
+        label="Dim"
+        :value="dimPct"
+        :min="0"
+        :max="90"
+        :step="1"
+        :text="`${dimPct} %`"
+        @input="setDim"
+        @change="project.endGesture('background-dim')"
+      />
+      <p v-if="picked !== 'color'" class="hint">
+        {{
+          picked === 'image'
+            ? 'The image fills the frame; what doesn’t fit is cut off.'
+            : picked === 'video'
+              ? 'The video fills the frame, starts with the song and plays again from the start when it ends.'
+              : generated?.followSinging
+                ? 'Drawn over the background color. It lights up as lines and syllables start and calms down while nobody sings, so the video shows the singing even without vocals.'
+                : 'Drawn over the background color, at the same pace all through the song.'
+        }}
+      </p>
     </section>
 
     <section class="group">

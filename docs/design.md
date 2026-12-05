@@ -23,7 +23,7 @@ License: GPL-3.0. Distributed through GitHub Releases.
 - Your own stems (vocals and instrumental, e.g. from Ultimate Vocal Remover) and a local AI forced-alignment draft
 - Tap-timing with slowed playback (25–100%, pitch preserved) and drag editing on the waveform
 - Auto paging with manual overrides; both full-page swap and rolling line replacement
-- Styles from JSON presets (four built in, plus your own), bundled and installed fonts, color/image/video backgrounds with dimming
+- Styles from JSON presets (four built in, plus your own), bundled and installed fonts, and backgrounds with dimming: a color, a picture, a video, or a generated one that follows the singing
 - KBS `.kbp` import and export
 - Western scripts (Latin, Cyrillic, Greek) with per-language auto-hyphenation
 
@@ -176,11 +176,20 @@ interface Style {
              colors: Partial<WipeColors> };
 }
 
-// Pictures and videos fill the frame (cropped to fit); videos loop. `color` stays for switching back.
+// Pictures and videos fill the frame (cropped to fit); videos loop. A generated background is drawn
+// over the color. `color` stays for switching back.
 type Background =
   | { kind: 'color'; color: Color; dim: number }
   | { kind: 'image'; color: Color; dim: number; media: { path: string; width: number; height: number } }
-  | { kind: 'video'; color: Color; dim: number; media: { path: string; width: number; height: number; durationMs: Ms } };
+  | { kind: 'video'; color: Color; dim: number; media: { path: string; width: number; height: number; durationMs: Ms } }
+  | { kind: 'generated'; color: Color; dim: number; generated: Generated };
+
+interface Generated {
+  pattern: 'flow' | 'aurora' | 'bokeh' | 'waves' | 'stars';
+  colors?: [Color, Color];  // the light's colors; the first two singers' sung colors when left out
+  speed: number;            // 1 = the pattern's own pace
+  followSinging: boolean;   // light up as lines and syllables start, calm down while nobody sings
+}
 ```
 
 Rules:
@@ -222,6 +231,7 @@ On macOS the folder is registered as a document package so Finder shows it as a 
 - **Presets** are JSON: the built-in ones (Classic, Lantern, Neon, Paper) in `packages/core/src/style/presets`, the user's own as one file each in `userData/presets`, both validated by `PresetSchema`. Applying a preset copies its style, and its background color and dim, into the project as one undo step; a preset is shared by copying its file.
 - **Preview:** the overlay canvas sits above an `<img>` or `<video>` background and a dim layer, driven by the audio clock. A video follows the transport (at the playback rate, looped, re-seeking when it drifts by more than 150 ms). It plays from a preview copy in `cache/` (H.264, 960 px wide, a keyframe every second, no audio), so any format seeks smoothly.
 - **Export:** a hidden window steps `t = n / fps`, draws on an `OffscreenCanvas`, reads back RGBA, and its preload writes the frames to ffmpeg's stdin (`-f rawvideo -pix_fmt rgba`) with backpressure. Frames that don't change (no wipe in progress) are repeated without redrawing. ffmpeg loops the background (`-loop 1` for a picture, `-stream_loop -1` for the original video file), scales it to cover the frame and crops it, dims it, overlays the lyrics in RGB, converts once to BT.709 YUV (avoiding ffmpeg's default BT.601 color shift), muxes the instrumental and encodes H.264 (x264) + AAC into MP4.
+- **Generated backgrounds** are WebGL2 fragment shaders (`packages/render/src/shaders.ts`): light in two colors over the background color, as a function of the song time, so preview and export agree frame for frame. With "Follow the singing" the light flashes as a line (and, less, a syllable) starts and calms down while nobody sings; this is computed from the timing alone, so an exported video shows the singing even without the vocals. Positions are measured in frame heights and randomness comes from integer hashes, so a pattern looks the same at any size and on any GPU. Soft patterns are drawn at most 360 px high (waves and stars 720 px) and scaled up: they look the same and draw many times faster, which matters with software WebGL. The preview draws them on a canvas under the lyrics; the export window draws them under each frame (every frame then changes, so none are reused) and ffmpeg only gets the color underneath. Without WebGL2 the background color is used, with a note in the preview.
 - In production the renderer is served from a privileged `lyra-app://` scheme, because `fetch()` of WASM and AudioWorklet module loading don't work reliably from `file://`. Project media is served through `lyra-media://`, which is restricted to the open project folder; the CSP allows it for images and media only.
 - **Fonts:** six bundled OFL variable fonts (Noto Sans, Inter, Montserrat, Nunito, Oswald, Playfair Display), registered as "Lyra *Name*", plus the fonts installed on the computer (listed with `queryLocalFonts()`). A project whose font isn't installed shows a warning and is drawn in Noto Sans. Both windows load the project's faces before laying out, so text is measured in the right font.
 
@@ -263,7 +273,7 @@ The look follows the Nocturne design system (dark, outlined controls, one violet
 - **Where projects go:** New project asks nothing. It starts as `Untitled.lyra` in the folder used last for projects (at first `Documents/Lyra Studio`). The song's tags fill in an empty title and artist, the song step's "Save to" moves the project elsewhere, and leaving a wizard step (or closing the window) renames the folder after the song, `Artist - Title.lyra`, with the characters no platform allows in a file name left out and a number added if the name is taken. Once the editor opens, the folder keeps its name. A new project left untouched (no song, lyrics, title or artist, nothing else in its folder) is deleted again when it is closed.
 - **Workspace:** a top bar (save state, undo, edit lyrics, audio files, export) and three tabs (keys 1–3).
   - *Edit*: the lyrics panel (page dividers, a dot in each line's singer color, backing lines indented in italics), the preview with transport, an inspector for the selected lines, and the waveform timeline. The inspector taps, auto-times, clears and finds the next flagged syllable; sets the lines' singer and whether they are backing vocals; and shows one line's time on screen, with a switch to start a new page there. The timeline has a lane for backing lines above the lead lines, blocks in their singer's color, and a Screen lane whose bar ends drag to move when a page shows or clears (double-click resets).
-  - *Style*: on the left the preset (built-in or the user's own, "Save preset…"), the font, the singers (name, four colors, remove, add), the wipe and the layout (page swap or rolling, lines on screen, position, singer names). On the right the background (color, picture or video, and dim), the title card and countdown, and the look of backing vocals. Every change is undoable.
+  - *Style*: on the left the preset (built-in or the user's own, "Save preset…"), the font, the singers (name, four colors, remove, add), the wipe and the layout (page swap or rolling, lines on screen, position, singer names). On the right the background (a color, a picture, a video, or a generated pattern with its light colors, speed and "Follow the singing"; and dim), the title card and countdown, and the look of backing vocals. Every change is undoable.
   - *Render*: export settings on the left and the export's progress or result on the right.
 
 ## 4. Milestones
@@ -280,7 +290,7 @@ The look follows the Nocturne design system (dark, outlined controls, one violet
 ## 5. Testing
 
 - **Unit (Vitest):** timing commands and undo, the v1 → v2 migration, paging and placement in both modes, lyrics with singers and backing lines, singer colors, syllabification, CTC Viterbi and the alignment rules, the ffmpeg arguments for backgrounds, `.kbp` round-trips against fixture files.
-- **Golden frames:** render frames at fixed timestamps in headless Electron and pixel-diff against stored baselines (with a small tolerance for font anti-aliasing differences between operating systems): the Classic paged wipe, and each style option (rolling, three lines at the top, word and line wipe, soft edge, title card, countdown, singer names, backing lines with and without glow).
+- **Golden frames:** render frames at fixed timestamps in headless Electron and pixel-diff against stored baselines (with a small tolerance for font anti-aliasing differences between operating systems): the Classic paged wipe, and each style option (rolling, three lines at the top, word and line wipe, soft edge, title card, countdown, singer names, backing lines with and without glow), and each generated background (with a looser tolerance, as software WebGL may round differently on another CPU).
 - **Alignment benchmark** (`pnpm --filter @lyra/ml bench`): a freely licensed song from JamendoLyrics with annotated word onsets, downloaded pinned by sha256 rather than committed, runs in CI on the CPU with the default model. It fails above a 75 ms median or 200 ms p90 word onset error (the default model measures 41 and 107 ms), or on an unflagged line start more than 1 s off (whole-song alignment can place the first words in an intro, but must flag them). Accuracy on real songs is measured locally against hand-timed projects (`packages/ml/eval`), which stay out of the repository.
 - **ML integration:** a tiny generated ONNX model (a few KB) is served from a local HTTP server in the e2e tests, so they exercise the download, the real worker and the wizard and workspace flows without the network and stay fast.
 - **End-to-end (Playwright for Electron):** the path from the wizard to an exported MP4, plus the workspace flows: tapping, automatic timing, the Style tab and presets, backgrounds (checked in exported frames with ffmpeg), and the Edit tab's singer, backing and page controls.
@@ -298,6 +308,7 @@ The look follows the Nocturne design system (dark, outlined controls, one violet
 - **KaddaOKTools code reuse.** Check its license before borrowing anything (especially `.kbp` handling).
 - **Installed fonts** make a project depend on the computer: on one without the font it is drawn in Noto Sans, with a warning. Bundling the font into the project folder would fix that, where the font's license allows.
 - **Long video backgrounds** take a while to convert into their preview copy the first time (it is cached afterwards).
+- **Generated backgrounds without a GPU.** With software WebGL (SwiftShader), a 1080p30 export draws 25–55 frames a second depending on the pattern, about real time; with a GPU the shaders cost little and reading the frames back dominates.
 - **Still open:** Vue component library (Reka UI, PrimeVue or Naive UI); minimum supported hardware.
 
 ## 7. Tooling notes

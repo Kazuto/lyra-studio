@@ -143,14 +143,30 @@ export const VideoRefSchema = ImageRefSchema.extend({ durationMs: MsSchema });
 /** How much darker the background is drawn (0 = as is), so the lyrics stay readable. */
 const DimSchema = z.number().min(0).max(0.9);
 
+/** The built-in generated backgrounds. */
+export const GENERATED_PATTERNS = ['flow', 'aurora', 'bokeh', 'waves', 'stars'] as const;
+
+/** A background a shader draws as the song plays: light in two colors over the background color. */
+export const GeneratedSchema = z.object({
+  pattern: z.enum(GENERATED_PATTERNS),
+  /** The colors of its light; the first two singers' sung colors when left out. */
+  colors: z.tuple([ColorSchema, ColorSchema]).optional(),
+  /** How fast it moves: 1 is the pattern's own pace. */
+  speed: z.number().min(0.25).max(4),
+  /** Lights up as lines and syllables start, and calms down while nobody sings. */
+  followSinging: z.boolean(),
+});
+
 /**
- * What is behind the lyrics. Pictures and videos fill the frame (cropped to fit); a video loops.
- * `color` stays when another kind is chosen, so switching back restores it.
+ * What is behind the lyrics. Pictures and videos fill the frame (cropped to fit); a video loops. A
+ * generated background is drawn over the color. `color` stays when another kind is chosen, so
+ * switching back restores it.
  */
 export const BackgroundSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('color'), color: ColorSchema, dim: DimSchema }),
   z.object({ kind: z.literal('image'), color: ColorSchema, dim: DimSchema, media: ImageRefSchema }),
   z.object({ kind: z.literal('video'), color: ColorSchema, dim: DimSchema, media: VideoRefSchema }),
+  z.object({ kind: z.literal('generated'), color: ColorSchema, dim: DimSchema, generated: GeneratedSchema }),
 ]);
 
 export const ProjectSchema = z
@@ -194,5 +210,7 @@ export type BackingStyle = z.infer<typeof BackingStyleSchema>;
 export type Style = z.infer<typeof StyleSchema>;
 export type ImageRef = z.infer<typeof ImageRefSchema>;
 export type VideoRef = z.infer<typeof VideoRefSchema>;
+export type Generated = z.infer<typeof GeneratedSchema>;
+export type GeneratedPattern = Generated['pattern'];
 export type Background = z.infer<typeof BackgroundSchema>;
 export type Project = z.infer<typeof ProjectSchema>;
