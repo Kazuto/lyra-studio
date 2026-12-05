@@ -16,6 +16,7 @@ const source = ref<AudioSource>(project.doc!.audio.vocals ? 'vocals' : 'original
 // Lines kept by "Edit lyrics…" keep their timing; only untimed syllables are timed.
 const untimed = computed(() => auto.plan('untimed').reduce((n, s) => n + s.units.filter((u) => u.apply).length, 0));
 const canRun = computed(() => untimed.value > 0 && !auto.running && auto.download === null && auto.model?.installed === true);
+const hasBacking = computed(() => project.doc!.lines.some((l) => l.backing));
 
 const METHODS = computed(() => [
   {
@@ -78,6 +79,7 @@ const draft = computed(() =>
         <span v-if="untimed === 0" class="hint">Every syllable is timed already.</span>
         <span v-else class="hint">{{ untimed }} untimed syllables</span>
       </div>
+      <p v-if="hasBacking" class="hint">Backing vocals aren’t timed automatically; tap them in the editor.</p>
       <AutoTimeStatus :counts="false" />
       <div v-if="auto.summary && !auto.running" class="draft">
         <div class="draft-head">

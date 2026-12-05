@@ -22,6 +22,7 @@ const lineTarget = computed(() => linesOfSelection(project.doc!.lines, tapping.s
 const lineCount = computed(() => project.doc!.lines.filter((l) => l.words.some((w) => w.syllables.some((s) => lineTarget.value.has(s.id)))).length);
 const segments = computed(() => auto.plan(target.value === 'lines' ? lineTarget.value : 'untimed'));
 const count = computed(() => segments.value.reduce((n, s) => n + s.units.filter((u) => u.apply).length, 0));
+const hasBacking = computed(() => project.doc!.lines.some((l) => l.backing));
 const canRun = computed(() => count.value > 0 && !auto.running && auto.download === null && auto.model?.installed === true);
 
 const description = computed(() => {
@@ -64,6 +65,7 @@ defineExpose({ open });
       </label>
     </div>
     <p class="hint" data-testid="auto-time-range">{{ description }}</p>
+    <p v-if="hasBacking" class="hint">Backing vocals aren’t timed automatically; tap them.</p>
     <AutoTimeOptions v-model:source="source" />
     <AutoTimeStatus class="status" />
     <footer>

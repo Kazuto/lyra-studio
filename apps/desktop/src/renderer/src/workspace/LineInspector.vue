@@ -1,8 +1,25 @@
 <script setup lang="ts">
 // The Edit tab's right panel: the selected lines, and what to do with them.
 import { computed, ref } from 'vue';
-import { PhEraser, PhHandTap, PhSparkle, PhStop, PhWarningCircle } from '@phosphor-icons/vue';
-import { findSyllable } from '@lyra/core';
+import {
+  PhArrowCounterClockwise,
+  PhEraser,
+  PhHandTap,
+  PhSparkle,
+  PhStop,
+  PhWarningCircle,
+} from '@phosphor-icons/vue';
+import {
+  findSyllable,
+  History,
+  placeLines,
+  setLinesBacking,
+  setLinesSinger,
+  setPageBreak,
+  setPageTime,
+  type Line,
+  type Project,
+} from '@lyra/core';
 import { formatDuration } from '../format';
 import { useAutoTimingStore } from '../stores/autoTiming';
 import { useProjectStore } from '../stores/project';
@@ -44,6 +61,74 @@ const selection = computed(() => {
   };
 });
 
+const doc = computed(() => project.doc!);
+
+/** The lines the selection touches, in order. */
+const selectedLines = computed(() =>
+  doc.value.lines.filter((l) => l.words.some((w) => w.syllables.some((s) => tapping.selectedIds.has(s.id)))),
+);
+const lineIds = computed(() => selectedLines.value.map((l) => l.id));
+
+/** The selected lines' singer, if they all have the same one. */
+const singer = computed(() => {
+  const [first, ...rest] = selectedLines.value;
+
+  return first && rest.every((l) => l.singerId === first.singerId) ? first.singerId : '';
+});
+const backing = computed(() => selectedLines.value.length > 0 && selectedLines.value.every((l) => l.backing));
+
+function setSinger(e: Event): void {
+  project.execute(setLinesSinger(lineIds.value, (e.target as HTMLSelectElement).value));
+}
+
+/** Whether `line` starts a page (or a new screen, rolling) in `project`, after the first one. */
+function startsPage(p: Project, line: Line): boolean {
+  return placeLines(p.lines, p.paging).pages.some((page) => page.index > 0 && page.lineIds[0] === line.id);
+}
+
+/** When the one selected line is on screen, and whether it starts a page. */
+const screen = computed(() => {
+  const line = selectedLines.value.length === 1 ? selectedLines.value[0]! : null;
+
+  if (!line) return null;
+
+  const p = doc.value;
+  const plan = placeLines(p.lines, p.paging);
+  const placement = plan.placements.find((pl) => pl.lineId === line.id) ?? null;
+  const page = line.backing ? null : plan.pages.find((pg) => pg.lineIds.includes(line.id));
+  const timingLineId = placement?.timingLineId ?? line.id;
+  const moved = p.paging.overrides.some(
+    (o) => o.lineId === timingLineId && (o.kind === 'showAt' || o.kind === 'clearAt'),
+  );
+  const starts = startsPage(p, line);
+  // The break setting that makes it the other way round: back to automatic if that does, else a forced one.
+  const flip = (['auto', starts ? 'join' : 'break'] as const).find((mode) => {
+    const trial = new History(p);
+
+    trial.execute(setPageBreak(line.id, mode));
+
+    return startsPage(trial.doc, line) !== starts;
+  });
+
+  return {
+    line,
+    placement,
+    timingLineId,
+    moved,
+    pageNumber: page && p.paging.mode === 'pageSwap' ? page.index + 1 : null,
+    starts,
+    flip,
+  };
+});
+
+function resetScreenTimes(timingLineId: string): void {
+  const gestureId = `screen-reset-${Date.now()}`;
+
+  for (const part of ['showAt', 'clearAt'] as const) project.execute(setPageTime(timingLineId, part, null), { gestureId });
+
+  project.endGesture(gestureId);
+}
+
 /** Selects the next syllable automatic timing was unsure about, and goes there. */
 function nextFlagged(): void {
   const id = auto.nextFlagged(tapping.selectedId);
@@ -80,6 +165,65 @@ function nextFlagged(): void {
           <span class="label">End</span>
           <output class="value tabular">{{ selection.end }}</output>
         </div>
+      </div>
+
+      <div class="group">
+        <label v-if="doc.singers.length > 1" class="field">
+          <span class="label">Singer</span>
+          <select :value="singer" :disabled="tapping.active" @change="setSinger">
+            <option v-if="!singer" value="" disabled>Several</option>
+            <option v-for="s in doc.singers" :key="s.id" :value="s.id">{{ s.name }}</option>
+          </select>
+        </label>
+        <label class="switch">
+          <span>Backing vocals</span>
+          <input
+            type="checkbox"
+            class="toggle"
+            :checked="backing"
+            :disabled="tapping.active"
+            @change="project.execute(setLinesBacking(lineIds, !backing))"
+          />
+        </label>
+        <p v-if="backing" class="hint">
+          Backing vocals are timed on their own: select one and tap. Automatic timing leaves them out.
+        </p>
+      </div>
+
+      <div v-if="screen" class="group">
+        <div class="kicker">On screen</div>
+        <label v-if="!screen.line.backing" class="switch">
+          <span>{{ doc.paging.mode === 'rolling' ? 'New screen from this line' : 'New page from this line' }}</span>
+          <input
+            type="checkbox"
+            class="toggle"
+            :checked="screen.starts"
+            :disabled="!screen.flip"
+            :title="screen.flip ? undefined : screen.starts ? 'The page before is full' : 'The pause before it is too short'"
+            @change="project.execute(setPageBreak(screen.line.id, screen.flip!))"
+          />
+        </label>
+        <template v-if="screen.placement">
+          <div class="times">
+            <div class="field">
+              <span class="label">{{ screen.pageNumber ? `Page ${screen.pageNumber} from` : 'From' }}</span>
+              <output class="value tabular" data-testid="on-screen-from">{{
+                formatDuration(screen.placement.showAt, true)
+              }}</output>
+            </div>
+            <div class="field">
+              <span class="label">Until</span>
+              <output class="value tabular" data-testid="on-screen-until">{{
+                Number.isFinite(screen.placement.clearAt) ? formatDuration(screen.placement.clearAt, true) : '–'
+              }}</output>
+            </div>
+          </div>
+          <button v-if="screen.moved" class="link reset" @click="resetScreenTimes(screen.timingLineId)">
+            <PhArrowCounterClockwise />Automatic times
+          </button>
+          <p class="hint">Drag the ends of its bar on the timeline’s Screen lane to change when it shows.</p>
+        </template>
+        <p v-else class="hint">It shows once it is timed.</p>
       </div>
     </template>
     <p v-else class="hint">Click a syllable in the lyrics or on the timeline to select its line.</p>
@@ -138,6 +282,23 @@ function nextFlagged(): void {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.switch {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--color-neutral-300);
+}
+.reset {
+  align-self: flex-start;
+  margin-left: -8px;
 }
 .value {
   display: block;

@@ -7,6 +7,7 @@ import {
   startTap,
   syllableSequence,
   tapStep,
+  trackSequence,
   type SyllableRef,
   type TapState,
 } from '@lyra/core';
@@ -19,9 +20,10 @@ export const PRE_ROLL_MS = 2000;
 const TAP_KEYS: Record<string, 'next' | 'end'> = { ArrowRight: 'next', ArrowDown: 'end' };
 
 /**
- * The syllable selection (a range in singing order, from an anchor to a focus) and the tap session.
- * Tapping starts at the first selected syllable and goes on through the rest of the song until it is
- * stopped; syllables it doesn't reach keep their timing.
+ * The syllable selection (a range in the lyrics' order, from an anchor to a focus) and the tap
+ * session. Tapping starts at the first selected syllable and goes on through the rest of the song
+ * until it is stopped; syllables it doesn't reach keep their timing. Lead and backing vocals are
+ * sung over each other, so a session taps one of them: the track of the syllable it starts on.
  */
 export const useTappingStore = defineStore('tapping', () => {
   const project = useProjectStore();
@@ -65,14 +67,15 @@ export const useTappingStore = defineStore('tapping', () => {
 
   /** Where playback starts so the singer's entry can be anticipated. */
   function preRollFrom(id: string): number {
-    const seq = syllableSequence(project.doc!.lines);
     const ref = findSyllable(project.doc!.lines, id);
 
     if (!ref) return transport.positionMs;
 
+    const seq = trackSequence(project.doc!.lines, ref.track);
     let earlier: number | null = null;
 
-    for (let k = ref.index - 1; k >= 0 && earlier === null; k--) earlier = seq[k]!.syllable.end ?? seq[k]!.syllable.start;
+    for (let k = ref.trackIndex - 1; k >= 0 && earlier === null; k--)
+      earlier = seq[k]!.syllable.end ?? seq[k]!.syllable.start;
 
     const anchor = ref.syllable.start ?? earlier ?? transport.positionMs;
 
@@ -92,11 +95,12 @@ export const useTappingStore = defineStore('tapping', () => {
 
     if (fromId) select(fromId);
 
-    const seq = syllableSequence(doc.lines);
+    const from = selectedRange.value[0];
+    const seq = trackSequence(doc.lines, from?.track ?? 'lead');
 
     if (seq.length === 0) return;
 
-    const order = seq.slice(selectedRange.value[0]?.index ?? 0);
+    const order = seq.slice(from?.trackIndex ?? 0);
 
     session.value = startTap(order.map((r) => r.syllable.id));
     gestureId = `tap-${Date.now()}`;
