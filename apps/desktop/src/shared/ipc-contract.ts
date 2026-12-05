@@ -1,5 +1,5 @@
 // The typed API the preload exposes to the renderer as `window.lyra`, and the channels behind it.
-import type { MediaRef, NamedPreset, Preset } from '@lyra/core';
+import type { ImageRef, MediaRef, NamedPreset, Preset, VideoRef } from '@lyra/core';
 import type { SegmentResult } from '@lyra/ml';
 import type { ExportOptions, ExportProgress, ExportResult } from './export-job';
 import type { AlignSegmentRequest, MlProgressPhase } from './ml-protocol';
@@ -17,6 +17,8 @@ export const IPC = {
   audioLoad: 'lyra:audio:load',
   audioOverview: 'lyra:audio:overview',
   audioImportStem: 'lyra:audio:import-stem',
+  backgroundImport: 'lyra:background:import',
+  backgroundPreview: 'lyra:background:preview',
   mlStatus: 'lyra:ml:status',
   mlModels: 'lyra:ml:models',
   mlDownload: 'lyra:ml:download',
@@ -147,6 +149,9 @@ export interface LoadedAudio {
   tags: { title?: string; artist?: string };
 }
 
+/** A picture or video copied into the project to show behind the lyrics. */
+export type ImportedBackground = { kind: 'image'; media: ImageRef } | { kind: 'video'; media: VideoRef };
+
 export interface LyraApi {
   readonly productName: string;
   readonly versions: { readonly electron: string; readonly chrome: string; readonly node: string };
@@ -177,6 +182,15 @@ export interface LyraApi {
     importStem(kind: StemKind): Promise<MediaRef | null>;
     /** A thumbnail waveform of a file in the project: levels 0–1, loudest = 1. */
     overview(path: string): Promise<number[]>;
+  };
+  readonly background: {
+    /** Asks for a picture or a video, copies it into media/ and reads its size and length. Null if cancelled. */
+    import(kind: ImportedBackground['kind']): Promise<ImportedBackground | null>;
+    /**
+     * A lyra-media:// URL to show a background file of the project in the preview: the picture, or
+     * a smaller copy of the video, made in cache/ the first time (which can take a while).
+     */
+    preview(kind: ImportedBackground['kind'], path: string): Promise<string>;
   };
   readonly ml: {
     /** Starts the ML worker if needed and reports its onnxruntime version. */

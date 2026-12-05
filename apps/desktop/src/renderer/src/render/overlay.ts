@@ -28,18 +28,16 @@ export function layoutFor(project: Project, size: Size = VIDEO_SIZE): OverlayLay
   return layoutOverlay(project, size, overlayMeasurer());
 }
 
-/** Background plus overlay, scaled from the layout's frame to the context's canvas size. */
+/** The overlay on a transparent canvas, scaled from the layout's frame to the canvas size. */
 export function drawFrame(
   ctx: Context2D,
-  project: Project,
   layout: OverlayLayout,
   t: number,
   canvasWidth: number,
   canvasHeight: number,
 ): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = project.background.color;
-  ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+  ctx.clearRect(0, 0, canvasWidth, canvasHeight);
   ctx.setTransform(canvasWidth / layout.size.width, 0, 0, canvasHeight / layout.size.height, 0, 0);
   drawOverlay(ctx, layout, t);
 }

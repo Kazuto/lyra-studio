@@ -42,6 +42,10 @@ const api: LyraApi = {
     overview: (path) => ipcRenderer.invoke(IPC.audioOverview, path),
     importStem: (kind) => ipcRenderer.invoke(IPC.audioImportStem, kind),
   },
+  background: {
+    import: (kind) => ipcRenderer.invoke(IPC.backgroundImport, kind),
+    preview: (kind, path) => ipcRenderer.invoke(IPC.backgroundPreview, kind, path),
+  },
   ml: {
     status: () => ipcRenderer.invoke(IPC.mlStatus),
     models: () => ipcRenderer.invoke(IPC.mlModels),

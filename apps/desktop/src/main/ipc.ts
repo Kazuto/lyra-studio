@@ -4,6 +4,7 @@ import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { createProject, parseProjectJson, PRODUCT_NAME, serializeProject, type MediaRef } from '@lyra/core';
 import {
   IPC,
+  type ImportedBackground,
   type LoadedAudio,
   type OpenedProject,
   type ProjectPlace,
@@ -11,6 +12,7 @@ import {
 } from '../shared/ipc-contract';
 import { projectFolderBase, UNTITLED } from '../shared/project-name';
 import { ensureDecoded, overviewOf } from './audio/media-cache';
+import { ensurePreviewVideo, IMAGE_EXTENSIONS, probeVisual, VIDEO_EXTENSIONS } from './background';
 import { probeAudio } from './ffmpeg/decode';
 import { registerExportIpc } from './export/export-job';
 import { handle, parentWindow } from './ipc-handle';
@@ -200,6 +202,55 @@ export function registerIpc(): void {
       await rm(resolveInProject(folder, path), { force: true });
       throw error;
     }
+  });
+
+  handle(IPC.backgroundImport, async (event, kind: unknown): Promise<ImportedBackground | null> => {
+    if (kind !== 'image' && kind !== 'video') throw new TypeError('kind must be image or video');
+
+    const { folder } = await settledWindowProject(event.sender.id);
+    const result = await dialog.showOpenDialog(parentWindow(event), {
+      title: kind === 'image' ? 'Choose a picture' : 'Choose a video',
+      defaultPath: await recentFolder('media'),
+      properties: ['openFile'],
+      filters: [
+        kind === 'image'
+          ? { name: 'Pictures', extensions: IMAGE_EXTENSIONS }
+          : { name: 'Videos', extensions: VIDEO_EXTENSIONS },
+        { name: 'All files', extensions: ['*'] },
+      ],
+    });
+    const source = result.filePaths[0];
+
+    if (result.canceled || !source) return null;
+
+    void rememberFolder('media', dirname(source));
+    const path = await importMedia(folder, source);
+
+    try {
+      const { width, height, durationMs } = await probeVisual(resolveInProject(folder, path));
+
+      if (kind === 'image') return { kind, media: { path, width, height } };
+
+      if (durationMs === null) throw new Error('Could not read the length of the video.');
+
+      return { kind, media: { path, width, height, durationMs } };
+    } catch (error) {
+      await rm(resolveInProject(folder, path), { force: true });
+      throw error;
+    }
+  });
+
+  handle(IPC.backgroundPreview, async (event, kind: unknown, path: unknown) => {
+    if (kind !== 'image' && kind !== 'video') throw new TypeError('kind must be image or video');
+
+    if (typeof path !== 'string') throw new TypeError('path must be a string');
+
+    const { folder, token } = await settledWindowProject(event.sender.id);
+
+    // Refuses paths outside the project before anything is read.
+    resolveInProject(folder, path);
+
+    return mediaUrl(token, kind === 'image' ? path : await ensurePreviewVideo(folder, path));
   });
 
   handle(IPC.settingsGet, () => getSettings());

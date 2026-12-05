@@ -4,7 +4,7 @@
 import { BrowserWindow, dialog, ipcMain, type WebContents } from 'electron';
 import { rename, rm } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
-import { parseProjectJson } from '@lyra/core';
+import { parseProjectJson, type Background } from '@lyra/core';
 import { AUDIO_SAMPLE_RATE } from '../../shared/audio-format';
 import {
   EXPORT_FPS,
@@ -22,7 +22,7 @@ import { handle, parentWindow } from '../ipc-handle';
 import { PROJECT_EXTENSION, resolveInProject } from '../project-store';
 import { windowProject } from '../session';
 import { createExportWindow } from '../windows';
-import { buildExportArgs, frameCount } from './ffmpeg-args';
+import { buildExportArgs, frameCount, type ExportBackground } from './ffmpeg-args';
 
 /** How long a cancelled export window gets to stop ffmpeg before it is torn down. */
 const ABORT_TIMEOUT_MS = 5000;
@@ -139,7 +139,7 @@ async function startExport(
       height,
       fps: options.fps,
       frames,
-      backgroundColor: project.background.color,
+      background: exportBackground(project.background, folder),
       audioPath: resolveInProject(folder, media.path),
       outPath: partialPath,
     }),
@@ -170,6 +170,12 @@ async function startExport(
     win.on('closed', () => void settle(run, { ok: false, cancelled: true }, true));
     editor.once('destroyed', () => abort(run));
   });
+}
+
+function exportBackground(background: Background, folder: string): ExportBackground {
+  if (background.kind === 'color') return { kind: 'color', color: background.color };
+
+  return { kind: background.kind, path: resolveInProject(folder, background.media.path), dim: background.dim };
 }
 
 function abort(run: Running | undefined): void {

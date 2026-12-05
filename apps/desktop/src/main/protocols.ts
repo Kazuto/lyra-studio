@@ -47,10 +47,14 @@ const CONTENT_TYPES: Record<string, string> = {
   '.opus': 'audio/ogg',
   '.m4a': 'audio/mp4',
   '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.mov': 'video/quicktime',
+  '.mkv': 'video/x-matroska',
   '.webm': 'video/webm',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
 };
 
 async function serveMedia(request: Request, isTrustedOrigin: (origin: string) => boolean): Promise<Response> {

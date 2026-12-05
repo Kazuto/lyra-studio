@@ -4,6 +4,11 @@ import { ref } from 'vue';
 /** The workspace's tabs: timing the lyrics, styling them, and exporting the video. */
 export type WorkspaceTab = 'edit' | 'style' | 'render';
 
+/** The message of an error, without the wrapping Electron adds to errors thrown in main. */
+export function errorText(e: unknown): string {
+  return e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e);
+}
+
 export const useUiStore = defineStore('ui', () => {
   const error = ref<string | null>(null);
   const tab = ref<WorkspaceTab>('edit');
@@ -15,7 +20,7 @@ export const useUiStore = defineStore('ui', () => {
     try {
       await action();
     } catch (e) {
-      error.value = e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e);
+      error.value = errorText(e);
     }
   }
 

@@ -101,7 +101,7 @@ async function decodeCached(folder: string, mediaPath: string): Promise<CachedAu
 }
 
 /** Drops cache files from older versions of the same source file. */
-async function removeStale(cacheDir: string, prefix: string, keepStem: string): Promise<void> {
+export async function removeStale(cacheDir: string, prefix: string, keepStem: string): Promise<void> {
   for (const name of await readdir(cacheDir)) {
     if (name.startsWith(prefix) && !name.startsWith(`${keepStem}.`)) await rm(join(cacheDir, name), { force: true });
   }
