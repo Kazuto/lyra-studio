@@ -4,6 +4,7 @@ import { PRODUCT_NAME } from '@lyra/core';
 import type { OpenedProject } from '../../shared/ipc-contract';
 import type { MenuAction } from './AppMenu.vue';
 import StartScreen from './StartScreen.vue';
+import { isFontMissing } from './render/fonts';
 import TopBar from './TopBar.vue';
 import { useAudioStore } from './stores/audio';
 import { useAutoTimingStore } from './stores/autoTiming';
@@ -29,6 +30,19 @@ const wizardStep = ref<WizardStep>('audio');
 const wizardRun = ref(0);
 /** Whether the wizard was opened on a project the editor can already show (so it can be closed). */
 const wizardClosable = ref(false);
+/** The project's font while it isn't on this computer (Noto Sans stands in for it), until dismissed. */
+const missingFont = ref<string | null>(null);
+
+watch(
+  () => project.doc?.style.font.family,
+  async (family) => {
+    const missing = family !== undefined && (await isFontMissing(family));
+
+    // Unless another font was picked meanwhile.
+    if (family === project.doc?.style.font.family) missingFont.value = missing ? family! : null;
+  },
+  { immediate: true },
+);
 
 /** Shows a project main just opened. */
 /** From the wizard: the project keeps the folder name it has now. */
@@ -72,7 +86,10 @@ async function leaveProject(): Promise<boolean> {
   transport.pause();
   // Before main switches the window to another project, so no save of this one is left to make.
   await project.flush();
-  if (project.saveState === 'error') throw new Error(`The project could not be saved, so it stays open: ${project.saveError}`);
+
+  if (project.saveState === 'error')
+    throw new Error(`The project could not be saved, so it stays open: ${project.saveError}`);
+
   return true;
 }
 
@@ -94,7 +111,11 @@ function onMenu(action: MenuAction): Promise<void> {
 
       return;
     }
-    const opened = await (action.kind === 'recent' ? window.lyra.project.openRecent(action.folder) : OPENERS[action.kind]());
+
+    const opened = await (action.kind === 'recent'
+      ? window.lyra.project.openRecent(action.folder)
+      : OPENERS[action.kind]());
+
     if (!opened) return;
 
     await show(opened, action.kind === 'new');
@@ -124,7 +145,11 @@ watch(
   { immediate: true },
 );
 
-const MENU_KEYS: Record<string, MenuAction> = { n: { kind: 'new' }, o: { kind: 'open' }, w: { kind: 'close' } };
+const MENU_KEYS: Record<string, MenuAction> = {
+  n: { kind: 'new' },
+  o: { kind: 'open' },
+  w: { kind: 'close' },
+};
 
 function onKey(e: KeyboardEvent): void {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
@@ -155,7 +180,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
 <template>
   <div class="app">
-    <TopBar :workspace="project.doc !== null && mode === 'workspace'" @edit-lyrics="editLyrics" @menu="onMenu" />
+    <TopBar
+      :workspace="project.doc !== null && mode === 'workspace'"
+      @edit-lyrics="editLyrics"
+      @menu="onMenu"
+    />
     <StartScreen v-if="!project.doc" @pick="onMenu" />
     <WizardView
       v-else-if="mode === 'wizard'"
@@ -167,8 +196,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     />
     <WorkspaceView v-else />
   </div>
-  <p v-if="ui.error" class="banner error" role="alert">{{ ui.error }}</p>
-  <p v-if="project.saveError" class="banner error" role="alert">Autosave failed: {{ project.saveError }}</p>
+  <div class="banners">
+    <p v-if="ui.error" class="banner error" role="alert">{{ ui.error }}</p>
+    <p v-if="project.saveError" class="banner error" role="alert">Autosave failed: {{ project.saveError }}</p>
+    <p v-if="missingFont" class="banner warning" role="status" data-testid="font-missing">
+      The font “{{ missingFont }}” isn't installed on this computer, so Noto Sans stands in for it.
+      <button class="link" @click="missingFont = null">Dismiss</button>
+    </p>
+  </div>
 </template>
 
 <style scoped>
@@ -177,17 +212,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
   grid-template-rows: auto minmax(0, 1fr);
   height: 100vh;
 }
-.banner {
+.banners {
   position: fixed;
   bottom: 16px;
   left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   max-width: min(40rem, 90vw);
   transform: translateX(-50%);
+}
+.banner {
   padding: 8px 14px;
   border-radius: var(--radius-md);
   background: var(--color-surface);
   box-shadow:
-    inset 0 0 0 1px var(--color-danger),
+    inset 0 0 0 1px currentColor,
     0 6px 18px rgb(0 0 0 / 0.55);
+}
+.banner button {
+  margin-left: 8px;
 }
 </style>

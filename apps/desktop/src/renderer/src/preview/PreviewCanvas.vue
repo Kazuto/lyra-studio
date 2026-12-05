@@ -2,7 +2,8 @@
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { OverlayLayout } from '@lyra/render';
 import { drawFrame, layoutFor } from '../render/overlay';
-import { loadOverlayFonts } from '../render/fonts';
+import { loadProjectFonts } from '../render/fonts';
+import { overlayFonts } from '@lyra/render';
 import { useProjectStore } from '../stores/project';
 import { useTransportStore } from '../stores/transport';
 
@@ -10,17 +11,30 @@ const project = useProjectStore();
 const transport = useTransportStore();
 const canvas = ref<HTMLCanvasElement | null>(null);
 const layout = shallowRef<OverlayLayout | null>(null);
-const fontsReady = ref(false);
+/** Counts finished font loads: the layout is measured again after each. */
+const fontLoads = ref(0);
 let raf = 0;
 let drawnAt = NaN;
 let dirty = true;
+/** The fonts and text last asked to load. */
+let requested = '';
 
-void loadOverlayFonts().then(() => (fontsReady.value = true));
+const onFontsLoaded = () => fontLoads.value++;
 
 watch(
-  [() => project.doc, fontsReady],
-  ([doc, ready]) => {
-    layout.value = doc && ready ? layoutFor(doc) : null;
+  [() => project.doc, fontLoads],
+  ([doc]) => {
+    if (doc) {
+      const { fonts, text } = overlayFonts(doc);
+      const request = `${fonts.join('|')}\n${text}`;
+
+      if (request !== requested) {
+        requested = request;
+        void loadProjectFonts(doc);
+      }
+    }
+
+    layout.value = doc ? layoutFor(doc) : null;
     dirty = true;
   },
   { immediate: true },
@@ -46,6 +60,9 @@ let observer: ResizeObserver | null = null;
 
 onMounted(() => {
   const el = canvas.value!;
+
+  document.fonts.addEventListener('loadingdone', onFontsLoaded);
+
   observer = new ResizeObserver(([entry]) => {
     const box = entry!.contentRect;
 
@@ -57,6 +74,7 @@ onMounted(() => {
   raf = requestAnimationFrame(frame);
 });
 onBeforeUnmount(() => {
+  document.fonts.removeEventListener('loadingdone', onFontsLoaded);
   cancelAnimationFrame(raf);
   observer?.disconnect();
 });

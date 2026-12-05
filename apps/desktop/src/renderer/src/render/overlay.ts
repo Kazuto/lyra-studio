@@ -14,7 +14,10 @@ export const VIDEO_SIZE: Size = { width: 1920, height: 1080 };
 
 let measurer: TextMeasurer | null = null;
 
-/** A measurer independent of any visible canvas's transform. Call after fonts have loaded. */
+// The measurer caches widths, and those measured while a font was still loading are the fallback's.
+document.fonts.addEventListener('loadingdone', () => (measurer = null));
+
+/** A measurer independent of any visible canvas's transform. Widths are the fallback's until fonts load. */
 export function overlayMeasurer(): TextMeasurer {
   measurer ??= canvasMeasurer(new OffscreenCanvas(1, 1).getContext('2d')!);
 
