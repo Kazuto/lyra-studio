@@ -8,8 +8,8 @@ It is inspired by Karafun Studio and KaddaOKTools. KaddaOKTools times the lyrics
 leaves the rendering to Windows-only programs; Lyra Studio renders the video itself,
 so it runs on every platform.
 
-Lyra Studio is in early development. Next up are `.kbp` import and export, and
-installers. [docs/design.md](docs/design.md) describes the plan and the architecture.
+Lyra Studio is in early development. Next up are installers.
+[docs/design.md](docs/design.md) describes the plan and the architecture.
 
 ## Features
 
@@ -49,6 +49,10 @@ installers. [docs/design.md](docs/design.md) describes the plan and the architec
   aurora, bokeh, waves or stars) that lights up as lines and syllables are sung, so
   the video shows the singing even without vocals. Dim it as much as you like so the
   lyrics stay readable.
+- **KaddaOKTools and YouTube Movie Maker:** import a YouTube Movie Maker project
+  (`.rzmmpj`) with its song, stems, background, colors and timed lyrics, even when
+  its files have moved since; or bring just the timed lyrics (`.rzlrc`) into a new
+  project. Export the timing as `.rzlrc` to take a song back.
 - **Preview:** the video as it will look, while you edit and while you tap.
 - **Export:** MP4 (H.264 and AAC) at 720p or 1080p and 25, 30 or 60 fps, drawn by
   the same code as the preview.
