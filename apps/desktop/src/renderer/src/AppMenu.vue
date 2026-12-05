@@ -18,10 +18,13 @@ const RECENT_SHOWN = 5;
 
 async function onToggle(event: Event): Promise<void> {
   if ((event as ToggleEvent).newState !== 'open') return;
+
   // Focus first, so keys work right away; the recent projects arrive a moment later.
   items()[0]?.focus();
+
   try {
     const list = await window.lyra.project.recent();
+
     recent.value = list.filter((p) => p.folder !== project.folder).slice(0, RECENT_SHOWN);
   } catch {
     recent.value = [];
@@ -35,7 +38,9 @@ function onKeydown(e: KeyboardEvent): void {
   const list = items();
   const at = list.indexOf(document.activeElement as HTMLElement);
   const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: list.length - 1 }[e.key];
+
   if (to === undefined || list.length === 0) return;
+
   e.preventDefault();
   list[(to + list.length) % list.length]!.focus();
 }

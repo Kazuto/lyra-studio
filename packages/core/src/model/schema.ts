@@ -90,6 +90,7 @@ export const ProjectSchema = z
   })
   .superRefine((p, ctx) => {
     const singers = new Set(p.singers.map((s) => s.id));
+
     p.lines.forEach((line, i) => {
       if (!singers.has(line.singerId)) {
         ctx.addIssue({ code: 'custom', path: ['lines', i, 'singerId'], message: `unknown singer ${line.singerId}` });

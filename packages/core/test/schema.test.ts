@@ -5,6 +5,7 @@ import { makeProject, timed } from './helpers';
 describe('project.json', () => {
   test('serialize → parse → serialize is byte-identical', () => {
     const text = serializeProject(timed(makeProject()));
+
     expect(serializeProject(parseProjectJson(text))).toBe(text);
   });
 
@@ -12,6 +13,7 @@ describe('project.json', () => {
     const p = makeProject();
     const reversed = (o: object) => Object.fromEntries(Object.entries(o).reverse());
     const shuffled = { ...reversed(p), meta: reversed(p.meta) } as typeof p;
+
     expect(Object.keys(shuffled)[0]).not.toBe(Object.keys(p)[0]);
     expect(serializeProject(shuffled)).toBe(serializeProject(p));
   });
@@ -19,8 +21,10 @@ describe('project.json', () => {
   test('rejects invalid documents', () => {
     const p = makeProject();
     const bad = { ...p, lines: [{ ...p.lines[0]!, singerId: 'nobody' }] };
+
     expect(() => parseProjectJson(JSON.stringify(bad))).toThrow(/unknown singer/);
     const backwards: typeof p = JSON.parse(JSON.stringify(p));
+
     backwards.lines[0]!.words[0]!.syllables[0]!.start = 500;
     backwards.lines[0]!.words[0]!.syllables[0]!.end = 100;
     expect(() => parseProjectJson(JSON.stringify(backwards))).toThrow(/ends before it starts/);
@@ -28,6 +32,7 @@ describe('project.json', () => {
 
   test('rejects files from a newer version', () => {
     const text = JSON.stringify({ ...makeProject(), schemaVersion: CURRENT_SCHEMA_VERSION + 1 });
+
     expect(() => parseProjectJson(text)).toThrow(NewerSchemaError);
   });
 

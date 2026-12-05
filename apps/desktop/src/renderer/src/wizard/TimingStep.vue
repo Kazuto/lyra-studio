@@ -39,6 +39,7 @@ const draft = computed(() =>
   project.doc!.lines.map((line) => {
     const syllables = line.words.flatMap((w) => w.syllables);
     const flagged = syllables.filter((s) => auto.flaggedSet.has(s.id)).length;
+
     return {
       id: line.id,
       time: syllables[0]!.start === null ? '–' : formatTenths(syllables[0]!.start),

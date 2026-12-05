@@ -5,6 +5,7 @@ import './test-api';
 
 async function saved(page: Page, folder: string): Promise<SavedSyllable[]> {
   await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 5000 });
+
   return savedSyllables(folder);
 }
 
@@ -12,11 +13,14 @@ async function saved(page: Page, folder: string): Promise<SavedSyllable[]> {
 async function dragLane(page: Page, x: number, dx: number, modifiers: string[] = []): Promise<void> {
   const box = (await page.getByTestId('timeline').boundingBox())!;
   const y = box.y + 125;
+
   for (const m of modifiers) await page.keyboard.down(m);
+
   await page.mouse.move(box.x + x, y);
   await page.mouse.down();
   await page.mouse.move(box.x + x + dx, y, { steps: 10 });
   await page.mouse.up();
+
   for (const m of modifiers) await page.keyboard.up(m);
 }
 
@@ -29,6 +33,7 @@ test('timeline: drag a linked edge, undo restores it; dragging a block snaps to 
   // View starts at −500 ms with 10 ms/px: "one" spans x 150–200, "two" 200–250.
   await dragLane(page, 199, -20);
   let syl = await saved(page, folder);
+
   expect([syl[0]!.end, syl[1]!.start]).toEqual([1300, 1300]);
   await page.keyboard.press('Control+z');
   syl = await saved(page, folder);
@@ -56,18 +61,24 @@ test('timeline stays fast with 3000 syllables during playback and drags', async 
 
   // Zoomed out so many syllables are on screen at once.
   const box = (await page.getByTestId('timeline').boundingBox())!;
+
   await page.mouse.move(box.x + 100, box.y + 60);
   await page.keyboard.down('Control');
+
   for (let i = 0; i < 5; i++) await page.mouse.wheel(0, 300);
+
   await page.keyboard.up('Control');
 
   await page.evaluate(() => window.__lyraTest.resetTimelineStats());
   await page.locator('body').press('Space');
   await page.waitForTimeout(2000);
   await page.locator('body').press('Space');
+
   for (let i = 0; i < 3; i++) await dragLane(page, 300 + i * 40, 15);
+
   const stats = await page.evaluate(() => window.__lyraTest.timelineStats());
   const avg = stats.totalMs / stats.frames;
+
   console.log(`timeline: ${stats.frames} frames, avg ${avg.toFixed(2)} ms, max ${stats.maxMs.toFixed(2)} ms`);
   expect(stats.frames).toBeGreaterThan(30);
   expect(avg).toBeLessThan(8); // well inside a 16.7 ms frame

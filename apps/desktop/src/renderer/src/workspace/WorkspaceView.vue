@@ -17,18 +17,24 @@ const ui = useUiStore();
 
 function onKey(e: KeyboardEvent): void {
   const target = e.target as HTMLElement;
+
   if (target.closest('input:not([type=range], [type=radio], [type=checkbox]), textarea, select')) return;
+
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+
   // A modal dialog owns the keyboard, even when focus fell back to the body behind it.
   if (document.querySelector('dialog[open]')) return;
+
   if (tapping.active) {
     if (tapping.key(e)) e.preventDefault();
     else if (e.key === 'Escape' || e.code === 'Space') {
       e.preventDefault();
       tapping.stop();
     }
+
     return;
   }
+
   if (e.code === 'Space') {
     e.preventDefault();
     void transport.toggle();
@@ -44,10 +50,12 @@ function onKey(e: KeyboardEvent): void {
     tapping.clearSelected();
   }
 }
+
 onMounted(() => window.addEventListener('keydown', onKey));
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey);
   tapping.stop();
+
   if (transport.playing) transport.pause();
 });
 </script>

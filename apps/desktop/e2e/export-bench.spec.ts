@@ -19,15 +19,18 @@ test('export bench: direct pipe to ffmpeg at 1080p30 is at least 2× real time',
   const { app, page } = await retimeAndReopen(first, folder, 400);
 
   const readback = await page.evaluate((s) => window.__lyraTest.renderBench(1920, 1080, 30, s), SECONDS);
+
   console.log(`render + readback only: ${readback.fps.toFixed(1)} fps (${readback.drawn}/${readback.frames} frames drawn)`);
 
   await stubDialogs(app, { save: join(dir, 'bench.mp4') });
   await page.getByRole('button', { name: 'Export MP4' }).click();
   await page.getByRole('button', { name: 'Export…' }).click();
   const done = page.getByTestId('export-done');
+
   await expect(done).toBeVisible({ timeout: 540_000 });
   const seconds = Number(/in ([\d.]+) s/.exec((await done.textContent()) ?? '')![1]);
   const speed = SECONDS / seconds;
+
   console.log(`direct pipe export: ${seconds.toFixed(1)} s for ${SECONDS} s → ${speed.toFixed(2)}× real time, ${((SECONDS * 30) / seconds).toFixed(1)} fps`);
   expect(speed).toBeGreaterThanOrEqual(2);
 

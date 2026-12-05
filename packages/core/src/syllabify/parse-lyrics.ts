@@ -15,24 +15,29 @@ export function parseLyrics(
   const lines: Line[] = [];
   const overrides: PageOverride[] = [];
   let pendingBreak = false;
+
   for (const raw of text.split(/\r?\n/)) {
     const words = raw.trim().split(/\s+/).filter(Boolean);
     if (words.length === 0) {
       pendingBreak = lines.length > 0;
       continue;
     }
+
     const line: Line = {
       id: o.idGen(),
       singerId: o.singerId ?? DEFAULT_SINGER_ID,
       words: words.map((w) => {
         const parts = w.includes(marker) ? w.split(marker).filter(Boolean) : suggestSyllables(w, o.language);
+
         return {
           id: o.idGen(),
           syllables: (parts.length ? parts : [w]).map((text) => ({ id: o.idGen(), text, start: null, end: null })),
         };
       }),
     };
+
     if (pendingBreak) overrides.push({ kind: 'breakBefore', lineId: line.id });
+
     pendingBreak = false;
     lines.push(line);
   }

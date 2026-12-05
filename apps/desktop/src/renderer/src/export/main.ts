@@ -6,6 +6,7 @@ import { renderFrames } from './render-frames';
 
 async function run(): Promise<void> {
   const api = window.lyraExport;
+
   try {
     const job = await api.job();
     await loadOverlayFonts();

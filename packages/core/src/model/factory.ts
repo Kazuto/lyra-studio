@@ -8,6 +8,7 @@ export const defaultIdGen: IdGen = () => nanoid(10);
 /** Deterministic IDs for tests and fixtures. */
 export function counterIdGen(prefix = 'id'): IdGen {
   let n = 0;
+
   return () => `${prefix}${++n}`;
 }
 

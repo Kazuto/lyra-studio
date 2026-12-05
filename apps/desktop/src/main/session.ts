@@ -20,20 +20,25 @@ export function setWindowProject(webContentsId: number, folder: string, created 
   closeWindowProject(webContentsId);
   // Lowercase hex: standard-scheme hosts are case-folded.
   const open = { folder, token: randomBytes(16).toString('hex'), created };
+
   byWindow.set(webContentsId, open);
   folderByToken.set(open.token, folder);
+
   return open;
 }
 
 export function windowProject(webContentsId: number): OpenProject {
   const open = byWindow.get(webContentsId);
+
   if (!open) throw new Error('No project is open in this window.');
+
   return open;
 }
 
 /** The window's project once a move of it has finished: for writing into the folder. */
 export async function settledWindowProject(webContentsId: number): Promise<OpenProject> {
   await moving.get(webContentsId)?.catch(() => {});
+
   return windowProject(webContentsId);
 }
 
@@ -47,20 +52,26 @@ export async function moveWindowProject(webContentsId: number, move: (from: stri
     open.folder = folder;
     folderByToken.set(open.token, folder);
   });
+
   moving.set(webContentsId, done);
+
   try {
     await done;
   } finally {
     if (moving.get(webContentsId) === done) moving.delete(webContentsId);
   }
+
   return open;
 }
 
 export function closeWindowProject(webContentsId: number): void {
   const open = byWindow.get(webContentsId);
+
   if (!open) return;
+
   folderByToken.delete(open.token);
   byWindow.delete(webContentsId);
+
   if (open.created) discardIfUntouched(open.folder);
 }
 

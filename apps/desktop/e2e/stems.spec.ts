@@ -6,6 +6,7 @@ import { dialogDefaults, launch, makeTone, stubDialogs, tempDir } from './app';
 test('stems: added in the wizard without touching the song, warned about, used by export, removable', async () => {
   const dir = await tempDir();
   const [song, vocals, instrumental] = ['tone.mp3', 'vocals.mp3', 'instrumental.mp3'].map((n) => join(dir, n)) as [string, string, string];
+
   makeTone(song, 10);
   makeTone(vocals, 10);
   makeTone(instrumental, 13);
@@ -20,6 +21,7 @@ test('stems: added in the wizard without touching the song, warned about, used b
 
   const vocalRow = page.getByTestId('stem-vocals');
   const instrumentalRow = page.getByTestId('stem-instrumental');
+
   await stubDialogs(app, { open: vocals });
   await vocalRow.getByRole('button', { name: 'Add…' }).click();
   await expect(vocalRow).toContainText('vocals.mp3 · 0:10');
@@ -47,6 +49,7 @@ test('stems: added in the wizard without touching the song, warned about, used b
   await page.getByRole('button', { name: 'Close' }).click();
 
   const savedAudio = async () => (JSON.parse(await readFile(join(folder, 'project.json'), 'utf8')) as { audio: Record<string, { path: string }> }).audio;
+
   await expect.poll(async () => Object.keys(await savedAudio()).sort()).toEqual(['instrumental', 'original']);
   expect((await savedAudio())['instrumental']!.path).toBe('stems/instrumental.mp3');
   await app.close();
@@ -55,8 +58,10 @@ test('stems: added in the wizard without touching the song, warned about, used b
 test('file dialogs open in the folder the last one picked from, also after a restart', async () => {
   const [projects, songs, userData] = await Promise.all([tempDir(), tempDir(), tempDir()]);
   const song = join(songs, 'tone.mp3');
+
   makeTone(song, 5);
   const first = await launch({ LYRA_USER_DATA: userData });
+
   await stubDialogs(first.app, { open: song, folder: projects });
   await first.page.getByRole('button', { name: 'New project…' }).click();
   await first.page.getByRole('button', { name: 'Save to' }).click();
@@ -70,6 +75,7 @@ test('file dialogs open in the folder the last one picked from, also after a res
 
   // New projects start in the folder chosen last.
   const second = await launch({ LYRA_USER_DATA: userData });
+
   await stubDialogs(second.app, { open: song });
   await second.page.getByRole('button', { name: 'New project…' }).click();
   await expect(second.page.getByRole('button', { name: 'Save to' })).toContainText(basename(projects));

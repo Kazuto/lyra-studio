@@ -10,10 +10,14 @@ export function setSyllableTimes(id: string, t: { start?: Ms | null; end?: Ms | 
     label: 'Set syllable timing',
     recipe: (d) => {
       const ref = findSyllable(d.lines, id);
+
       if (!ref) return;
+
       const start = t.start === undefined ? ref.syllable.start : t.start === null ? null : Math.round(t.start);
       const end = t.end === undefined ? ref.syllable.end : t.end === null ? null : Math.round(t.end);
+
       if (start !== null && end !== null && end < start) return;
+
       ref.syllable.start = start;
       ref.syllable.end = end;
     },
@@ -37,17 +41,23 @@ export function moveSyllableEdge(a: {
     recipe: (d) => {
       const sequence = syllableSequence(d.lines);
       const ref = findSyllable(d.lines, a.id);
+
       if (!ref) return;
       const i = ref.index;
       const partner = a.linked === false ? undefined : touchingNeighbor(sequence, i, a.edge);
       const { lo, hi } = edgeRange(sequence, i, a.edge, a.minDurMs ?? MIN_SYLLABLE_MS, partner !== undefined);
+
       if (lo > hi) return;
+
       const v = clamp(Math.round(a.to), lo, hi);
+
       if (a.edge === 'start') {
         ref.syllable.start = v;
+
         if (partner) partner.syllable.end = v;
       } else {
         ref.syllable.end = v;
+
         if (partner) partner.syllable.start = v;
       }
     },
@@ -73,6 +83,7 @@ export function shiftSyllables(
       const selected = new Set(ids);
       const refs = sequence.filter((r) => selected.has(r.syllable.id));
       const times = refs.flatMap((r) => [r.syllable.start, r.syllable.end]).filter((t): t is Ms => t !== null);
+
       if (refs.length === 0 || times.length === 0) return;
       const first = refs[0]!.index;
       const last = refs.at(-1)!.index;
@@ -93,11 +104,14 @@ export function shiftSyllables(
       if (lo > hi) return;
       const delta = clamp(Math.round(deltaMs), Math.max(lo, -minT), hi);
       if (delta === 0) return;
+
       for (const { syllable: s } of refs) {
         if (s.start !== null) s.start += delta;
+
         if (s.end !== null) s.end += delta;
       }
       if (prevFollows) prev.end = minT + delta;
+
       if (nextFollows) next.start = maxT + delta;
     },
   };
@@ -110,7 +124,9 @@ export function clearTiming(ids: readonly string[]): Command {
     recipe: (d) => {
       for (const id of ids) {
         const ref = findSyllable(d.lines, id);
+
         if (!ref) continue;
+
         ref.syllable.start = null;
         ref.syllable.end = null;
       }

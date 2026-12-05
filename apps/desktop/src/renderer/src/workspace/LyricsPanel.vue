@@ -17,14 +17,17 @@ const lines = computed(() => project.doc?.lines ?? []);
 const counts = computed(() => {
   let total = 0;
   let timed = 0;
+
   for (const line of lines.value) {
     for (const word of line.words) {
       for (const s of word.syllables) {
         total++;
+
         if (s.start !== null) timed++;
       }
     }
   }
+
   return { total, timed };
 });
 
@@ -41,9 +44,13 @@ const syllables = (line: Line) => line.words.flatMap((w) => w.syllables);
 
 function lineStatus(line: Line): { icon: typeof PhCheck; tone: string; label: string } {
   const all = syllables(line);
+
   if (tapping.currentId && all.some((s) => s.id === tapping.currentId)) return { icon: PhRecord, tone: 'current', label: 'Tapping' };
+
   if (all.some((s) => auto.flaggedSet.has(s.id))) return { icon: PhWarningCircle, tone: 'flagged', label: 'Flagged for review' };
+
   if (all.every((s) => s.start !== null)) return { icon: PhCheck, tone: 'timed', label: 'Timed' };
+
   return { icon: PhCircleDashed, tone: 'untimed', label: 'Not timed yet' };
 }
 
@@ -53,9 +60,12 @@ const isActive = (line: Line) => syllables(line).some((s) => tapping.selectedIds
 function onClick(e: MouseEvent, id: string, start: number | null): void {
   if (tapping.active) {
     void tapping.start(id);
+
     return;
   }
+
   tapping.select(id, e.shiftKey);
+
   if (!e.shiftKey && start !== null && !transport.playing) transport.seek(start);
 }
 
@@ -64,6 +74,7 @@ watch(
   () => tapping.currentId,
   async (id) => {
     if (!id) return;
+
     await nextTick();
     document.querySelector(`[data-syllable-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
   },

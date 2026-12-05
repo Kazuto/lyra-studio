@@ -32,29 +32,39 @@ app.on('will-quit', () => worker?.kill());
 
 function forwardLog(stream: NodeJS.ReadableStream | null, write: (line: string) => void): void {
   let rest = '';
+
   stream?.on('data', (chunk: Buffer) => {
     const lines = (rest + chunk.toString()).split('\n');
+
     rest = lines.pop()!;
+
     for (const line of lines) write(`[ml-worker] ${line}`);
   });
 }
 
 function ensureWorker(): UtilityProcess {
   if (idleTimer) clearTimeout(idleTimer);
+
   idleTimer = null;
+
   if (worker) return worker;
+
   const child = utilityProcess.fork(workerPath, [], { serviceName: 'Lyra Studio ML', stdio: 'pipe' });
+
   forwardLog(child.stdout, (line) => console.log(line));
   forwardLog(child.stderr, (line) => console.error(line));
   child.on('message', (message: FromWorker) => {
     const key = message.type === 'status' ? `status:${message.requestId}` : `job:${message.jobId}`;
+
     pending.get(key)?.settle(message);
   });
   child.on('exit', (code) => {
     if (worker === child) worker = null;
+
     for (const p of [...pending.values()]) p.settle({ type: 'exit', code });
   });
   worker = child;
+
   return child;
 }
 
@@ -68,8 +78,10 @@ function track(key: string, p: Pending): void {
 
 function untrack(key: string): void {
   pending.delete(key);
+
   if (pending.size === 0 && worker) {
     const idle = worker;
+
     idleTimer = setTimeout(() => idle.kill(), IDLE_EXIT_MS);
   }
 }
@@ -78,10 +90,12 @@ function untrack(key: string): void {
 export function mlStatus(): Promise<{ ortVersion: string }> {
   const requestId = nextId++;
   const key = `status:${requestId}`;
+
   return new Promise((resolve, reject) => {
     track(key, {
       settle(message) {
         untrack(key);
+
         if (message.type === 'status') resolve({ ortVersion: message.ortVersion });
         else reject(new Error(`The ML worker stopped (exit code ${message.type === 'exit' ? message.code : '?'}).`));
       },
@@ -103,9 +117,13 @@ export function startAlign(
     track(key, {
       settle(message) {
         if (message.type === 'progress') return onProgress(message.phase, message.done, message.total);
+
         if (message.type === 'status') return;
+
         untrack(key);
+
         if (killTimer) clearTimeout(killTimer);
+
         if (message.type === 'done') resolve({ ok: true, provider: message.provider, segments: message.segments });
         else if (message.type === 'failed') resolve({ ok: false, cancelled: message.cancelled, crashed: false, message: message.message });
         else if (cancelled) resolve({ ok: false, cancelled: true, crashed: false, message: 'Cancelled.' });
@@ -114,13 +132,16 @@ export function startAlign(
     });
     send({ type: 'align', jobId, ...job });
   });
+
   return {
     outcome,
     cancel() {
       if (cancelled || !pending.has(key)) return;
+
       cancelled = true;
       worker?.postMessage({ type: 'cancel', jobId } satisfies ToWorker);
       const stuck = worker;
+
       killTimer = setTimeout(() => stuck?.kill(), CANCEL_TIMEOUT_MS);
     },
   };

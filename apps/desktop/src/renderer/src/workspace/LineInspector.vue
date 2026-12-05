@@ -22,12 +22,15 @@ const selection = computed(() => {
   const indices = lines.flatMap((line, i) =>
     line.words.some((w) => w.syllables.some((s) => tapping.selectedIds.has(s.id))) ? [i] : [],
   );
+
   if (indices.length === 0) return null;
+
   const syllables = indices.flatMap((i) => lines[i]!.words.flatMap((w) => w.syllables));
   const starts = syllables.flatMap((s) => (s.start === null ? [] : [s.start]));
   const ends = syllables.flatMap((s) => (s.end === null ? [] : [s.end]));
   const first = indices[0]! + 1;
   const last = indices.at(-1)! + 1;
+
   return {
     title:
       first === last
@@ -45,9 +48,13 @@ const selection = computed(() => {
 function nextFlagged(): void {
   const id = auto.nextFlagged(tapping.selectedId);
   const start = id ? findSyllable(project.doc!.lines, id)?.syllable.start : null;
+
   if (!id || start == null) return;
+
   tapping.select(id);
+
   if (!transport.playing) transport.seek(start);
+
   document.querySelector(`[data-syllable-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
 }
 </script>

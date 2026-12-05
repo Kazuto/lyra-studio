@@ -20,6 +20,7 @@ export function buildExportArgs(o: ExportArgsInput): string[] {
   const size = `${o.width}x${o.height}`;
   const seconds = (o.frames / o.fps).toFixed(6);
   const color = `0x${o.backgroundColor.slice(1, 7)}`;
+
   return [
     '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
     '-f', 'lavfi', '-i', `color=c=${color}:s=${size}:r=${o.fps}:d=${seconds}`,

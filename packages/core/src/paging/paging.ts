@@ -56,14 +56,17 @@ export function computePages(lines: readonly Line[], paging: Paging): Page[] {
     else {
       current.lines.push(line);
       current.firstStart ??= firstStart;
+
       if (lastEnd !== null) current.lastEnd = lastEnd;
     }
+
     if (lastEnd !== null) prevEnd = lastEnd;
   }
 
   // 2. Schedule.
   const pages: Page[] = [];
   let prevClear: Ms = 0;
+
   groups.forEach((g, index) => {
     const firstLineId = g.lines[0]!.id;
     const lastSyllable = g.lines.at(-1)!.words.at(-1)?.syllables.at(-1);

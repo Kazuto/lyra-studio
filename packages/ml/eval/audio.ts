@@ -12,11 +12,15 @@ export async function decodeMono(path: string): Promise<Float32Array> {
   const ff = spawn(ffmpeg, ['-nostdin', '-v', 'error', '-i', path, '-vn', '-ac', '1', '-ar', String(SAMPLE_RATE), '-f', 'f32le', 'pipe:1']);
   const chunks: Buffer[] = [];
   let stderr = '';
+
   ff.stdout.on('data', (c: Buffer) => chunks.push(c));
   ff.stderr.on('data', (c: Buffer) => (stderr += c.toString()));
   const code = await new Promise<number | null>((resolve, reject) => ff.on('error', reject).on('close', resolve));
+
   if (code !== 0) throw new Error(`ffmpeg failed on ${path}: ${stderr}`);
+
   const b = Buffer.concat(chunks);
+
   return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
 }
 
@@ -26,6 +30,7 @@ export function summary(signed: number[]) {
   const sorted = [...signed].sort((a, b) => a - b);
   const q = (xs: number[], p: number) => xs[Math.min(xs.length - 1, Math.floor(p * xs.length))] ?? NaN;
   const within = (ms: number) => (100 * abs.filter((e) => e <= ms).length) / (abs.length || 1);
+
   return {
     n: abs.length,
     median: q(abs, 0.5),

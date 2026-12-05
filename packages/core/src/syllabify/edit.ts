@@ -7,13 +7,19 @@ import { suggestSyllables } from './hyphenate';
  */
 export function toggleSplitAt(parts: readonly string[], at: number): string[] {
   const text = parts.join('');
+
   if (at <= 0 || at >= text.length) return [...parts];
+
   const cuts = new Set<number>();
   let offset = 0;
+
   for (const p of parts.slice(0, -1)) cuts.add((offset += p.length));
+
   if (cuts.has(at)) cuts.delete(at);
   else cuts.add(at);
+
   const sorted = [...cuts].sort((a, b) => a - b);
+
   return [0, ...sorted].map((from, i) => text.slice(from, sorted[i] ?? text.length));
 }
 
@@ -36,9 +42,11 @@ export function lyricsText(
       const parts = w.syllables.map((s) => s.text);
       const suggested = suggestSyllables(parts.join(''), language);
       const same = suggested.length === parts.length && suggested.every((p, k) => p === parts[k]);
+
       return same ? parts.join('') : parts.join(splitMarker);
     });
     out.push(words.join(' '));
   });
+
   return out.join('\n');
 }

@@ -19,21 +19,28 @@ export interface LoadedProject {
 /** Creates the folder layout and the first project.json. Refuses non-empty folders. */
 export async function createProjectFolder(folder: string, project: Project): Promise<void> {
   await mkdir(folder, { recursive: true });
+
   if ((await readdir(folder)).length > 0) throw new Error(`${folder} is not empty`);
+
   for (const dir of SUBDIRS) await mkdir(join(folder, dir));
+
   await writeProjectFile(folder, serializeProject(project));
 }
 
 export async function readProjectFile(folder: string): Promise<LoadedProject> {
   const target = join(folder, PROJECT_FILE);
+
   try {
     const text = await readFile(target, 'utf8');
     const project = parseProjectJson(text);
+
     await backupBeforeMigration(target, text);
+
     return { project, recoveredFromBackup: false };
   } catch (error) {
     try {
       const project = parseProjectJson(await readFile(`${target}.bak`, 'utf8'));
+
       return { project, recoveredFromBackup: true };
     } catch {
       throw error;
@@ -51,17 +58,20 @@ export async function writeProjectFile(folder: string, text: string): Promise<vo
   const target = join(folder, PROJECT_FILE);
   const tmp = `${target}.tmp`;
   const fh = await open(tmp, 'w');
+
   try {
     await fh.writeFile(text, 'utf8');
     await fh.sync();
   } finally {
     await fh.close();
   }
+
   try {
     await copyFile(target, `${target}.bak`);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
+
   await rename(tmp, target);
   await syncDirectory(folder);
 }
@@ -70,10 +80,13 @@ export async function writeProjectFile(folder: string, text: string): Promise<vo
 export async function importMedia(folder: string, sourcePath: string, dir: 'media' | 'stems' = 'media'): Promise<string> {
   const ext = extname(sourcePath).toLowerCase();
   const stem = basename(sourcePath, extname(sourcePath)).replace(/[^\p{L}\p{N}._-]+/gu, '_').slice(0, 80) || 'media';
+
   for (let n = 1; ; n++) {
     const name = n === 1 ? `${stem}${ext}` : `${stem}-${n}${ext}`;
+
     try {
       await copyFile(sourcePath, join(folder, dir, name), constants.COPYFILE_EXCL);
+
       return `${dir}/${name}`;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
@@ -85,7 +98,9 @@ export async function importMedia(folder: string, sourcePath: string, dir: 'medi
 export function resolveInProject(folder: string, relPath: string): string {
   const full = resolve(folder, ...relPath.split('/'));
   const rel = relative(resolve(folder), full);
+
   if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) throw new Error(`path escapes the project: ${relPath}`);
+
   return full;
 }
 
@@ -95,14 +110,17 @@ export function resolveInProject(folder: string, relPath: string): string {
  */
 export async function freeProjectFolder(parent: string, base: string, except?: string): Promise<string> {
   const own = except === undefined ? null : await stat(except, { bigint: true }).catch(() => null);
+
   for (let n = 1; ; n++) {
     const folder = join(parent, `${n === 1 ? base : `${base} ${n}`}${PROJECT_EXTENSION}`);
     let found: BigIntStats;
+
     try {
       found = await stat(folder, { bigint: true });
     } catch {
       return folder;
     }
+
     if (own && found.ino === own.ino && found.dev === own.dev) return folder;
   }
 }
@@ -110,15 +128,20 @@ export async function freeProjectFolder(parent: string, base: string, except?: s
 /** Creates a new project in the first free `parent/base.lyra`, retrying if another one takes the name first. */
 export async function createProjectIn(parent: string, base: string, project: Project): Promise<string> {
   await mkdir(parent, { recursive: true });
+
   for (;;) {
     const folder = await freeProjectFolder(parent, base);
+
     try {
       await mkdir(folder);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') continue;
+
       throw error;
     }
+
     await createProjectFolder(folder, project);
+
     return folder;
   }
 }
@@ -130,11 +153,17 @@ export async function createProjectIn(parent: string, base: string, project: Pro
 export function discardIfUntouched(folder: string): boolean {
   try {
     const { meta, audio, lines } = parseProjectJson(readFileSync(join(folder, PROJECT_FILE), 'utf8'));
+
     if (meta.title.trim() || meta.artist.trim() || audio.original || audio.vocals || audio.instrumental || lines.length > 0) return false;
+
     const known = new Set<string>([...SUBDIRS, PROJECT_FILE, `${PROJECT_FILE}.bak`]);
+
     if (!readdirSync(folder).every((name) => known.has(name))) return false;
+
     if (SUBDIRS.some((dir) => readdirSync(join(folder, dir)).length > 0)) return false;
+
     rmSync(folder, { recursive: true, force: true });
+
     return true;
   } catch {
     return false;
@@ -147,6 +176,7 @@ export async function moveProjectFolder(from: string, to: string): Promise<void>
     await rename(from, to);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
+
     await cp(from, to, { recursive: true, errorOnExist: true, force: false });
     await rm(from, { recursive: true, force: true });
   }
@@ -155,7 +185,9 @@ export async function moveProjectFolder(from: string, to: string): Promise<void>
 /** Keeps the pre-migration file once, as project.json.v<old>.bak. */
 async function backupBeforeMigration(target: string, text: string): Promise<void> {
   const version = (JSON.parse(text) as { schemaVersion?: unknown }).schemaVersion;
+
   if (typeof version !== 'number' || version >= CURRENT_SCHEMA_VERSION) return;
+
   try {
     await copyFile(target, `${target}.v${version}.bak`, constants.COPYFILE_EXCL);
   } catch (error) {
@@ -166,7 +198,9 @@ async function backupBeforeMigration(target: string, text: string): Promise<void
 /** Makes the rename itself durable. Directories can't be opened for fsync on Windows; skip there. */
 async function syncDirectory(folder: string): Promise<void> {
   if (process.platform === 'win32') return;
+
   const fh = await open(folder, 'r');
+
   try {
     await fh.sync();
   } finally {

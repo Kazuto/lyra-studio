@@ -28,13 +28,16 @@ export async function overviewOf(file: string): Promise<number[]> {
   const { size, mtimeMs } = await stat(file);
   const key = `${file}\0${size}\0${mtimeMs}`;
   let job = overviews.get(key);
+
   if (!job) {
     job = decodeMonoSamples(file, OVERVIEW_SAMPLE_RATE).then((samples) => overviewBars(samples, OVERVIEW_BARS));
     job.catch(() => overviews.delete(key));
     overviews.set(key, job);
+
     // Oldest first: Maps keep insertion order.
     if (overviews.size > MAX_OVERVIEWS) overviews.delete(overviews.keys().next().value!);
   }
+
   return job;
 }
 
@@ -43,10 +46,12 @@ const inFlight = new Map<string, Promise<CachedAudio>>();
 export function ensureDecoded(folder: string, mediaPath: string): Promise<CachedAudio> {
   const key = `${folder}\0${mediaPath}`;
   let job = inFlight.get(key);
+
   if (!job) {
     job = decodeCached(folder, mediaPath).finally(() => inFlight.delete(key));
     inFlight.set(key, job);
   }
+
   return job;
 }
 
@@ -58,24 +63,29 @@ async function decodeCached(folder: string, mediaPath: string): Promise<CachedAu
   const pcmPath = `cache/${stem}.pcm`;
   const peaksPath = `cache/${stem}.peaks`;
   const cacheDir = join(folder, 'cache');
+
   await mkdir(cacheDir, { recursive: true });
   const probe = await probeAudio(source);
 
   const pcmFile = join(folder, pcmPath);
   const peaksFile = join(folder, peaksPath);
   let frames: number;
+
   try {
     const [pcm] = await Promise.all([stat(pcmFile), stat(peaksFile)]);
+
     frames = pcm.size / (4 * AUDIO_CHANNELS);
   } catch {
     const tmp = `${pcmFile}.tmp`;
     const decoded = await decodeToPcm(source, tmp);
+
     await writeFile(`${peaksFile}.tmp`, new Uint8Array(decoded.peaks.buffer));
     await rename(`${peaksFile}.tmp`, peaksFile);
     await rename(tmp, pcmFile);
     frames = decoded.frames;
     await removeStale(cacheDir, `${prefix}.`, stem);
   }
+
   return {
     media: {
       path: mediaPath,

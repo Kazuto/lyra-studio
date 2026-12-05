@@ -19,6 +19,7 @@ export const useExportStore = defineStore('export', () => {
   /** Milliseconds left at the current speed, or null before there is a speed. */
   const remainingMs = computed(() => {
     const p = progress.value;
+
     return p && p.speedFps > 0 ? ((p.frames - p.frame) / p.speedFps) * 1000 : null;
   });
 
@@ -27,14 +28,18 @@ export const useExportStore = defineStore('export', () => {
 
   async function start(): Promise<void> {
     if (!project.doc || running.value) return;
+
     if (transport.playing) transport.pause();
+
     await project.flush();
     progress.value = null;
     result.value = null;
     running.value = true;
     window.lyra.export.onProgress((p) => (progress.value = p));
+
     try {
       const r = await window.lyra.export.start({ ...options.value }, serializeProject(project.doc));
+
       // A cancelled save dialog just returns to the settings.
       result.value = !r.ok && r.cancelled && !progress.value ? null : r;
     } catch (error) {

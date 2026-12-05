@@ -20,8 +20,10 @@ export class SongClock {
   push(report: ClockReport): void {
     // A report earlier than ones we hold means the context restarted; drop the stale future.
     while (this.#reports.length && this.#reports.at(-1)!.contextTime > report.contextTime) this.#reports.pop();
+
     this.#reports.push(report);
     const horizon = report.contextTime - HISTORY_SECONDS;
+
     while (this.#reports.length > 1 && this.#reports[1]!.contextTime <= horizon) this.#reports.shift();
   }
 
@@ -36,12 +38,17 @@ export class SongClock {
   /** Song position in ms audible at `contextTime`; null before the first report. */
   songMsAt(contextTime: number): number | null {
     let r = this.#reports[0];
+
     if (!r) return null;
+
     for (const candidate of this.#reports) {
       if (candidate.contextTime > contextTime) break;
+
       r = candidate;
     }
+
     const frames = r.playing ? r.songFrame + (contextTime - r.contextTime) * this.sampleRate * r.rate : r.songFrame;
+
     return (frames / this.sampleRate) * 1000;
   }
 }

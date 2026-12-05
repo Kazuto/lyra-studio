@@ -11,6 +11,7 @@ export const useUiStore = defineStore('ui', () => {
   /** Runs a user action, showing any failure in the error banner instead of losing it. */
   async function run(action: () => unknown): Promise<void> {
     error.value = null;
+
     try {
       await action();
     } catch (e) {

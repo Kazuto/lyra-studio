@@ -77,6 +77,7 @@ describe('parseLyrics', () => {
       language: 'en',
       idGen: counterIdGen(),
     });
+
     expect(lines.map(lineText)).toEqual(['beautiful day', 'new stanza']);
     expect(lines[0]!.words[0]!.syllables.map((s) => s.text)).toEqual(['beau', 'ti', 'ful']);
     expect(overrides).toEqual([{ kind: 'breakBefore', lineId: lines[1]!.id }]);
@@ -106,10 +107,12 @@ describe('lyricsText', () => {
     const text = 'beau/ti/ful a/way\nsing/ing every/thing\n\nwond/er/ful to/night';
     const parsed = parseLyrics(text, { language: 'en', idGen: counterIdGen() });
     const back = lyricsText(parsed.lines, parsed.overrides, 'en');
+
     // Splits matching the suggestion are not written out; non-default ones are.
     expect(back).toBe('beautiful away\nsinging every/thing\n\nwond/er/ful tonight');
     const again = parseLyrics(back, { language: 'en', idGen: counterIdGen() });
     const shape = (ls: typeof parsed.lines) => ls.map((l) => l.words.map((w) => w.syllables.map((s) => s.text)));
+
     expect(shape(again.lines)).toEqual(shape(parsed.lines));
     expect(again.overrides).toHaveLength(1);
   });

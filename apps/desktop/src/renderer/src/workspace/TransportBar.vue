@@ -21,7 +21,9 @@ const marks = computed(() =>
     const syllables = line.words.flatMap((w) => w.syllables);
     const start = syllables.find((s) => s.start !== null)?.start;
     const end = syllables.findLast((s) => s.end !== null)?.end;
+
     if (start == null || end == null || end <= start) return [];
+
     return [{ id: line.id, left: `${percent(start)}%`, width: `${percent(end - start)}%` }];
   }),
 );
@@ -31,9 +33,11 @@ function jump(direction: -1 | 1): void {
   const now = transport.nowMs();
   const starts = (project.doc?.lines ?? []).flatMap((line) => {
     const start = line.words.flatMap((w) => w.syllables).find((s) => s.start !== null)?.start;
+
     return start == null ? [] : [start];
   });
   const to = direction > 0 ? starts.find((t) => t > now + 10) : starts.findLast((t) => t < now - 500);
+
   transport.seek(to ?? (direction > 0 ? transport.durationMs : 0));
 }
 </script>

@@ -21,7 +21,9 @@ const cache = new WeakMap<readonly Line[], SequenceIndex>();
 
 function buildIndex(lines: readonly Line[]): SequenceIndex {
   let index = cache.get(lines);
+
   if (index) return index;
+
   const sequence: SyllableRef[] = [];
   lines.forEach((line, lineIndex) =>
     line.words.forEach((word, wordIndex) =>
@@ -32,6 +34,7 @@ function buildIndex(lines: readonly Line[]): SequenceIndex {
   );
   index = { sequence, byId: new Map(sequence.map((r) => [r.syllable.id, r])) };
   if (Object.isFrozen(lines)) cache.set(lines, index);
+
   return index;
 }
 
@@ -47,8 +50,10 @@ export function findSyllable(lines: readonly Line[], id: string): SyllableRef | 
 export function findWord(lines: readonly Line[], id: string): { word: Word; line: Line } | undefined {
   for (const line of lines) {
     const word = line.words.find((w) => w.id === id);
+
     if (word) return { word, line };
   }
+
   return undefined;
 }
 
@@ -64,13 +69,17 @@ export function lineText(line: Line): string {
 export function lineTiming(line: Line): { firstStart: Ms | null; lastEnd: Ms | null } {
   let firstStart: Ms | null = null;
   let lastEnd: Ms | null = null;
+
   for (const word of line.words) {
     for (const s of word.syllables) {
       if (firstStart === null && s.start !== null) firstStart = s.start;
+
       const t = s.end ?? s.start;
+
       if (t !== null) lastEnd = t;
     }
   }
+
   return { firstStart, lastEnd };
 }
 
@@ -79,8 +88,10 @@ export function timeBefore(sequence: readonly SyllableRef[], i: number): Ms {
   for (let k = i - 1; k >= 0; k--) {
     const s = sequence[k]!.syllable;
     const t = s.end ?? s.start;
+
     if (t !== null) return t;
   }
+
   return 0;
 }
 
@@ -89,7 +100,9 @@ export function timeAfter(sequence: readonly SyllableRef[], i: number): Ms {
   for (let k = i + 1; k < sequence.length; k++) {
     const s = sequence[k]!.syllable;
     const t = s.start ?? s.end;
+
     if (t !== null) return t;
   }
+
   return Infinity;
 }

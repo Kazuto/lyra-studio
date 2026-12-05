@@ -25,6 +25,7 @@ async function list(dir: string): Promise<string[]> {
 export async function scanLibrary(root: string): Promise<{ songs: LibrarySong[]; skipped: { key: string; reason: string }[] }> {
   const songs: LibrarySong[] = [];
   const skipped: { key: string; reason: string }[] = [];
+
   for (const artist of await list(join(root, '01_Projects'))) {
     for (const title of await list(join(root, '01_Projects', artist))) {
       const key = `${artist}/${title}`;
@@ -34,13 +35,17 @@ export async function scanLibrary(root: string): Promise<{ songs: LibrarySong[];
       const audio = (await list(source)).filter((n) => AUDIO.test(n));
       const vocals = audio.filter((n) => /\(vocals\)\.\w+$/i.test(n));
       const originals = audio.filter((n) => !/\((vocals|instrumental)\)\.\w+$/i.test(n));
+
       if (rzlrc.length === 0) continue;
+
       if (rzlrc.length > 1) skipped.push({ key, reason: `${rzlrc.length} .rzlrc files` });
       else if (vocals.length !== 1) skipped.push({ key, reason: `${vocals.length} vocal stems` });
       else if (originals.length !== 1) skipped.push({ key, reason: `${originals.length} originals` });
       else songs.push({ key, rzlrc: join(project, rzlrc[0]!), vocals: join(source, vocals[0]!), original: join(source, originals[0]!) });
     }
   }
+
   songs.sort((a, b) => a.key.localeCompare(b.key));
+
   return { songs, skipped };
 }

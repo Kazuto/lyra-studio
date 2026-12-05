@@ -41,12 +41,15 @@ async function show(opened: OpenedProject, created: boolean): Promise<void> {
   project.load(opened, created);
   const doc = project.doc!;
   const ready = doc.audio.original !== null && doc.lines.length > 0;
+
   mode.value = ready ? 'workspace' : 'wizard';
   ui.tab = 'edit';
   wizardStep.value = doc.audio.original ? 'lyrics' : 'audio';
   wizardRun.value++;
   wizardClosable.value = false;
+
   if (opened.recoveredFromBackup) ui.error = 'project.json was damaged; the previous save was restored.';
+
   await Promise.all([audio.loadFor(doc), autoTiming.loadFlags()]);
 }
 
@@ -56,12 +59,16 @@ async function show(opened: OpenedProject, created: boolean): Promise<void> {
  */
 async function leaveProject(): Promise<boolean> {
   if (!project.doc) return true;
+
   if (tapping.active || exporter.running || autoTiming.running) {
     ui.error = 'Stop tapping, the export or the automatic timing first.';
+
     return false;
   }
+
   // The lyrics step applies its text only when it is left.
   if (mode.value === 'wizard' && wizard.value && !(await wizard.value.leave())) return false;
+
   transport.pause();
   // Before main switches the window to another project, so no save of this one is left to make.
   await project.flush();
@@ -78,15 +85,18 @@ const OPENERS = {
 function onMenu(action: MenuAction): Promise<void> {
   return ui.run(async () => {
     if (!(await leaveProject())) return;
+
     if (action.kind === 'close') {
       project.close();
       audio.clear();
       exporter.result = null;
       await window.lyra.project.close();
+
       return;
     }
     const opened = await (action.kind === 'recent' ? window.lyra.project.openRecent(action.folder) : OPENERS[action.kind]());
     if (!opened) return;
+
     await show(opened, action.kind === 'new');
   });
 }
@@ -118,20 +128,27 @@ const MENU_KEYS: Record<string, MenuAction> = { n: { kind: 'new' }, o: { kind: '
 
 function onKey(e: KeyboardEvent): void {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+
   const key = e.key.toLowerCase();
   const menuAction = e.shiftKey ? undefined : MENU_KEYS[key];
+
   // Not behind an open dialog, and closing needs something to close.
   if (menuAction && !document.querySelector('dialog[open]') && (menuAction.kind !== 'close' || project.doc)) {
     e.preventDefault();
     void onMenu(menuAction);
+
     return;
   }
+
   if ((e.target as HTMLElement).closest('input, textarea, select')) return;
+
   if (key === 'z' && !e.shiftKey) project.undo();
   else if (key === 'y' || (key === 'z' && e.shiftKey)) project.redo();
   else return;
+
   e.preventDefault();
 }
+
 onMounted(() => window.addEventListener('keydown', onKey));
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 </script>

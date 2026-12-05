@@ -45,15 +45,18 @@ function drawText(ctx: Context2D, line: LineLayout, fill: string, outline: strin
 /** Measures with a canvas context; caches results (layout measures many prefixes). */
 export function canvasMeasurer(ctx: Context2D): TextMeasurer {
   const cache = new Map<string, number>();
+
   return {
     measure(text, font) {
       const key = `${font}\u0000${text}`;
       let width = cache.get(key);
+
       if (width === undefined) {
         ctx.font = font;
         width = ctx.measureText(text).width;
         cache.set(key, width);
       }
+
       return width;
     },
   };

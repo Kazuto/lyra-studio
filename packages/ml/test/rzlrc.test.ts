@@ -19,6 +19,7 @@ const XML = `<?xml version="1.0" encoding="UTF-16"?>
 describe('parseRzlrc', () => {
   it('reads lines, syllable starts and word boundaries from the first layer', () => {
     const lyrics = parseRzlrc(XML);
+
     expect(lyrics.audioDurationMs).toBe(61_500);
     expect(lyrics.lines.map((l) => [l.startMs, l.endMs])).toEqual([
       [10_060, 12_530],
@@ -37,7 +38,9 @@ describe('parseRzlrc', () => {
   it('decodes UTF-16LE with a byte order mark', () => {
     const text = '﻿<Lyric dAudioDuration="1">';
     const bytes = new Uint8Array(text.length * 2);
+
     for (let i = 0; i < text.length; i++) bytes[2 * i] = text.charCodeAt(i) & 0xff;
+
     bytes[1] = 0xfe;
     expect(decodeRzlrc(bytes)).toBe('<Lyric dAudioDuration="1">');
   });

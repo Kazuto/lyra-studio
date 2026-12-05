@@ -16,6 +16,7 @@ export const xToTime = (v: TimelineView, x: number) => v.startMs + x * v.msPerPx
 export function zoomAt(v: TimelineView, x: number, factor: number, limits = { min: 0.5, max: 500 }): TimelineView {
   const t = xToTime(v, x);
   const msPerPx = Math.min(limits.max, Math.max(limits.min, v.msPerPx * factor));
+
   return { msPerPx, startMs: t - x * msPerPx };
 }
 
@@ -23,11 +24,14 @@ export function zoomAt(v: TimelineView, x: number, factor: number, limits = { mi
 export function firstVisible(timed: readonly SyllableRef[], t: Ms): number {
   let lo = 0;
   let hi = timed.length;
+
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
+
     if ((timed[mid]!.syllable.end ?? timed[mid]!.syllable.start!) < t) lo = mid + 1;
     else hi = mid;
   }
+
   return lo;
 }
 
@@ -45,29 +49,41 @@ export interface Hit {
 export function hitTest(v: TimelineView, timed: readonly SyllableRef[], x: number): Hit | null {
   let outside: { hit: Hit; distance: number } | null = null;
   const from = firstVisible(timed, xToTime(v, x - EDGE_HIT_PX));
+
   for (let i = from; i < timed.length; i++) {
     const s = timed[i]!.syllable;
     const x0 = timeToX(v, s.start!);
+
     if (x0 > x + EDGE_HIT_PX) break;
+
     if (s.end === null) {
       // Open syllable (being tapped): only its start exists.
       if (Math.abs(x - x0) <= EDGE_HIT_PX && (!outside || Math.abs(x - x0) < outside.distance)) {
         outside = { hit: { id: s.id, part: 'start' }, distance: Math.abs(x - x0) };
       }
+
       continue;
     }
+
     const x1 = timeToX(v, s.end);
+
     if (x >= x0 && x < x1) {
       const zone = Math.min(EDGE_HIT_PX, (x1 - x0) / 4);
+
       if (x - x0 <= zone) return { id: s.id, part: 'start' };
+
       if (x1 - x <= zone) return { id: s.id, part: 'end' };
+
       return { id: s.id, part: 'body' };
     }
+
     for (const [part, edgeX] of [['start', x0], ['end', x1]] as const) {
       const distance = Math.abs(x - edgeX);
+
       if (distance <= EDGE_HIT_PX && (!outside || distance < outside.distance)) outside = { hit: { id: s.id, part }, distance };
     }
   }
+
   return outside?.hit ?? null;
 }
 
@@ -75,12 +91,15 @@ export function hitTest(v: TimelineView, timed: readonly SyllableRef[], x: numbe
 export function snap(v: TimelineView, t: Ms, candidates: Iterable<Ms>): Ms {
   let best = t;
   let bestDistance = SNAP_PX * v.msPerPx;
+
   for (const c of candidates) {
     const d = Math.abs(c - t);
+
     if (d <= bestDistance) {
       best = c;
       bestDistance = d;
     }
   }
+
   return best;
 }

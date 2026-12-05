@@ -30,6 +30,7 @@ function commit(): boolean {
   );
   if (merged.lostTimed > 0) {
     const n = merged.lostTimed;
+
     if (!window.confirm(`${n} timed ${n === 1 ? 'syllable loses its' : 'syllables lose their'} timing (changed or removed words). Continue?`)) return false;
   }
   project.execute(replaceLyrics(merged.lines, merged.overrides));

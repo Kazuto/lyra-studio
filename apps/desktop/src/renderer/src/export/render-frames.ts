@@ -32,16 +32,20 @@ export async function renderFrames(
   let lastKey: string | null = null;
   let pixels: Uint8ClampedArray | null = null;
   let drawn = 0;
+
   for (let i = 0; i < spec.frames; i++) {
     const t = (i * 1000) / spec.fps;
     const key = frameKey(layout, t);
+
     if (pixels === null || key === null || key !== lastKey) {
       drawExportFrame(ctx, layout, spec, t);
       pixels = ctx.getImageData(0, 0, spec.width, spec.height).data;
       lastKey = key;
       drawn++;
     }
+
     await write(pixels);
   }
+
   return drawn;
 }

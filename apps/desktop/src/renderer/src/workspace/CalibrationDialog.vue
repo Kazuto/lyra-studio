@@ -21,26 +21,35 @@ function open(): void {
 async function start(): Promise<void> {
   // Keys pressed while the click track loads must not hit the focused Start button again.
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+
   if (transport.playing) transport.pause();
+
   taps.value = [];
   result.value = null;
   const engine = await audioEngine();
+
   if (engine.ctx instanceof AudioContext) await engine.ctx.resume();
+
   player?.dispose();
   const p = engine.createPlayer('faster');
+
   player = p;
   await p.load(renderClickTrack(AUDIO_SAMPLE_RATE));
+
   p.onEnded = () => {
     result.value = computeCalibration(taps.value);
     phase.value = 'done';
   };
+
   phase.value = 'running';
   await p.play(0);
 }
 
 function tap(e: Event): void {
   if (phase.value !== 'running' || !player) return;
+
   if (e instanceof KeyboardEvent && (e.key === 'Escape' || e.repeat)) return;
+
   e.preventDefault();
   e.stopPropagation();
   taps.value.push(player.songMsAt(e.timeStamp));
@@ -56,6 +65,7 @@ watch(phase, (now) => {
 
 async function accept(): Promise<void> {
   if (!result.value) return;
+
   await transport.updateSettings({ calibrationMs: Math.round(result.value.offsetMs) });
   dialog.value?.close();
 }
@@ -66,6 +76,7 @@ function onClose(): void {
   player = null;
   phase.value = 'idle';
 }
+
 onBeforeUnmount(onClose);
 
 defineExpose({ open });

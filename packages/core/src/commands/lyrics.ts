@@ -25,9 +25,13 @@ export function setWordSyllables(wordId: string, parts: readonly string[], idGen
     recipe: (d) => {
       const found = findWord(d.lines, wordId);
       const texts = parts.filter((p) => p.length > 0);
+
       if (!found || texts.length === 0) return;
+
       const old = found.word.syllables;
+
       if (old.length === texts.length && old.every((s, i) => s.text === texts[i])) return;
+
       found.word.syllables = resplitSyllables(old, texts, idGen);
     },
   };
@@ -47,11 +51,13 @@ export function resplitSyllables(old: readonly Syllable[], texts: readonly strin
   if (old.length === texts.length && old.every((s, i) => textKey(s.text) === textKey(texts[i]!))) {
     return old.map((s, i) => ({ ...s, text: texts[i]! }));
   }
+
   const start = old[0]!.start;
   const end = old.at(-1)!.end;
   const timed = start !== null && end !== null;
   const total = texts.reduce((n, t) => n + t.length, 0);
   let chars = 0;
+
   return texts.map((text, i) => {
     const at = (n: number) => Math.round(start! + ((end! - start!) * n) / total);
     const syllable = {
@@ -60,7 +66,9 @@ export function resplitSyllables(old: readonly Syllable[], texts: readonly strin
       start: timed ? at(chars) : null,
       end: timed ? at(chars + text.length) : null,
     };
+
     chars += text.length;
+
     return syllable;
   });
 }
@@ -76,20 +84,26 @@ function pairInOrder<T>(a: readonly T[], b: readonly T[], key: (t: T) => string,
   const n = a.length;
   const m = b.length;
   const lcs = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
       lcs[i]![j] = ka[i] === kb[j] ? lcs[i + 1]![j + 1]! + 1 : Math.max(lcs[i + 1]![j]!, lcs[i]![j + 1]!);
     }
   }
+
   const partner: (number | null)[] = new Array<number | null>(m).fill(null);
   let gapA = 0;
   let gapB = 0;
+
   const closeGap = (endA: number, endB: number) => {
     if (!pairGaps) return;
+
     for (let k = 0; gapA + k < endA && gapB + k < endB; k++) partner[gapB + k] = gapA + k;
   };
+
   let i = 0;
   let j = 0;
+
   while (i < n && j < m) {
     if (ka[i] === kb[j]) {
       closeGap(i, j);
@@ -99,7 +113,9 @@ function pairInOrder<T>(a: readonly T[], b: readonly T[], key: (t: T) => string,
     } else if (lcs[i + 1]![j]! >= lcs[i]![j + 1]!) i++;
     else j++;
   }
+
   closeGap(n, m);
+
   return partner;
 }
 
@@ -123,14 +139,20 @@ export function mergeLyrics(current: LyricsDraft, next: LyricsDraft, idGen: IdGe
   const lineIds = new Map<string, string>();
   const lines = next.lines.map((line, j): Line => {
     const pi = linePartner[j];
+
     if (pi === null || pi === undefined) return line;
+
     const old = current.lines[pi]!;
+
     lineIds.set(line.id, old.id);
     const wordPartner = pairInOrder(old.words, line.words, wordKey, false);
     const words = line.words.map((word, k): Word => {
       const wi = wordPartner[k];
+
       if (wi === null || wi === undefined) return word;
+
       const oldWord = old.words[wi]!;
+
       return { id: oldWord.id, syllables: resplitSyllables(oldWord.syllables, word.syllables.map((s) => s.text), idGen) };
     });
     return { id: old.id, singerId: old.singerId, words };
@@ -155,6 +177,7 @@ export function editSyllableText(id: string, text: string): Command {
     label: 'Edit syllable',
     recipe: (d) => {
       const ref = findSyllable(d.lines, id);
+
       if (ref && text.length > 0) ref.syllable.text = text;
     },
   };

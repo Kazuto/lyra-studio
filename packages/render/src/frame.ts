@@ -10,13 +10,17 @@ export function wipeX(line: LineLayout, t: Ms): number {
   let x = 0;
   for (const s of line.syllables) {
     if (s.start === null) continue;
+
     if (t < s.start) return x;
+
     if (s.end === null || t >= s.end || s.end <= s.start) {
       x = s.x1;
       continue;
     }
+
     return s.x0 + ((s.x1 - s.x0) * (t - s.start)) / (s.end - s.start);
   }
+
   return x;
 }
 

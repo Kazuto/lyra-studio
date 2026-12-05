@@ -30,19 +30,25 @@ function frame(): void {
   raf = requestAnimationFrame(frame);
   const el = canvas.value;
   const doc = project.doc;
+
   if (!el || !doc || !layout.value) return;
+
   const t = transport.nowMs();
+
   if (!dirty && t === drawnAt) return;
+
   drawFrame(el.getContext('2d')!, doc, layout.value, t, el.width, el.height);
   drawnAt = t;
   dirty = false;
 }
 
 let observer: ResizeObserver | null = null;
+
 onMounted(() => {
   const el = canvas.value!;
   observer = new ResizeObserver(([entry]) => {
     const box = entry!.contentRect;
+
     el.width = Math.round(box.width * devicePixelRatio);
     el.height = Math.round(box.height * devicePixelRatio);
     dirty = true;

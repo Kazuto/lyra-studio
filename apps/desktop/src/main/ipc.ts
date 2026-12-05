@@ -44,12 +44,17 @@ export function registerIpc(): void {
       properties: ['openDirectory', 'createDirectory'],
     });
     const parent = result.filePaths[0];
+
     if (result.canceled || !parent) return null;
+
     const rel = relative(folder, parent);
+
     if (!rel.startsWith('..') && !isAbsolute(rel)) throw new Error('Choose a folder outside the project.');
     if (parent.toLowerCase().endsWith(PROJECT_EXTENSION)) throw new Error('That is a project. Choose the folder to keep it in.');
     void rememberFolder('project', parent);
+
     if (parent === dirname(folder)) return placeOf(folder);
+
     return moveProject(event.sender, (from) => freeProjectFolder(parent, basename(from, PROJECT_EXTENSION)));
   });
 
@@ -67,8 +72,11 @@ export function registerIpc(): void {
       properties: ['openDirectory'],
     });
     const folder = result.filePaths[0];
+
     if (result.canceled || !folder) return null;
+
     void rememberFolder('project', dirname(folder));
+
     return openFolder(event.sender, folder);
   });
 
@@ -83,8 +91,11 @@ export function registerIpc(): void {
 
   handle(IPC.projectSave, async (event, id: unknown, projectJson: unknown) => {
     if (typeof projectJson !== 'string') throw new TypeError('projectJson must be a string');
+
     const open = await settledWindowProject(event.sender.id);
+
     if (id !== open.token) throw new Error('This project is no longer open in this window.');
+
     await writeProjectFile(open.folder, projectJson);
   });
 
@@ -97,9 +108,12 @@ export function registerIpc(): void {
       filters: [{ name: 'Audio and video', extensions: AUDIO_EXTENSIONS }, { name: 'All files', extensions: ['*'] }],
     });
     const source = result.filePaths[0];
+
     if (result.canceled || !source) return null;
+
     void rememberFolder('media', dirname(source));
     const mediaPath = await importMedia(folder, source);
+
     try {
       return await loadAudio(event.sender, mediaPath);
     } catch (error) {
@@ -118,12 +132,17 @@ export function registerIpc(): void {
       filters: [{ name: 'Audio', extensions: AUDIO_EXTENSIONS }, { name: 'All files', extensions: ['*'] }],
     });
     const source = result.filePaths[0];
+
     if (result.canceled || !source) return null;
+
     void rememberFolder('media', dirname(source));
     const path = await importMedia(folder, source, 'stems');
+
     try {
       const probe = await probeAudio(resolveInProject(folder, path));
+
       if (probe.durationMs === null) throw new Error('Could not read the length of the file.');
+
       return { path, durationMs: probe.durationMs, sampleRate: probe.sampleRate, channels: probe.channels };
     } catch (error) {
       await rm(resolveInProject(folder, path), { force: true });
@@ -136,11 +155,13 @@ export function registerIpc(): void {
 
   handle(IPC.audioLoad, (event, mediaPath: unknown) => {
     if (typeof mediaPath !== 'string') throw new TypeError('path must be a string');
+
     return loadAudio(event.sender, mediaPath);
   });
 
   handle(IPC.audioOverview, async (event, mediaPath: unknown) => {
     if (typeof mediaPath !== 'string') throw new TypeError('path must be a string');
+
     return overviewOf(resolveInProject((await settledWindowProject(event.sender.id)).folder, mediaPath));
   });
 
@@ -151,7 +172,9 @@ export function registerIpc(): void {
 async function openFolder(sender: WebContents, folder: string, created = false): Promise<OpenedProject> {
   const { project, recoveredFromBackup } = await readProjectFile(folder);
   const { token } = setWindowProject(sender.id, folder, created);
+
   void rememberProject(folder);
+
   return { ...placeOf(folder), id: token, projectJson: serializeProject(project), recoveredFromBackup };
 }
 
@@ -161,10 +184,14 @@ async function moveProject(sender: WebContents, target: (from: string) => Promis
   const { folder } = await moveWindowProject(sender.id, async (from) => {
     before = from;
     const to = await target(from);
+
     if (to !== from) await moveProjectFolder(from, to);
+
     return to;
   });
+
   if (folder !== before) await renameRecentProject(before, folder);
+
   return placeOf(folder);
 }
 
@@ -183,6 +210,7 @@ function defaultProjectsFolder(): string {
 async function loadAudio(sender: WebContents, mediaPath: string): Promise<LoadedAudio> {
   const { folder, token } = windowProject(sender.id);
   const cached = await ensureDecoded(folder, mediaPath);
+
   return {
     media: cached.media,
     frames: cached.frames,

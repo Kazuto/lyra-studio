@@ -30,8 +30,10 @@ test('golden frames of the classic paged wipe', async () => {
   const { app, page } = await retimeAndReopen(first, folder, timing, env);
 
   const stills = await page.evaluate((times) => window.__lyraTest.renderStills(times, 1280, 720), FRAMES.map(([, ms]) => ms));
+
   stills.forEach((dataUrl, i) => {
     const png = Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64');
+
     // Solid fills render identically everywhere and anti-aliased edge pixels are ignored by the
     // comparison, so the per-pixel threshold can be strict: an 8/255 shift of the sung color fails.
     expect.soft(png).toMatchSnapshot(`${FRAMES[i]![0]}.png`, { maxDiffPixelRatio: 0.001, threshold: 0.01 });

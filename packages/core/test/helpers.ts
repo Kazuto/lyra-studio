@@ -13,17 +13,21 @@ export function makeProject(text = LYRICS): Project {
   const idGen = counterIdGen();
   const { lines, overrides } = parseLyrics(text, { language: 'en', idGen });
   const p = createProject({ title: 'Test' });
+
   return { ...p, lines, paging: { ...p.paging, overrides } };
 }
 
 /** Times every syllable back to back: sylMs long, starting at startMs, with gapMs between lines. */
 export function timed(p: Project, o: { startMs?: number; sylMs?: number; lineGapMs?: number } = {}): Project {
   const sylMs = o.sylMs ?? 400;
+
   return produce(p, (d) => {
     let t = o.startMs ?? 1000;
     let line = -1;
+
     for (const ref of syllableSequence(d.lines)) {
       if (ref.lineIndex !== line && line !== -1) t += o.lineGapMs ?? 0;
+
       line = ref.lineIndex;
       ref.syllable.start = t;
       ref.syllable.end = t + sylMs;

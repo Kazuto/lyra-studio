@@ -20,9 +20,11 @@ function frameAt(file: string, seconds: number): Buffer {
 /** Pixels within `tolerance` per channel of `[r, g, b]`. */
 function countColor(rgb: Buffer, [r, g, b]: [number, number, number], tolerance = 24): number {
   let n = 0;
+
   for (let i = 0; i < rgb.length; i += 3) {
     if (Math.abs(rgb[i]! - r) <= tolerance && Math.abs(rgb[i + 1]! - g) <= tolerance && Math.abs(rgb[i + 2]! - b) <= tolerance) n++;
   }
+
   return n;
 }
 
@@ -34,6 +36,7 @@ test('export: 10 s at 720p30 gives H.264/AAC in BT.709 with the sung part in the
   const { app, page } = await retimeAndReopen(first, folder, 500); // one 1.0–1.5 s … four 2.5–3.0 s
 
   const out = join(dir, 'out.mp4');
+
   await stubDialogs(app, { save: out });
   await page.getByRole('button', { name: 'Export MP4' }).click();
   await page.getByRole('radiogroup', { name: 'Resolution' }).getByRole('radio', { name: '720p', exact: true }).check();
@@ -52,6 +55,7 @@ test('export: 10 s at 720p30 gives H.264/AAC in BT.709 with the sung part in the
   ) as { streams: Record<string, string | number>[] };
   const video = probe.streams.find((s) => s.codec_type === 'video')!;
   const audio = probe.streams.find((s) => s.codec_type === 'audio')!;
+
   expect(video).toMatchObject({
     codec_name: 'h264',
     pix_fmt: 'yuv420p',
@@ -69,9 +73,11 @@ test('export: 10 s at 720p30 gives H.264/AAC in BT.709 with the sung part in the
   // at 2.25 s "one two" and half of "three" are.
   const SUNG: [number, number, number] = [0x2f, 0x7b, 0xff];
   const before = frameAt(out, 0.9);
+
   expect(countColor(before, SUNG)).toBe(0);
   expect(countColor(before, [255, 255, 255])).toBeGreaterThan(1000);
   const during = frameAt(out, 2.25);
+
   expect(countColor(during, SUNG)).toBeGreaterThan(1000);
 
   await app.close();
@@ -93,6 +99,7 @@ test('export: cancelling stops ffmpeg and leaves no file behind', async () => {
   await page.getByRole('button', { name: 'Cancel export' }).click();
   await expect(page.getByText('Export cancelled.')).toBeVisible({ timeout: 10_000 });
   const files = await readdir(dir);
+
   expect(files.filter((f) => f.startsWith('cancelled'))).toEqual([]);
 
   await app.close();

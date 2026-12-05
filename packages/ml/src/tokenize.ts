@@ -38,7 +38,9 @@ const EXPANSIONS: Readonly<Record<string, string>> = {
 
 function lookup(c: string, vocab: Vocab): number | undefined {
   const cased = vocab.upper ? c.toUpperCase() : c.toLowerCase();
+
   if ([...cased].length !== 1) return undefined;
+
   return vocab.chars.get(cased) ?? vocab.chars.get(cased.normalize('NFD').replace(/\p{M}/gu, ''));
 }
 
@@ -49,17 +51,22 @@ function lookup(c: string, vocab: Vocab): number | undefined {
  */
 export function charTokens(text: string, vocab: Vocab): number[] {
   const out: number[] = [];
+
   for (const c of text) {
     const id = lookup(c, vocab);
+
     if (id !== undefined) {
       out.push(id);
       continue;
     }
+
     for (const e of EXPANSIONS[c] ?? '') {
       const x = lookup(e, vocab);
+
       if (x !== undefined) out.push(x);
     }
   }
+
   return out;
 }
 
@@ -69,12 +76,19 @@ export function tokenize(units: readonly AlignUnit[], vocab: Vocab): Tokenized {
   let separate = false;
   const ranges = units.map((u) => {
     if (u.wordStart || u.lineStart) separate = tokens.length > 0;
+
     const chars = charTokens(u.text, vocab);
+
     if (chars.length > 0 && separate && vocab.wordSeparator !== null) tokens.push(vocab.wordSeparator);
+
     if (chars.length > 0) separate = false;
+
     const first = tokens.length;
+
     tokens.push(...chars);
+
     return { first, count: chars.length };
   });
+
   return { tokens: Int32Array.from(tokens), ranges };
 }

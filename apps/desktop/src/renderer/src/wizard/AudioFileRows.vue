@@ -36,6 +36,7 @@ watch(
   (paths) => {
     for (const path of paths) {
       if (!path || waveforms.value[path]) continue;
+
       // Only a picture: without one the row just shows none.
       window.lyra.audio.overview(path).then((levels) => (waveforms.value = { ...waveforms.value, [path]: levels }), () => {});
     }
@@ -50,7 +51,9 @@ const details = (media: MediaRef) =>
 function lengthWarning(kind: StemKind): string | null {
   const stem = audio.value[kind];
   const song = audio.value.original;
+
   if (!stem || !song || Math.abs(stem.durationMs - song.durationMs) <= LENGTH_TOLERANCE_MS) return null;
+
   return `${formatDuration(stem.durationMs)} long, but the song is ${formatDuration(song.durationMs)}. Was it made from this exact file?`;
 }
 
@@ -58,14 +61,18 @@ function lengthWarning(kind: StemKind): string | null {
 function importSong(): Promise<void> {
   return ui.run(async () => {
     const song = await audioStore.importSong();
+
     if (!song) return;
+
     project.execute(setAudio({ ...audio.value, original: song.media }));
     const meta = project.doc!.meta;
     const fill = {
       ...(song.tags.title && !meta.title.trim() ? { title: song.tags.title } : {}),
       ...(song.tags.artist && !meta.artist.trim() ? { artist: song.tags.artist } : {}),
     };
+
     if (Object.keys(fill).length === 0) return;
+
     project.execute(setMeta(fill));
     emit('tagged', Object.keys(fill) as ('title' | 'artist')[]);
   });
@@ -74,8 +81,10 @@ function importSong(): Promise<void> {
 function chooseStem(kind: StemKind): Promise<void> {
   return ui.run(async () => {
     busy.value = kind;
+
     try {
       const media = await window.lyra.audio.importStem(kind);
+
       if (media) project.execute(setStem(kind, media));
     } finally {
       busy.value = null;

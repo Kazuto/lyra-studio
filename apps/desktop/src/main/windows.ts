@@ -30,14 +30,17 @@ export function initWindowLifecycle(): void {
   // The renderer flushed its autosave (see LyraApi.onBeforeClose); now the window may close.
   ipcMain.on(IPC.readyToClose, (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);
+
     if (win) approveClose(win);
   });
 }
 
 function approveClose(win: BrowserWindow): void {
   if (win.isDestroyed() || closeApproved.has(win)) return;
+
   closeApproved.add(win);
   win.close();
+
   // Closing was intercepted, which cancels an app quit; resume it.
   if (quitting) app.quit();
 }
@@ -60,10 +63,13 @@ export function createEditorWindow(): BrowserWindow {
       contextIsolation: true,
     },
   });
+
   win.on('ready-to-show', () => win.show());
+
   // Windows and Linux would show the default menu bar under the title bar; macOS keeps it in the
   // system menu bar, where its Edit menu also provides copy and paste.
   if (!IS_MAC) win.removeMenu();
+
   if (!app.isPackaged) {
     // The removed menu was also the way to the developer tools.
     win.webContents.on('before-input-event', (_event, input) => {
@@ -72,9 +78,11 @@ export function createEditorWindow(): BrowserWindow {
       }
     });
   }
+
   // Links open in the system browser; the app never navigates away from its own UI.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) void shell.openExternal(url);
+
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (event) => event.preventDefault());
@@ -82,15 +90,18 @@ export function createEditorWindow(): BrowserWindow {
   // Let the renderer save before closing; give up waiting after a few seconds.
   win.on('close', (event) => {
     if (closeApproved.has(win) || win.webContents.isCrashed()) return;
+
     event.preventDefault();
     win.webContents.send(IPC.beforeClose);
     setTimeout(() => approveClose(win), CLOSE_TIMEOUT_MS);
   });
   const id = win.webContents.id;
+
   win.on('closed', () => closeWindowProject(id));
 
   if (DEV_URL) void win.loadURL(DEV_URL);
   else void win.loadURL(`${APP_ORIGIN}/index.html`);
+
   return win;
 }
 
@@ -112,8 +123,10 @@ export function createExportWindow(): BrowserWindow {
       backgroundThrottling: false,
     },
   });
+
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (event) => event.preventDefault());
   void win.loadURL(DEV_URL ? new URL('export.html', DEV_URL.endsWith('/') ? DEV_URL : `${DEV_URL}/`).toString() : `${APP_ORIGIN}/export.html`);
+
   return win;
 }

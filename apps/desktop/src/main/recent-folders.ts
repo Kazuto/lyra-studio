@@ -20,19 +20,24 @@ async function load(): Promise<Folders> {
   if (!cached) {
     try {
       const o = JSON.parse(await readFile(foldersFile(), 'utf8')) as Record<string, unknown>;
+
       cached = {};
+
       for (const kind of ['media', 'project'] as const) if (typeof o[kind] === 'string') cached[kind] = o[kind];
     } catch {
       cached = {};
     }
   }
+
   return cached;
 }
 
 /** The folder the last `kind` dialog picked from, if it still exists. */
 export async function recentFolder(kind: FolderKind): Promise<string | undefined> {
   const folder = (await load())[kind];
+
   if (!folder) return undefined;
+
   try {
     return (await stat(folder)).isDirectory() ? folder : undefined;
   } catch {
@@ -46,9 +51,11 @@ export async function rememberFolder(kind: FolderKind, folder: string): Promise<
   writing = writing
     .then(async () => {
       const tmp = `${foldersFile()}.tmp`;
+
       await writeFile(tmp, `${JSON.stringify(cached, null, 2)}\n`);
       await rename(tmp, foldersFile());
     })
     .catch(() => {});
+
   return writing;
 }

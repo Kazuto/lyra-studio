@@ -18,6 +18,7 @@ describe('History', () => {
   test('execute, undo, redo, labels', () => {
     const h = new History(makeProject());
     const before = h.doc;
+
     expect(h.execute(setMeta({ title: 'New' }))).toBe(true);
     expect(h.doc.meta.title).toBe('New');
     expect(h.undoLabel()).toBe('Edit song info');
@@ -32,6 +33,7 @@ describe('History', () => {
   test('no-op commands record nothing', () => {
     const h = new History(makeProject());
     const version = h.version;
+
     expect(h.execute(setMeta({ title: 'Test' }))).toBe(false);
     expect(h.canUndo()).toBe(false);
     expect(h.version).toBe(version);
@@ -39,6 +41,7 @@ describe('History', () => {
 
   test('a new command clears the redo stack', () => {
     const h = new History(makeProject());
+
     h.execute(setMeta({ title: 'A' }));
     h.undo();
     h.execute(setMeta({ title: 'B' }));
@@ -49,7 +52,9 @@ describe('History', () => {
     const p = timed(makeProject());
     const h = new History(p);
     const id = ids(p)[0]!;
+
     for (let i = 0; i < 200; i++) h.execute(moveSyllableEdge({ id, edge: 'end', to: 1400 + i * 3 }), { gestureId: 'drag' });
+
     h.endGesture('drag');
     expect(h.doc).not.toEqual(p);
     h.undo();
@@ -59,6 +64,7 @@ describe('History', () => {
 
   test('closed gestures do not merge', () => {
     const h = new History(makeProject());
+
     h.execute(setMeta({ title: 'A' }), { gestureId: 'g' });
     h.endGesture('g');
     h.execute(setMeta({ title: 'B' }), { gestureId: 'g' });
@@ -68,9 +74,13 @@ describe('History', () => {
 
   test('history limit drops the oldest entries', () => {
     const h = new History(makeProject(), { limit: 3 });
+
     for (const t of ['a', 'b', 'c', 'd']) h.execute(setMeta({ title: t }));
+
     let n = 0;
+
     while (h.undo()) n++;
+
     expect(n).toBe(3);
     expect(h.doc.meta.title).toBe('a');
   });
@@ -79,6 +89,7 @@ describe('History', () => {
     const h = new History(makeProject());
     const seen: number[] = [];
     const off = h.subscribe((_, v) => seen.push(v));
+
     h.execute(setMeta({ title: 'A' }));
     h.undo();
     off();
@@ -115,11 +126,17 @@ describe('History property: undo all / redo all', () => {
     fc.assert(
       fc.property(fc.array(commandArb, { maxLength: 40 }), (steps) => {
         const h = new History(base);
+
         for (const { cmd, gesture } of steps) h.execute(cmd, gesture ? { gestureId: gesture } : {});
+
         const final = h.doc;
+
         while (h.undo());
+
         expect(h.doc).toEqual(base);
+
         while (h.redo());
+
         expect(h.doc).toEqual(final);
       }),
       { numRuns: 300 },
@@ -130,9 +147,11 @@ describe('History property: undo all / redo all', () => {
     fc.assert(
       fc.property(fc.array(commandArb, { maxLength: 40 }), (steps) => {
         const h = new History(base);
+
         for (const { cmd } of steps) {
           if (cmd.type === 'moveSyllableEdge' || cmd.type === 'shiftSyllables' || cmd.type === 'clearTiming') h.execute(cmd);
         }
+
         expect(isOrdered(h.doc)).toBe(true);
       }),
       { numRuns: 300 },

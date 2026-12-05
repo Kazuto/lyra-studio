@@ -9,12 +9,14 @@ const emit = defineEmits<{ toggle: [at: number] }>();
 const letters = computed(() => {
   const out: { char: string; at: number; splitAfter: boolean }[] = [];
   let at = 0;
+
   props.word.syllables.forEach((s, si) => {
     [...s.text].forEach((char, ci) => {
       at += char.length;
       out.push({ char, at, splitAfter: ci === [...s.text].length - 1 && si < props.word.syllables.length - 1 });
     });
   });
+
   return out;
 });
 </script>

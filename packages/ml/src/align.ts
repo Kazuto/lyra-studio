@@ -48,13 +48,16 @@ export function alignSegment(em: Emissions, vocab: Vocab, segment: Segment, opti
   const tail = options.lineTailMs ?? DEFAULT_LINE_TAIL_MS;
   const { units, fromMs, toMs } = segment;
   const { tokens, ranges } = tokenize(units, vocab);
+
   if (tokens.length === 0) return { ok: false, reason: 'There are no letters to align.' };
 
   const f0 = Math.max(0, Math.ceil((fromMs - offset) / FRAME_MS));
   const f1 = Math.min(em.frames, Math.floor((toMs - offset) / FRAME_MS));
   const T = f1 - f0;
+
   if (T < minFrames(tokens)) {
     const seconds = (Math.max(0, T) * FRAME_MS) / 1000;
+
     return { ok: false, reason: `${seconds.toFixed(1)} s of audio is too short for ${units.length} syllables.` };
   }
 
@@ -70,18 +73,25 @@ export function alignSegment(em: Emissions, vocab: Vocab, segment: Segment, opti
   const sungEnds: number[] = new Array(n);
   const confidence: number[] = new Array(n).fill(0);
   const voiced = ranges.map((r) => r.count > 0);
+
   for (let i = 0; i < n; i++) {
     const { first, count } = ranges[i]!;
+
     if (count === 0) continue;
+
     starts[i] = msAt(spans[first]!.startFrame);
     sungEnds[i] = msAt(spans[first + count - 1]!.endFrame);
     let lowest = 1;
+
     for (let k = first; k < first + count; k++) {
       const { token, startFrame, endFrame } = spans[k]!;
       let best = 0;
+
       for (let t = startFrame; t < endFrame; t++) best = Math.max(best, Math.exp(view[t * V + token]!));
+
       lowest = Math.min(lowest, best);
     }
+
     confidence[i] = lowest;
   }
 
@@ -92,18 +102,25 @@ export function alignSegment(em: Emissions, vocab: Vocab, segment: Segment, opti
       i++;
       continue;
     }
+
     let j = i;
+
     while (j < n && !voiced[j]) j++;
+
     const prev = i > 0 ? i - 1 : null;
     const next = j < n ? j : null;
     const count = j - i;
+
     if (prev !== null && next !== null && (starts[next]! - sungEnds[prev]!) / count >= MIN_SHARED_MS) {
       const per = (starts[next]! - sungEnds[prev]!) / count;
+
       for (let k = i; k < j; k++) starts[k] = Math.round(sungEnds[prev]! + (k - i) * per);
     } else {
       const at = next !== null ? starts[next]! : sungEnds[prev!]!;
+
       for (let k = i; k < j; k++) starts[k] = at;
     }
+
     i = j;
   }
 
@@ -112,11 +129,14 @@ export function alignSegment(em: Emissions, vocab: Vocab, segment: Segment, opti
     const start = starts[i]!;
     const next = i + 1 < n ? i + 1 : null;
     let end: number;
+
     if (next !== null && !units[next]!.lineStart) end = starts[next]!;
     else if (next === null && segment.continuesLine) end = toMs;
     else if (voiced[i]) end = Math.min(sungEnds[i]! + tail, next !== null ? starts[next]! : toMs);
     else end = start;
+
     return { start, end: Math.max(start, end), confidence: confidence[i]! };
   });
+
   return { ok: true, timings };
 }

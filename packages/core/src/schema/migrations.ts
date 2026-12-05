@@ -22,15 +22,22 @@ export function migrate(
   target: number = CURRENT_SCHEMA_VERSION,
 ): unknown {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new Error('project.json is not an object');
+
   let doc = raw as Record<string, unknown>;
   let version = doc['schemaVersion'];
+
   if (typeof version !== 'number' || !Number.isInteger(version)) throw new Error('project.json has no schemaVersion');
+
   if (version > target) throw new NewerSchemaError(version);
+
   while (version < target) {
     const step = chain.find((m) => m.from === version);
+
     if (!step) throw new Error(`no migration from schema version ${version}`);
+
     doc = { ...step.migrate(doc), schemaVersion: version + 1 };
     version++;
   }
+
   return doc;
 }

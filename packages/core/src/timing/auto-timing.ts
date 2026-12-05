@@ -37,6 +37,7 @@ const isTimed = (r: SyllableRef) => r.syllable.start !== null || r.syllable.end 
 function fingerprint(seq: readonly SyllableRef[], i: number, j: number): string {
   const edge = (r: SyllableRef | undefined) => (r ? [r.syllable.id, r.syllable.start, r.syllable.end] : null);
   const units = seq.slice(i, j).map(({ syllable: s }) => [s.id, s.text, s.start, s.end]);
+
   return JSON.stringify([edge(seq[i - 1]), units, edge(seq[j])]);
 }
 
@@ -50,17 +51,23 @@ export function autoTimingPlan(lines: readonly Line[], target: ReadonlySet<strin
   const isTarget = (r: SyllableRef) => (target === 'untimed' ? !isTimed(r) : target.has(r.syllable.id));
   const isAnchor = (r: SyllableRef) => !isTarget(r) && isTimed(r);
   const segments: AutoTimingSegment[] = [];
+
   for (let i = 0; i < seq.length; ) {
     if (isAnchor(seq[i]!)) {
       i++;
       continue;
     }
+
     let j = i;
+
     while (j < seq.length && !isAnchor(seq[j]!)) j++;
+
     const run = seq.slice(i, j);
+
     if (run.some(isTarget)) {
       const before = seq[i - 1]?.syllable;
       const after = seq[j]?.syllable;
+
       segments.push({
         fromMs: before ? (before.end ?? before.start)! : 0,
         toMs: after ? (after.start ?? after.end)! : durationMs,
@@ -75,14 +82,17 @@ export function autoTimingPlan(lines: readonly Line[], target: ReadonlySet<strin
         fingerprint: fingerprint(seq, i, j),
       });
     }
+
     i = j;
   }
+
   return segments;
 }
 
 /** Whether the project still matches the segment as planned (no edits to it or its anchors since). */
 export function isSegmentCurrent(lines: readonly Line[], segment: AutoTimingSegment): boolean {
   const first = segment.units[0] && findSyllable(lines, segment.units[0].id);
+
   if (!first) return false;
   const seq = syllableSequence(lines);
   return fingerprint(seq, first.index, first.index + segment.units.length) === segment.fingerprint;
@@ -91,10 +101,13 @@ export function isSegmentCurrent(lines: readonly Line[], segment: AutoTimingSegm
 /** Every syllable of the lines that contain one of `ids`. */
 export function linesOfSelection(lines: readonly Line[], ids: Iterable<string>): Set<string> {
   const lineIds = new Set<string>();
+
   for (const id of ids) {
     const ref = findSyllable(lines, id);
+
     if (ref) lineIds.add(ref.line.id);
   }
+
   return new Set(syllableSequence(lines).filter((r) => lineIds.has(r.line.id)).map((r) => r.syllable.id));
 }
 
@@ -110,15 +123,19 @@ export function applyAutoTiming(segments: readonly AutoTimingSegment[], results:
     recipe: (d) => {
       segments.forEach((segment, k) => {
         const times = results[k];
+
         if (!times || times.length !== segment.units.length || !isSegmentCurrent(d.lines, segment)) return;
         const seq = syllableSequence(d.lines);
         const first = findSyllable(d.lines, segment.units[0]!.id)!.index;
         let last = segment.fromMs;
+
         segment.units.forEach((unit, u) => {
           if (!unit.apply) return;
+
           const s = seq[first + u]!.syllable;
           const start = Math.min(segment.toMs, Math.max(last, Math.round(times[u]!.start)));
           const end = Math.min(segment.toMs, Math.max(start, Math.round(times[u]!.end)));
+
           s.start = start;
           s.end = end;
           last = end;

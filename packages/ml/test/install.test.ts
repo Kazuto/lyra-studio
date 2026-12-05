@@ -22,8 +22,11 @@ beforeAll(async () => {
   server = createServer((req, res) => {
     requests.push(req.url!);
     const body = req.url!.endsWith('model.onnx') ? ONNX : req.url!.endsWith('vocab.json') ? VOCAB : null;
+
     if (!body) return res.writeHead(404).end();
+
     res.writeHead(200, { 'content-length': body.byteLength });
+
     if (stalled.has(req.url!)) res.write(body.subarray(0, 1000));
     else res.end(body);
   });
@@ -36,6 +39,7 @@ afterAll(() => {
 });
 
 let root: string;
+
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'lyra-models-'));
   requests.length = 0;
@@ -65,10 +69,12 @@ describe('installModel', () => {
   it('downloads, verifies and marks the model; a second call fetches nothing', async () => {
     const progress: [number, number][] = [];
     const dir = await installModel(root, model(), options({ onProgress: (done, total) => progress.push([done, total]) }));
+
     expect(dir).toBe(join(root, 'test-model', sha(ONNX).slice(0, 8)));
     expect((await readdir(dir)).sort()).toEqual(['.verified', 'model.onnx', 'vocab.json']);
     expect(requests).toEqual(['/test/resolve/abc/model.onnx', '/test/resolve/abc/vocab.json']);
     const total = ONNX.byteLength + VOCAB.byteLength;
+
     expect(progress[0]).toEqual([0, total]);
     expect(progress.at(-1)).toEqual([total, total]);
     expect(progress.every(([done], i) => i === 0 || done >= progress[i - 1]![0])).toBe(true);
@@ -82,14 +88,17 @@ describe('installModel', () => {
   it('removes the versions of the model installed before, and nothing else', async () => {
     const old = join(root, 'test-model', '0123abcd');
     const other = join(root, 'other-model', '89abcdef');
+
     await Promise.all([old, other].map((d) => mkdir(d, { recursive: true }).then(() => writeFile(join(d, '.verified'), ''))));
     const dir = await installModel(root, model(), options());
+
     expect(await readdir(join(root, 'test-model'))).toEqual([basename(dir)]);
     expect(await readdir(other)).toEqual(['.verified']);
   });
 
   it('keeps files that were verified before and fetches only the rest', async () => {
     const dir = modelDir(root, model());
+
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, 'model.onnx'), ONNX);
     await installModel(root, model(), options());
@@ -98,6 +107,7 @@ describe('installModel', () => {
 
   it('rejects a file whose checksum does not match and leaves nothing behind', async () => {
     const bad = model('0'.repeat(64));
+
     await expect(installModel(root, bad, options())).rejects.toThrow('model.onnx is damaged');
     expect(await readdir(modelDir(root, bad))).toEqual([]);
     expect(await isInstalled(root, bad)).toBe(false);
@@ -105,6 +115,7 @@ describe('installModel', () => {
 
   it('a missing file gives a readable error', async () => {
     const missing = { ...model(), files: [{ ...model().files[0]!, url: 'https://huggingface.co/test/nothing' }] };
+
     await expect(installModel(root, missing, options())).rejects.toThrow('Could not download model.onnx (HTTP 404).');
   });
 
@@ -112,6 +123,7 @@ describe('installModel', () => {
     stalled.add('/test/resolve/abc/model.onnx');
     const abort = new AbortController();
     const install = installModel(root, model(), options({ signal: abort.signal, onProgress: (done) => done > 0 && abort.abort() }));
+
     await expect(install).rejects.toThrow();
     expect(await readdir(modelDir(root, model()))).toEqual([]);
   });

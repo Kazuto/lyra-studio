@@ -18,15 +18,18 @@ export async function getSettings(): Promise<AppSettings> {
       cached = { ...DEFAULT_SETTINGS };
     }
   }
+
   return cached;
 }
 
 export async function updateSettings(patch: unknown): Promise<AppSettings> {
   const next = sanitize(patch, await getSettings());
   const tmp = `${settingsFile()}.tmp`;
+
   await writeFile(tmp, `${JSON.stringify(next, null, 2)}\n`);
   await rename(tmp, settingsFile());
   cached = next;
+
   return next;
 }
 
@@ -36,6 +39,7 @@ export function sanitize(input: unknown, base: AppSettings): AppSettings {
   const calibrationMs = o['calibrationMs'];
   const stretchEngine = o['stretchEngine'];
   const mlProvider = o['mlProvider'];
+
   return {
     calibrationMs:
       typeof calibrationMs === 'number' && Number.isFinite(calibrationMs) && Math.abs(calibrationMs) <= 1000

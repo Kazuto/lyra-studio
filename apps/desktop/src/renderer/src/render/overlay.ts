@@ -9,6 +9,7 @@ let measurer: TextMeasurer | null = null;
 /** A measurer independent of any visible canvas's transform. Call after fonts have loaded. */
 export function overlayMeasurer(): TextMeasurer {
   measurer ??= canvasMeasurer(new OffscreenCanvas(1, 1).getContext('2d')!);
+
   return measurer;
 }
 

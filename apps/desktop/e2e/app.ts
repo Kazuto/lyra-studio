@@ -22,7 +22,9 @@ export async function launch(env: Record<string, string> = {}): Promise<Launched
     env: { ...process.env, LYRA_TEST: '1', LYRA_USER_DATA: await tempDir(), LYRA_PROJECTS_DIR: projects, ...env } as Record<string, string>,
   });
   const page = await app.firstWindow();
+
   await page.waitForLoadState('domcontentloaded');
+
   return { app, page, projects };
 }
 
@@ -37,6 +39,7 @@ export async function stubDialogs(app: ElectronApplication, paths: { save?: stri
       dialog.showOpenDialog = (async (...args: unknown[]) => {
         record(args);
         const folders = (args.at(-1) as { properties?: string[] }).properties?.includes('openDirectory');
+
         return { canceled: false, filePaths: [(folders ? p.folder : undefined) ?? p.open] };
       }) as typeof dialog.showOpenDialog;
     }
@@ -55,6 +58,7 @@ export function tempDir(): Promise<string> {
 /** Path of the bundled ffmpeg or ffprobe (see scripts/fetch-ffmpeg.mjs). */
 export function ffmpegBin(tool: 'ffmpeg' | 'ffprobe'): string {
   const exe = process.platform === 'win32' ? `${tool}.exe` : tool;
+
   return join(appDir, 'resources/bin', `${process.platform}-${process.arch}`, exe);
 }
 
@@ -79,8 +83,10 @@ export async function newProject({ app, page }: LaunchedApp, o: { dir: string; n
   await expect(page.getByTestId('song-info')).toBeVisible();
   await page.getByLabel('Title').fill(o.name);
   const saveTo = page.getByRole('button', { name: 'Save to' });
+
   await saveTo.click();
   await expect(saveTo).toContainText(basename(o.dir));
+
   return join(o.dir, `${o.name}.lyra`);
 }
 
@@ -91,17 +97,21 @@ export async function setupProject(
 ): Promise<string> {
   const { page } = launched;
   let song = o.song;
+
   if (!song) {
     song = join(o.dir, 'tone.mp3');
     makeTone(song, o.seconds ?? 20);
   }
+
   const folder = await newProject(launched, { dir: o.dir, name: o.name ?? 'Song', song });
+
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Lyrics').fill(o.lyrics);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Open in editor' }).click();
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
+
   return folder;
 }
 
@@ -135,8 +145,10 @@ export async function retimeAndReopen(
   const file = join(folder, 'project.json');
   const doc = JSON.parse(await readFile(file, 'utf8')) as SavedDoc;
   let i = 0;
+
   doc.lines.forEach((line, l) => {
     let k = 0;
+
     for (const s of line.words.flatMap((w) => w.syllables)) {
       [s.start, s.end] = typeof timing === 'number' ? [1000 + i * timing, 1000 + (i + 1) * timing] : timing(l, k);
       i++;
@@ -145,10 +157,12 @@ export async function retimeAndReopen(
   });
   await writeFile(file, `${JSON.stringify(doc, null, 2)}\n`);
   const again = await launch(env);
+
   await stubDialogs(again.app, { open: folder });
   await again.page.getByRole('button', { name: 'Open project…' }).click();
   await expect(again.page.getByTestId('timeline')).toBeVisible();
   // Until the audio is loaded the duration is 0, so seeks would clamp to the start.
   await expect(again.page.getByRole('button', { name: 'Play' })).toBeEnabled();
+
   return again;
 }

@@ -6,13 +6,16 @@ import { launch, makeTone, stubDialogs, tempDir } from './app';
 test('wizard: song → lyrics → syllables → workspace, and reopening skips the wizard', async () => {
   const dir = await tempDir();
   const song = join(dir, 'tone.mp3');
+
   makeTone(song, 10);
   const folder = join(dir, 'Wizard.lyra');
 
   const { app, page } = await launch();
+
   await stubDialogs(app, { open: song, folder: dir });
   await page.getByRole('button', { name: 'New project…' }).click();
   const next = page.getByRole('button', { name: 'Continue' });
+
   await expect(next).toBeDisabled(); // no song yet
   await page.getByRole('button', { name: 'Import song…' }).click();
   await expect(page.getByTestId('song-info')).toHaveText('tone.mp3 · 0:10');
@@ -24,6 +27,7 @@ test('wizard: song → lyrics → syllables → workspace, and reopening skips t
   await next.click();
 
   const word = (text: string) => page.locator(`.word[data-syllables="${text}"]`);
+
   await expect(word('beau|ti|ful')).toBeVisible();
   await expect(word('sing|ing')).toBeVisible();
   await expect(page.locator('.lines hr')).toHaveCount(1);
@@ -43,10 +47,12 @@ test('wizard: song → lyrics → syllables → workspace, and reopening skips t
   await app.close();
 
   const saved = JSON.parse(await readFile(join(folder, 'project.json'), 'utf8'));
+
   expect(saved.lines).toHaveLength(3);
   expect(saved.lines[2].words[0].syllables.map((s: { text: string }) => s.text)).toEqual(['wonder', 'ful']);
 
   const again = await launch();
+
   await stubDialogs(again.app, { open: folder });
   await again.page.getByRole('button', { name: 'Open project…' }).click();
   await expect(again.page.getByRole('button', { name: 'Edit lyrics…' })).toBeVisible();
@@ -60,13 +66,16 @@ test('wizard: song → lyrics → syllables → workspace, and reopening skips t
 test('new projects go to the folder used last, named after the song, its tags filling in the title and artist', async () => {
   const [dir, elsewhere, userData] = await Promise.all([tempDir(), tempDir(), tempDir()]);
   const song = join(dir, 'tagged.mp3');
+
   makeTone(song, 8, { title: 'Lanterns: Live?', artist: 'The Testers' });
   const launched = await launch({ LYRA_USER_DATA: userData });
   const { app, page, projects } = launched;
+
   await stubDialogs(app, { open: song, folder: elsewhere });
 
   await page.getByRole('button', { name: 'New project…' }).click();
   const saveTo = page.getByRole('button', { name: 'Save to' });
+
   await expect(saveTo).toContainText(basename(projects));
   expect(await readdir(projects)).toEqual(['Untitled.lyra']);
   await page.getByRole('button', { name: 'Import song…' }).click();

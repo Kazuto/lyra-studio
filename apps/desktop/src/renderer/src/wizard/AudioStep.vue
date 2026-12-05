@@ -37,6 +37,7 @@ function onMeta(field: 'title' | 'artist', e: Event): void {
 function chooseLocation(): Promise<void> {
   return ui.run(async () => {
     moving.value = true;
+
     try {
       await project.chooseLocation();
     } finally {

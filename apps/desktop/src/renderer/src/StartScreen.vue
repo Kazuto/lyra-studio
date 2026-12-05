@@ -16,13 +16,17 @@ const query = ref('');
 
 const shown = computed(() => {
   const q = query.value.trim().toLowerCase();
+
   return q ? recent.value.filter((p) => `${p.title} ${p.artist}`.toLowerCase().includes(q)) : recent.value;
 });
 
 function status(p: RecentProject): { label: string; tag: string } {
   if (p.syllables === 0) return { label: p.durationMs === null ? 'New' : 'No lyrics', tag: 'tag-neutral' };
+
   if (p.timed === 0) return { label: 'Lyrics only', tag: 'tag-neutral' };
+
   if (p.timed < p.syllables) return { label: `${p.timed} of ${p.syllables} timed`, tag: 'tag-accent' };
+
   return { label: 'Timed', tag: 'tag-outline' };
 }
 

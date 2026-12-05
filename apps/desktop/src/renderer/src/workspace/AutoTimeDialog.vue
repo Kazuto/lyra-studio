@@ -26,11 +26,13 @@ const canRun = computed(() => count.value > 0 && !auto.running && auto.download 
 
 const description = computed(() => {
   if (count.value === 0) return target.value === 'lines' ? 'Select a syllable in each line to time.' : 'Every syllable is timed already.';
+
   const [first] = segments.value;
   const where =
     segments.value.length === 1
       ? `between ${formatDuration(first!.fromMs, true)} and ${formatDuration(first!.toMs, true)}`
       : `in ${segments.value.length} parts`;
+
   return `Times ${count.value} syllables ${where}. The timed syllables around them stay as they are.`;
 });
 
@@ -39,6 +41,7 @@ function open(): void {
     auto.summary = null;
     auto.error = null;
   }
+
   target.value = tapping.selectedIds.size > 0 ? 'lines' : 'untimed';
   source.value = project.doc!.audio.vocals ? 'vocals' : 'original';
   dialog.value?.showModal();

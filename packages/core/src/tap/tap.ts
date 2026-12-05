@@ -26,11 +26,15 @@ export function isTapFinished(s: TapState): boolean {
 export function tapStep(s: TapState, key: 'next' | 'end', time: Ms): { state: TapState; command: Command | null } {
   const t = Math.round(time);
   const current = s.order[s.index];
+
   if (key === 'end') {
     if (!s.open || current === undefined) return { state: s, command: null };
+
     return { state: { ...s, open: false }, command: endAt(current, t) };
   }
+
   if (isTapFinished(s)) return { state: s, command: null };
+
   const nextIndex = s.index + 1;
   const next = s.order[nextIndex];
   const closing = s.open && current !== undefined ? current : undefined;
@@ -39,9 +43,11 @@ export function tapStep(s: TapState, key: 'next' | 'end', time: Ms): { state: Ta
     label: 'Tap timing',
     recipe: (d) => {
       if (closing) endAt(closing, t).recipe(d);
+
       if (next) startAt(next, t).recipe(d);
     },
   };
+
   return { state: { ...s, index: nextIndex, open: next !== undefined }, command };
 }
 
@@ -51,8 +57,11 @@ function endAt(id: string, t: Ms): Command {
     label: 'Tap timing',
     recipe: (d) => {
       const ref = findSyllable(d.lines, id);
+
       if (!ref) return;
+
       const s = ref.syllable;
+
       s.end = s.start !== null ? Math.max(s.start, t) : t;
       clearOverrunFollowers(syllableSequence(d.lines), ref.index, s.end);
     },
@@ -66,18 +75,22 @@ function startAt(id: string, t: Ms): Command {
     recipe: (d) => {
       const sequence = syllableSequence(d.lines);
       const ref = findSyllable(d.lines, id);
+
       if (!ref) return;
       ref.syllable.start = t;
       ref.syllable.end = null;
       // Earlier syllables must not run past the new start.
       for (let k = ref.index - 1; k >= 0; k--) {
         const p = sequence[k]!.syllable;
+
         if (p.start !== null && p.start > t) {
           p.start = null;
           p.end = null;
           continue;
         }
+
         if (p.end !== null && p.end > t) p.end = t;
+
         if (p.start !== null || p.end !== null) break;
       }
       clearOverrunFollowers(sequence, ref.index, t);
