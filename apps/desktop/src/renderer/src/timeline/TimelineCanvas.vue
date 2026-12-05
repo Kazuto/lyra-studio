@@ -300,9 +300,11 @@ function drawBlocks(ctx: CanvasRenderingContext2D, color: Colors, list: readonly
     const flagged = auto.flaggedSet.has(s.id);
     const tint = tinted?.get(line.id);
 
+    const glow = selected || current;
+    const dashed = flagged && !current;
+
     ctx.beginPath();
     ctx.roundRect(x0 + 0.5, top + 0.5, Math.max(1, w - 1), height - 1, Math.min(5, w / 2));
-    ctx.save();
 
     if (current) ctx.fillStyle = color('--color-accent-600');
     else if (flagged) ctx.fillStyle = stripes!;
@@ -312,22 +314,26 @@ function drawBlocks(ctx: CanvasRenderingContext2D, color: Colors, list: readonly
     } else ctx.fillStyle = fill;
 
     ctx.fill();
-    ctx.restore();
-    ctx.save();
+    ctx.globalAlpha = 1;
 
-    if (selected || current) {
+    // Saving the state only for the few glowing blocks keeps thousands of blocks cheap.
+    if (glow) {
+      ctx.save();
       ctx.shadowColor = tint ?? edge;
       ctx.shadowBlur = 12;
     }
 
-    if (flagged && !current) ctx.setLineDash([3, 2]);
+    if (dashed) ctx.setLineDash([3, 2]);
 
-    ctx.strokeStyle = selected || current ? bright : (tint ?? edge);
+    ctx.strokeStyle = glow ? bright : (tint ?? edge);
     ctx.stroke();
-    ctx.restore();
+
+    if (dashed) ctx.setLineDash([]);
+
+    if (glow) ctx.restore();
 
     // Labels only where they fit whole: a clipped "whe" reads worse than none.
-    if (w > 12 && ctx.measureText(s.text).width <= w - 8) {
+    if (w > 12 && labelWidth(ctx, s.text) <= w - 8) {
       ctx.fillStyle = bright;
       ctx.fillText(s.text, x0 + 4, top + height / 2);
     }
@@ -344,6 +350,9 @@ function drawScreen(ctx: CanvasRenderingContext2D, color: Colors, laneTop: numbe
   const rowHeight = (SCREEN_HEIGHT - 2 * SCREEN_INSET) / s.rows;
   const moved = color('--color-accent');
   const handle = color('--color-neutral-400');
+  const bar = color('--color-neutral-800');
+  const selectedBar = color('--color-accent-800');
+  const selectedEdge = color('--color-accent-400');
 
   for (const span of s.spans) {
     const x0 = timeToX(v, span.showAt);
@@ -357,11 +366,11 @@ function drawScreen(ctx: CanvasRenderingContext2D, color: Colors, laneTop: numbe
 
     ctx.beginPath();
     ctx.roundRect(x0 + 0.5, top, Math.max(1, x1 - x0 - 1), h, Math.min(3, h / 2));
-    ctx.fillStyle = selected ? color('--color-accent-800') : color('--color-neutral-800');
+    ctx.fillStyle = selected ? selectedBar : bar;
     ctx.fill();
 
     if (selected) {
-      ctx.strokeStyle = color('--color-accent-400');
+      ctx.strokeStyle = selectedEdge;
       ctx.stroke();
     }
 
@@ -377,6 +386,25 @@ function drawScreen(ctx: CanvasRenderingContext2D, color: Colors, laneTop: numbe
 }
 
 let stripes: CanvasPattern | null = null;
+/** Label widths in the blocks' font: songs repeat their syllables, and measuring each one every frame adds up. */
+const labelWidths = new Map<string, number>();
+
+function labelWidth(ctx: CanvasRenderingContext2D, text: string): number {
+  let w = labelWidths.get(text);
+
+  if (w === undefined) {
+    w = ctx.measureText(text).width;
+    labelWidths.set(text, w);
+  }
+
+  return w;
+}
+
+/** Widths measured before the font loaded are a fallback font's. */
+function fontsLoaded(): void {
+  labelWidths.clear();
+  dirty = true;
+}
 
 /** Diagonal stripes, for syllables automatic timing flagged. */
 function stripePattern(ctx: CanvasRenderingContext2D, base: string, stripe: string): CanvasPattern {
@@ -672,9 +700,11 @@ onMounted(() => {
     dirty = true;
   });
   observer.observe(el);
+  document.fonts.addEventListener('loadingdone', fontsLoaded);
   raf = requestAnimationFrame(frame);
 });
 onBeforeUnmount(() => {
+  document.fonts.removeEventListener('loadingdone', fontsLoaded);
   cancelAnimationFrame(raf);
   observer?.disconnect();
 });
