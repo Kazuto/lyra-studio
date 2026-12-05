@@ -1,6 +1,6 @@
 # Lyra Studio — Design
 
-Status: draft v0.3 · 2026-12-04 · decisions from the initial planning interview, corrected after tooling research and the M0 spike (no built-in stem separation)
+Status: draft v0.4 · 2026-12-05 · decisions from the initial planning interview, corrected after tooling research and the M0 spike (no built-in stem separation), updated for M3 (paging, styles, backing vocals)
 
 ## 1. Product scope
 
@@ -16,21 +16,22 @@ License: GPL-3.0. Distributed through GitHub Releases.
 
 ### In scope for v1
 
-- Classic paged wipe presentation: 2–4 lines per page, per-syllable color wipe, countdown dots, title card
+- Paged wipe presentation: 1–4 lines on screen, swapped as whole pages or rolling line by line; a wipe by syllable, word or line with an optional soft edge; countdown dots and a title card
 - Syllable-level timing (start and end per syllable)
-- Multi-singer data model; UI limited to a per-line singer picker
+- Singers per line, named in the lyrics (`[Mira]`), with colors of their own and optionally their names above their lines
+- Backing vocals: lines in parentheses (`(ooh ooh)`), timed apart from the lead lines and shown in a look of their own
 - Your own stems (vocals and instrumental, e.g. from Ultimate Vocal Remover) and a local AI forced-alignment draft
 - Tap-timing with slowed playback (25–100%, pitch preserved) and drag editing on the waveform
 - Auto paging with manual overrides; both full-page swap and rolling line replacement
-- JSON themes with built-in presets, per-singer colors, color/image/video backgrounds
+- Styles from JSON presets (four built in, plus your own), bundled and installed fonts, color/image/video backgrounds with dimming
 - KBS `.kbp` import and export
 - Western scripts (Latin, Cyrillic, Greek) with per-language auto-hyphenation
 
 ### Deferred (the model is ready, the feature is not in v1)
 
 - CJK text and furigana/ruby (`Syllable.ruby` already exists)
-- Full duet UI: per-syllable singers, simultaneous lines, backing-vocal styling
-- Other layout modes (scrolling, word-pop) behind the `LayoutMode` interface
+- Per-syllable singers (`Syllable.singerId` already exists) and lead lines sung at the same time; backing vocals are in v1
+- Other layout modes (scrolling, word-pop) as further paging modes of the placement engine
 - `.ass`, enhanced LRC, UltraStar, MP3+G (CDG) export
 - Per-line style overrides
 - Code signing, notarization, auto-update
@@ -51,9 +52,10 @@ License: GPL-3.0. Distributed through GitHub Releases.
 | App stack | Electron + TypeScript | Chromium on every OS gives one pixel-identical renderer for preview and export |
 | UI | Vue 3 + Pinia, scaffolded with electron-vite | Strongest framework for the maintainer |
 | State and undo | Framework-free core package; edits are commands run through Immer `produceWithPatches` | Export renderer and tests use the model without Vue; undo/redo for free |
-| Presentation | Classic paged wipe as the only v1 layout mode, behind a pluggable interface | Core karaoke look first; other modes later without touching timing |
+| Presentation | Paged wipe, as page swap or rolling lines, both from one placement engine (`placeLines`) | Core karaoke look first; other modes later without touching timing |
 | Timing unit | Syllable with start + end; Page > Line > Word > Syllable | Correct wipe speed on held notes; rests are explicit |
 | Singers | Singer ID on every line (optionally on syllables) from day one | Avoids a format migration when duets arrive |
+| Backing vocals | A flag on the line; backing lines are timed as a track of their own and placed apart from the lead | They are sung over the lead lines, so one syllable order for the whole song can't hold them |
 | Timing methods | AI draft alignment, then tap re-timing and waveform dragging | Fast first pass, precise human correction |
 | Separation | None built in; users import their own vocal and instrumental stems | The best separation models are community-tuned (UVR) and change quickly, and the htdemucs weights' license is unclear (M0) |
 | ML runtime | onnxruntime-node in an Electron `utilityProcess`; models downloaded on first use | ~50 MB runtime instead of a multi-GB Python bundle |
@@ -63,7 +65,7 @@ License: GPL-3.0. Distributed through GitHub Releases.
 | Project format | Project folder with versioned `project.json` | Human-readable, diffable, robust to crashes; zip it for sharing |
 | Interchange | KBS `.kbp` import + export only | The format today's KBS/KaddaOKTools users live in |
 | Paging | Auto paging with overrides that survive re-alignment | Works out of the box, fixable when the algorithm is wrong |
-| Styling | JSON themes + per-singer colors; no per-line styles in v1 | Reusable and shareable without style-inheritance complexity |
+| Styling | The project keeps its own copy of the style, made from a JSON preset; singer colors derive from it; no per-line styles in v1 | A project renders the same on any machine and after presets change; presets stay shareable files without style-inheritance complexity |
 | UX flow | New-project wizard, then one main workspace | Guided setup; no tab-hopping while fixing timing |
 | Release | GitHub Actions + electron-builder, unsigned in v1 | No cost or secrets before there is an audience |
 | Testing | Layered: core unit tests, golden frames, alignment benchmark, one e2e path | Timing math, the `.kbp` parser and wipe rendering are where silent bugs hide |
@@ -110,21 +112,28 @@ Package scope is `@lyra/*`. Workspace packages export their TypeScript source (`
 ### Data model (`packages/core`)
 
 ```ts
-type Ms = number; // integer milliseconds from the start of the original audio
+type Ms = number;    // integer milliseconds from the start of the original audio
+type Color = string; // #rrggbb or #rrggbbaa
 
 interface Project {
-  schemaVersion: number;
-  meta: { title: string; artist: string; language: string };
-  audio: { original: MediaRef; instrumental?: MediaRef; vocals?: MediaRef };
-  singers: Singer[];
+  schemaVersion: 2;
+  meta: { title: string; artist: string; language: 'en' | 'de' };
+  audio: { original: MediaRef | null; instrumental?: MediaRef; vocals?: MediaRef };
+  singers: Singer[];   // at least one
   lines: Line[];
-  paging: PagingSettings & { overrides: PageOverride[] };
-  themeId: string;
+  paging: Paging;
+  style: Style;        // the project's own copy, made from a preset
   background: Background;
 }
 
+interface WipeColors { unsungFill: Color; unsungOutline: Color; sungFill: Color; sungOutline: Color }
 interface Singer { id: string; name: string; colors?: Partial<WipeColors> }
-interface Line { id: string; singerId: string; words: Word[] }
+interface Line {
+  id: string;
+  singerId: string;
+  backing?: true;      // backing vocals; left out for lead lines
+  words: Word[];
+}
 interface Word { id: string; syllables: Syllable[] }
 interface Syllable {
   id: string;
@@ -135,11 +144,13 @@ interface Syllable {
   ruby?: string;       // reserved for furigana
 }
 
-interface PagingSettings {
+interface Paging {
   mode: 'pageSwap' | 'rolling';
-  linesPerPage: 2 | 3 | 4;
-  breakOnGapMs: Ms;    // force a new page after an instrumental gap this long
+  linesPerPage: 1 | 2 | 3 | 4;
+  breakOnGapMs: Ms;    // start a new page after an instrumental gap this long
   leadInMs: Ms;        // show a page this long before its first syllable
+  tailMs: Ms;          // keep it this long after its last, unless the next page needs the screen
+  overrides: PageOverride[];
 }
 
 // Anchored to line IDs, not times, so overrides survive re-alignment.
@@ -148,13 +159,47 @@ type PageOverride =
   | { kind: 'noBreakBefore'; lineId: string }
   | { kind: 'showAt'; lineId: string; at: Ms }
   | { kind: 'clearAt'; lineId: string; at: Ms };
+
+interface Style {
+  presetId: string;    // the preset it was made from; the UI marks it edited when it differs
+  font: { family: string; weight: number; size: number };  // size: a fraction of the frame height
+  outline: number; lineSpacing: number; margin: number; sideMargin: number;
+  position: 'bottom' | 'center' | 'top';
+  fadeMs: Ms;
+  colors: WipeColors;  // what singers' colors derive from
+  wipe: 'syllable' | 'word' | 'line';
+  softEdge: boolean;
+  singerNames: boolean;
+  titleCard: boolean;
+  countdown: { enabled: boolean; afterGapMs: Ms };
+  backing: { position: 'top' | 'aboveLead'; scale: number; italic: boolean; glow: boolean;
+             colors: Partial<WipeColors> };
+}
+
+// Pictures and videos fill the frame (cropped to fit); videos loop. `color` stays for switching back.
+type Background =
+  | { kind: 'color'; color: Color; dim: number }
+  | { kind: 'image'; color: Color; dim: number; media: { path: string; width: number; height: number } }
+  | { kind: 'video'; color: Color; dim: number; media: { path: string; width: number; height: number; durationMs: Ms } };
 ```
 
 Rules:
 
+- The Zod schemas in `model/schema.ts` are the source of truth: the types are inferred from them, and `project.json` is validated against them on load.
 - The document is immutable. Every edit is a `Command` run through `produceWithPatches`. Patches feed the undo stack, and consecutive patches from one drag gesture are merged into a single undo step.
 - Pinia holds the current document in a `shallowRef` plus a version counter. Large or hot data (waveform peaks, playhead) stays outside Vue reactivity.
-- `schemaVersion` and a migration chain exist from the first commit.
+- `schemaVersion` and a migration chain exist from the first commit. v1 → v2 replaced `themeId` with the Classic style and gave the background a `dim`. A project is backed up as `project.json.v1.bak` before it is migrated.
+- Lines are timed in two tracks: the lead lines in order, and the backing lines in order. Syllables within a track never overlap, but the tracks overlap each other. Automatic timing aligns the lead track only; backing vocals are tapped.
+- Lyrics name their singers and mark backing vocals: a line `[Mira]` sets the singer of the lines below it (creating singers by name, matched case-insensitively), and a line wholly in parentheses is backing vocals. A name before the first line takes the place of a new project's untouched "Singer 1".
+
+### Paging (`placeLines`)
+
+`placeLines(lines, paging)` says where and when every line is on screen: a `Placement` per line with its track, slot (row), `showAt`, `clearAt`, page, and the line its overrides are keyed by. The renderer, the lyrics panel's page dividers and the timeline's Screen lane all read it.
+
+- **Page swap:** the lead lines are grouped into pages of up to `linesPerPage`, with a new page after an instrumental gap of at least `breakOnGapMs`. A page appears `leadInMs` before its first syllable and clears `tailMs` after its last, or as the next page needs the screen.
+- **Rolling:** lines fill the slots from top to bottom, and each sung line makes way for the line `linesPerPage` after it, so there is always a line to read ahead. A run of lines between two breaks starts with its first lines appearing together, like a page, and its last lines clear together.
+- **Backing lines** come and go on their own: each appears `leadInMs` before its first syllable and clears `tailMs` after its last. Backing lines on screen at the same time take turns between two rows.
+- **Overrides:** `breakBefore` and `noBreakBefore` start or join a page at a line. `showAt` and `clearAt` replace the computed times, keyed by a page's first line in page-swap mode and by the line itself otherwise. The line inspector and the timeline set them; "Automatic times" removes them.
 
 ### Project folder
 
@@ -163,18 +208,22 @@ MySong.lyra/
   project.json
   media/        original audio and background image/video, copied in on import
   stems/        vocal and instrumental stems, copied in on import
-  cache/        waveform peaks, 16 kHz decodes, alignment emissions (safe to delete)
+  cache/        waveform peaks, 16 kHz decodes, alignment emissions, background video previews (safe to delete)
 ```
 
 On macOS the folder is registered as a document package so Finder shows it as a single file. "Export archive" zips the folder for sharing, without `cache/`.
 
 ### Rendering
 
-- `packages/render` draws the lyrics overlay as a pure function of `(project, theme, t, width, height)`. Preview and export both call it, so they cannot drift apart.
-- Preview: the overlay canvas sits above an `<img>` or `<video>` background and is driven by the audio clock.
-- Export: a hidden window steps `t = n / fps`, draws on an `OffscreenCanvas`, reads back RGBA, and its preload writes the frames to ffmpeg's stdin (`-f rawvideo -pix_fmt rgba`) with backpressure. Frames that don't change (no wipe in progress) are repeated without redrawing. ffmpeg scales or loops the background, overlays the lyrics in RGB, converts once to BT.709 YUV (avoiding ffmpeg's default BT.601 color shift), muxes the instrumental and encodes H.264 (x264) + AAC into MP4.
-- In production the renderer is served from a privileged `lyra-app://` scheme, because `fetch()` of WASM and AudioWorklet module loading don't work reliably from `file://`. Project media is served through `lyra-media://`, which is restricted to the open project folder.
-- Fonts: bundled OFL fonts plus system fonts. Export waits for `document.fonts.ready` before the first frame.
+- `packages/render` draws the lyrics overlay as a pure function of `(project, t, width, height)`: `layoutOverlay` lays the placed lines out once per project change, and each frame draws the layout at `t`. Preview and export both call it, so they cannot drift apart.
+- **Layout:** the lead lines sit at the bottom, center or top, sized to fit between the side margins. Backing lines sit at the top of the frame or just above the lead lines, smaller and optionally italic, with an optional glow in the sung color. With more than one singer, a singer's name can go above a line where the singer changes. A title card shows the title and artist before the first lines, and countdown dots run down to the first syllable after a long gap.
+- **Wipe:** through each syllable at its own pace, across each word, or across the whole line, with an optional soft edge (a 0.25 em gradient at the wipe front).
+- **Singer colors:** a singer without colors of their own gets the style's colors with their hues turned in OKLCH, which keeps how light each color looks: the first singer keeps the style's colors, and the next ones get rose, green, amber and so on. A singer who picks a sung color gets the rest turned to its hue instead, so an outline in a dark tint becomes a darker shade of it. Colors a singer sets are used as they are, and greys stay grey. Backing lines take the backing colors in their singer's hue. Colors are derived when drawing, not stored, so they follow preset changes.
+- **Presets** are JSON: the built-in ones (Classic, Lantern, Neon, Paper) in `packages/core/src/style/presets`, the user's own as one file each in `userData/presets`, both validated by `PresetSchema`. Applying a preset copies its style, and its background color and dim, into the project as one undo step; a preset is shared by copying its file.
+- **Preview:** the overlay canvas sits above an `<img>` or `<video>` background and a dim layer, driven by the audio clock. A video follows the transport (at the playback rate, looped, re-seeking when it drifts by more than 150 ms). It plays from a preview copy in `cache/` (H.264, 960 px wide, a keyframe every second, no audio), so any format seeks smoothly.
+- **Export:** a hidden window steps `t = n / fps`, draws on an `OffscreenCanvas`, reads back RGBA, and its preload writes the frames to ffmpeg's stdin (`-f rawvideo -pix_fmt rgba`) with backpressure. Frames that don't change (no wipe in progress) are repeated without redrawing. ffmpeg loops the background (`-loop 1` for a picture, `-stream_loop -1` for the original video file), scales it to cover the frame and crops it, dims it, overlays the lyrics in RGB, converts once to BT.709 YUV (avoiding ffmpeg's default BT.601 color shift), muxes the instrumental and encodes H.264 (x264) + AAC into MP4.
+- In production the renderer is served from a privileged `lyra-app://` scheme, because `fetch()` of WASM and AudioWorklet module loading don't work reliably from `file://`. Project media is served through `lyra-media://`, which is restricted to the open project folder; the CSP allows it for images and media only.
+- **Fonts:** six bundled OFL variable fonts (Noto Sans, Inter, Montserrat, Nunito, Oswald, Playfair Display), registered as "Lyra *Name*", plus the fonts installed on the computer (listed with `queryLocalFonts()`). A project whose font isn't installed shows a warning and is drawn in Noto Sans. Both windows load the project's faces before laying out, so text is measured in the right font.
 
 ### Audio
 
@@ -210,9 +259,12 @@ Jobs report progress and can be cancelled. Results arrive as one undoable comman
 The look follows the Nocturne design system (dark, outlined controls, one violet accent), with Inter and Phosphor icons bundled locally because the CSP allows no CDN.
 
 - **Start screen:** new or open a project, and the recently opened projects with their timing status, length and last edit. Main keeps the list (`recent-projects.json` in userData); the editor can only open a folder that is on it.
-- **New-project wizard:** a card with four steps: the song and optionally its vocal and instrumental stems (each with a small waveform), the lyrics, the suggested syllable splits, then an automatic draft (or tapping in the editor). The wizard asks for every file; it never guesses from the folder contents (a known KaddaOKTools annoyance). "Edit lyrics…" reopens it at the lyrics step, closable.
+- **New-project wizard:** a card with four steps: the song and optionally its vocal and instrumental stems (each with a small waveform), the lyrics (with a hint for `[Name]` and `(backing)` lines), the suggested syllable splits, then an automatic draft (or tapping in the editor). The wizard asks for every file; it never guesses from the folder contents (a known KaddaOKTools annoyance). "Edit lyrics…" reopens it at the lyrics step, closable.
 - **Where projects go:** New project asks nothing. It starts as `Untitled.lyra` in the folder used last for projects (at first `Documents/Lyra Studio`). The song's tags fill in an empty title and artist, the song step's "Save to" moves the project elsewhere, and leaving a wizard step (or closing the window) renames the folder after the song, `Artist - Title.lyra`, with the characters no platform allows in a file name left out and a number added if the name is taken. Once the editor opens, the folder keeps its name. A new project left untouched (no song, lyrics, title or artist, nothing else in its folder) is deleted again when it is closed.
-- **Workspace:** a top bar (save state, undo, edit lyrics, audio files, export) and two tabs. *Edit*: lyrics panel, preview with transport, an inspector for the selected lines (tap, auto-time, clear, next flagged), and the waveform timeline with draggable syllable blocks. *Render*: export settings on the left and the export's progress or result on the right. A *Style* tab comes with M3.
+- **Workspace:** a top bar (save state, undo, edit lyrics, audio files, export) and three tabs (keys 1–3).
+  - *Edit*: the lyrics panel (page dividers, a dot in each line's singer color, backing lines indented in italics), the preview with transport, an inspector for the selected lines, and the waveform timeline. The inspector taps, auto-times, clears and finds the next flagged syllable; sets the lines' singer and whether they are backing vocals; and shows one line's time on screen, with a switch to start a new page there. The timeline has a lane for backing lines above the lead lines, blocks in their singer's color, and a Screen lane whose bar ends drag to move when a page shows or clears (double-click resets).
+  - *Style*: on the left the preset (built-in or the user's own, "Save preset…"), the font, the singers (name, four colors, remove, add), the wipe and the layout (page swap or rolling, lines on screen, position, singer names). On the right the background (color, picture or video, and dim), the title card and countdown, and the look of backing vocals. Every change is undoable.
+  - *Render*: export settings on the left and the export's progress or result on the right.
 
 ## 4. Milestones
 
@@ -221,17 +273,17 @@ The look follows the Nocturne design system (dark, outlined controls, one violet
 | M0 | ML spike (1–2 days, Linux) | Done (`spikes/ml-feasibility`): separation and CTC alignment run in onnxruntime-node, also in a `utilityProcess`. Separation was then dropped in favour of the user's own stems. |
 | M1 | Vertical slice, no ML in the app | Monorepo, CI (lint, unit tests). Core model with undo. Project folder I/O. Load audio, paste lyrics, syllable splits, tap-timing at reduced speed, waveform dragging, auto-paged preview with the default theme, MP4 export on a solid background. First golden-frame tests. |
 | M2 | Automatic timing | Stem import, ml-worker, model download manager, alignment with anchors and confidence flags, background jobs in the wizard and workspace with progress and cancel. Evaluation on hand-timed songs decides the shipped models. Alignment benchmark in CI (CPU). |
-| M3 | Paging and styling | Page overrides, page-swap and rolling modes, JSON themes and presets, per-singer colors, image/video backgrounds, title card, countdown dots, per-line singer picker. |
+| M3 | Paging and styling | Page overrides, page-swap and rolling modes, the Style tab with JSON presets and the user's own, fonts, per-singer colors, backing vocals, image/video backgrounds, title card, countdown dots, per-line singer picker. |
 | M4 | KBS interop | `.kbp` import and export with round-trip fixture tests. Unknown or unsupported fields are preserved, not dropped. |
 | M5 | Release | electron-builder on a GitHub Actions matrix: Windows NSIS + portable zip, macOS dmg (arm64 + x64), Linux AppImage + .deb (+ AUR). Unsigned-install instructions in the README. |
 
 ## 5. Testing
 
-- **Unit (Vitest):** timing commands and undo, paging, syllabification, CTC Viterbi and the alignment rules, `.kbp` round-trips against fixture files.
-- **Golden frames:** render frames at fixed timestamps in headless Electron and pixel-diff against stored baselines (with a small tolerance for font anti-aliasing differences between operating systems).
+- **Unit (Vitest):** timing commands and undo, the v1 → v2 migration, paging and placement in both modes, lyrics with singers and backing lines, singer colors, syllabification, CTC Viterbi and the alignment rules, the ffmpeg arguments for backgrounds, `.kbp` round-trips against fixture files.
+- **Golden frames:** render frames at fixed timestamps in headless Electron and pixel-diff against stored baselines (with a small tolerance for font anti-aliasing differences between operating systems): the Classic paged wipe, and each style option (rolling, three lines at the top, word and line wipe, soft edge, title card, countdown, singer names, backing lines with and without glow).
 - **Alignment benchmark** (`pnpm --filter @lyra/ml bench`): a freely licensed song from JamendoLyrics with annotated word onsets, downloaded pinned by sha256 rather than committed, runs in CI on the CPU with the default model. It fails above a 75 ms median or 200 ms p90 word onset error (the default model measures 41 and 107 ms), or on an unflagged line start more than 1 s off (whole-song alignment can place the first words in an intro, but must flag them). Accuracy on real songs is measured locally against hand-timed projects (`packages/ml/eval`), which stay out of the repository.
 - **ML integration:** a tiny generated ONNX model (a few KB) is served from a local HTTP server in the e2e tests, so they exercise the download, the real worker and the wizard and workspace flows without the network and stay fast.
-- **End-to-end (Playwright for Electron):** one happy path from the wizard to an exported MP4.
+- **End-to-end (Playwright for Electron):** the path from the wizard to an exported MP4, plus the workspace flows: tapping, automatic timing, the Style tab and presets, backgrounds (checked in exported frames with ffmpeg), and the Edit tab's singer, backing and page controls.
 
 ## 6. Risks and open questions
 
@@ -244,7 +296,9 @@ The look follows the Nocturne design system (dark, outlined controls, one violet
 - **WebGPU** in onnxruntime-node is experimental and untested on Windows and macOS. A worker crash falls back to the CPU and is remembered.
 - **Hyphenation is not sung syllabification.** TeX patterns avoid splits a singer would make (e.g. single-letter syllables). The wizard's split review step must make corrections fast.
 - **KaddaOKTools code reuse.** Check its license before borrowing anything (especially `.kbp` handling).
-- **Still open:** Vue component library (Reka UI, PrimeVue or Naive UI); minimum supported hardware; bundled font set.
+- **Installed fonts** make a project depend on the computer: on one without the font it is drawn in Noto Sans, with a warning. Bundling the font into the project folder would fix that, where the font's license allows.
+- **Long video backgrounds** take a while to convert into their preview copy the first time (it is cached afterwards).
+- **Still open:** Vue component library (Reka UI, PrimeVue or Naive UI); minimum supported hardware.
 
 ## 7. Tooling notes
 
