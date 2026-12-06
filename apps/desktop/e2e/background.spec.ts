@@ -116,7 +116,7 @@ test('a video background follows the song and loops, in the preview and the expo
   expect((await readdir(join(folder, 'cache'))).filter((f) => f.startsWith('preview-media_clip.mp4.'))).toHaveLength(1);
 
   // At 2.5 s of the song the video is half a second into its second time through.
-  await page.getByRole('slider', { name: 'Position' }).fill('2500');
+  await setSlider(page.getByRole('slider', { name: 'Position' }), 2500);
   await expect
     .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 5000 })
     .toBeCloseTo(0.5, 1);

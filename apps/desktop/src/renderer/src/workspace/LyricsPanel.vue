@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, watch } from 'vue';
-import { PhCheck, PhCircleDashed, PhRecord, PhWarningCircle } from '@phosphor-icons/vue';
-import { placeLines, type Line } from '@lyra/core';
+import { Check, CircleAlert, CircleDashed, CircleDot } from '@lucide/vue';
+import { placeLines, type Line, type Syllable } from '@lyra/core';
 import { singerColors } from '@lyra/render';
+import { Badge } from '../components/ui/badge';
+import { Kbd } from '../components/ui/kbd';
+import { Progress } from '../components/ui/progress';
 import { formatTenths } from '../format';
+import { cn } from '../lib/utils';
 import { useAutoTimingStore } from '../stores/autoTiming';
 import { useProjectStore } from '../stores/project';
 import { useTappingStore } from '../stores/tapping';
@@ -66,18 +70,40 @@ const SHORTCUTS = [
 
 const syllables = (line: Line) => line.words.flatMap((w) => w.syllables);
 
-function lineStatus(line: Line): { icon: typeof PhCheck; tone: string; label: string } {
+function lineStatus(line: Line): { icon: typeof Check; tone: string; label: string } {
   const all = syllables(line);
 
   if (tapping.currentId && all.some((s) => s.id === tapping.currentId))
-    return { icon: PhRecord, tone: 'current', label: 'Tapping' };
+    return { icon: CircleDot, tone: 'text-primary', label: 'Tapping' };
 
   if (all.some((s) => auto.flaggedSet.has(s.id)))
-    return { icon: PhWarningCircle, tone: 'flagged', label: 'Flagged for review' };
+    return { icon: CircleAlert, tone: 'text-amber-400', label: 'Flagged for review' };
 
-  if (all.every((s) => s.start !== null)) return { icon: PhCheck, tone: 'timed', label: 'Timed' };
+  if (all.every((s) => s.start !== null)) return { icon: Check, tone: 'text-muted-foreground', label: 'Timed' };
 
-  return { icon: PhCircleDashed, tone: 'untimed', label: 'Not timed yet' };
+  return { icon: CircleDashed, tone: 'text-zinc-600', label: 'Not timed yet' };
+}
+
+/**
+ * A syllable's look by state: untimed ones are dim, the selection and the one being tapped are
+ * highlighted. The plain class names stay for tests and lookups.
+ */
+function sylClass(s: Syllable, joined: boolean): string {
+  const timed = s.start !== null && s.end !== null;
+  const open = s.start !== null && s.end === null;
+  const selected = tapping.selectedIds.has(s.id);
+  const current = s.id === tapping.currentId;
+  const flagged = auto.flaggedSet.has(s.id);
+
+  return cn(
+    'syl text-subtle cursor-pointer rounded-sm px-px underline-offset-4 select-none',
+    joined && 'join after:text-subtle after:content-["·"]',
+    timed && 'timed text-foreground',
+    open && 'open text-primary',
+    flagged && 'flagged decoration-muted-foreground underline decoration-wavy',
+    selected && 'selected bg-primary-fill text-primary-text',
+    current && 'current bg-primary text-primary-foreground',
+  );
 }
 
 const isActive = (line: Line) =>
@@ -109,56 +135,60 @@ watch(
 </script>
 
 <template>
-  <section class="lyrics-panel">
-    <header>
-      <div class="title">
-        <h2>Lyrics</h2>
-        <span v-if="tapping.active" class="tag tag-accent">Tapping</span>
+  <section class="flex min-h-0 flex-col border-r">
+    <header class="flex flex-col gap-3 px-3.5 pt-3.5 pb-2.5">
+      <div class="flex h-7 items-center gap-2">
+        <h2 class="text-[15px] font-semibold">Lyrics</h2>
+        <Badge v-if="tapping.active" variant="soft" class="tag">Tapping</Badge>
       </div>
-      <div class="progress">
-        <span>
-          {{
-            counts.timed === counts.total ? `All ${counts.total}` : `${counts.timed} of ${counts.total}`
-          }}
-          syllables timed
-        </span>
-        <span v-if="auto.flaggedIds.length">{{ auto.flaggedIds.length }} flagged</span>
-      </div>
-      <div class="bar">
-        <div :style="{ width: `${counts.total ? (counts.timed / counts.total) * 100 : 0}%` }"></div>
+      <div class="flex flex-col gap-1.5">
+        <div class="text-muted-foreground flex justify-between text-xs">
+          <span>
+            {{
+              counts.timed === counts.total ? `All ${counts.total}` : `${counts.timed} of ${counts.total}`
+            }}
+            syllables timed
+          </span>
+          <span v-if="auto.flaggedIds.length">{{ auto.flaggedIds.length }} flagged</span>
+        </div>
+        <Progress class="h-1" :model-value="counts.timed" :max="counts.total || 1" />
       </div>
     </header>
 
-    <div class="lines" aria-label="Lyrics">
+    <div class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto px-2 pb-2" aria-label="Lyrics">
       <template v-for="line in lines" :key="line.id">
-        <div v-if="pageStarts.has(line.id)" class="page-break" data-testid="page-break">
+        <div
+          v-if="pageStarts.has(line.id)"
+          class="page-break text-subtle mt-1.5 mr-1.5 mb-0.5 ml-16 flex items-center gap-2 text-[10px] tracking-[0.08em] uppercase after:h-px after:flex-1 after:bg-(--border) after:content-['']"
+          data-testid="page-break"
+        >
           <span>{{ pageLabel(pageStarts.get(line.id)!) }}</span>
         </div>
-        <div class="line" :class="{ active: isActive(line), backing: line.backing }">
-          <span class="time tabular">{{
+        <div
+          :class="
+            cn(
+              'line grid grid-cols-[52px_minmax(0,1fr)_16px] gap-2 rounded-md px-1.5 py-2',
+              isActive(line) && 'active bg-muted/60 ring-1 ring-white/10 ring-inset',
+              line.backing && 'backing',
+            )
+          "
+        >
+          <span class="text-muted-foreground pt-[3px] font-mono text-[11px] tabular-nums">{{
             syllables(line)[0]!.start === null ? '–' : formatTenths(syllables(line)[0]!.start!)
           }}</span>
-          <div class="text">
+          <div :class="cn('flex flex-wrap gap-y-0.5 text-sm leading-normal', line.backing && 'pl-3.5 italic')">
             <span
               v-if="singerDots"
-              class="singer-dot"
+              class="singer-dot mt-[7px] mr-[7px] size-[7px] flex-none rounded-full"
               :style="{ background: singerDots.get(line.singerId)?.color }"
               :title="singerDots.get(line.singerId)?.name"
             ></span>
-            <span v-for="word in line.words" :key="word.id" class="word">
+            <span v-for="word in line.words" :key="word.id" class="mr-[5px]">
               <span
                 v-for="(s, i) in word.syllables"
                 :key="s.id"
-                class="syl"
+                :class="sylClass(s, i < word.syllables.length - 1)"
                 :data-syllable-id="s.id"
-                :class="{
-                  join: i < word.syllables.length - 1,
-                  timed: s.start !== null && s.end !== null,
-                  open: s.start !== null && s.end === null,
-                  selected: tapping.selectedIds.has(s.id),
-                  current: s.id === tapping.currentId,
-                  flagged: auto.flaggedSet.has(s.id),
-                }"
                 :title="
                   s.start === null
                     ? 'not timed'
@@ -171,186 +201,20 @@ watch(
           </div>
           <component
             :is="lineStatus(line).icon"
-            class="status"
-            :class="lineStatus(line).tone"
+            :class="cn('mt-[3px] size-3.5', lineStatus(line).tone)"
             :aria-label="lineStatus(line).label"
           />
         </div>
       </template>
     </div>
 
-    <footer>
-      <div class="kicker">Shortcuts</div>
-      <div class="keys">
+    <footer class="flex flex-col gap-2.5 border-t p-3.5">
+      <div class="section-label">Shortcuts</div>
+      <div class="text-muted-foreground grid grid-cols-[auto_1fr] items-center gap-x-2.5 gap-y-1.5 text-xs">
         <template v-for="[key, label] in SHORTCUTS" :key="key">
-          <kbd>{{ key }}</kbd><span>{{ label }}</span>
+          <Kbd class="justify-self-start">{{ key }}</Kbd><span>{{ label }}</span>
         </template>
       </div>
     </footer>
   </section>
 </template>
-
-<style scoped>
-.lyrics-panel {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  box-shadow: inset -1px 0 0 var(--color-divider);
-}
-header {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px 14px 10px;
-}
-.title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 28px;
-}
-h2 {
-  font-size: 15px;
-}
-.progress {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  color: var(--color-neutral-400);
-}
-.bar {
-  height: 3px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: var(--color-neutral-800);
-}
-.bar div {
-  height: 100%;
-  background: var(--color-accent);
-}
-.lines {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 0 8px 8px;
-}
-.line {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) 16px;
-  gap: 8px;
-  padding: 8px 6px;
-  border-radius: var(--radius-md);
-}
-.line.backing .text {
-  padding-left: 14px;
-  font-style: italic;
-}
-.singer-dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  margin: 7px 7px 0 0;
-  border-radius: 50%;
-}
-.page-break {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 6px 6px 2px 64px;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-neutral-500);
-}
-.page-break::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--color-neutral-800);
-}
-.line.active {
-  background: color-mix(in srgb, var(--color-text) 5%, transparent);
-  box-shadow: inset 0 0 0 1px var(--color-neutral-800);
-}
-.time {
-  padding-top: 3px;
-  font-size: 11px;
-  color: var(--color-neutral-500);
-}
-.text {
-  display: flex;
-  flex-wrap: wrap;
-  row-gap: 2px;
-  font-size: 14px;
-  line-height: 1.5;
-}
-.word {
-  margin-right: 5px;
-}
-.syl {
-  padding: 0 1px;
-  border-radius: 3px;
-  color: var(--color-neutral-500);
-  cursor: pointer;
-  user-select: none;
-  text-underline-offset: 4px;
-}
-.syl.join::after {
-  content: '·';
-  color: var(--color-neutral-600);
-}
-.syl.timed {
-  color: var(--color-text);
-}
-.syl.open {
-  color: var(--color-accent-300);
-}
-.syl.flagged {
-  text-decoration: underline wavy var(--color-neutral-400);
-}
-.syl.selected {
-  background: var(--color-accent-800);
-  color: var(--color-accent-100);
-}
-.syl.current {
-  background: var(--color-accent);
-  color: var(--color-bg);
-}
-.status {
-  margin-top: 3px;
-  font-size: 14px;
-}
-.status.current {
-  color: var(--color-accent);
-}
-.status.flagged {
-  color: var(--color-neutral-200);
-}
-.status.timed {
-  color: var(--color-neutral-400);
-}
-.status.untimed {
-  color: var(--color-neutral-700);
-}
-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  box-shadow: inset 0 1px 0 var(--color-divider);
-}
-.keys {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 6px 10px;
-  align-items: center;
-  font-size: 12px;
-  color: var(--color-neutral-300);
-}
-.keys kbd {
-  justify-self: start;
-}
-</style>

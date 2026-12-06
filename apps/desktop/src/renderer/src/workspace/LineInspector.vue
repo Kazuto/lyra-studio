@@ -1,14 +1,7 @@
 <script setup lang="ts">
 // The Edit tab's right panel: the selected lines, and what to do with them.
 import { computed, ref } from 'vue';
-import {
-  PhArrowCounterClockwise,
-  PhEraser,
-  PhHandTap,
-  PhSparkle,
-  PhStop,
-  PhWarningCircle,
-} from '@phosphor-icons/vue';
+import { CircleAlert, Eraser, Pointer, RotateCcw, Sparkles, Square } from '@lucide/vue';
 import {
   findSyllable,
   History,
@@ -20,6 +13,10 @@ import {
   type Line,
   type Project,
 } from '@lyra/core';
+import { Button } from '../components/ui/button';
+import { Kbd } from '../components/ui/kbd';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Switch } from '../components/ui/switch';
 import { formatDuration } from '../format';
 import { useAutoTimingStore } from '../stores/autoTiming';
 import { useProjectStore } from '../stores/project';
@@ -32,6 +29,12 @@ const tapping = useTappingStore();
 const transport = useTransportStore();
 const auto = useAutoTimingStore();
 const autoTimeDialog = ref<InstanceType<typeof AutoTimeDialog> | null>(null);
+
+/** A read-only time, drawn like the fields around it. */
+const TIME = 'border-input flex h-9 items-center rounded-md border px-3 font-mono tabular-nums shadow-xs';
+/** A row of the action list: its icon lines up with the text above; only the hover reaches past it. */
+const ACTION = 'h-8 justify-start px-2 text-[13px] font-normal';
+const ROW = 'flex items-center justify-between gap-2 text-xs';
 
 /** The lines the selection touches. */
 const selection = computed(() => {
@@ -77,8 +80,8 @@ const singer = computed(() => {
 });
 const backing = computed(() => selectedLines.value.length > 0 && selectedLines.value.every((l) => l.backing));
 
-function setSinger(e: Event): void {
-  project.execute(setLinesSinger(lineIds.value, (e.target as HTMLSelectElement).value));
+function setSinger(id: unknown): void {
+  if (typeof id === 'string' && id) project.execute(setLinesSinger(lineIds.value, id));
 }
 
 /** Whether `line` starts a page (or a new screen, rolling) in `project`, after the first one. */
@@ -145,196 +148,141 @@ function nextFlagged(): void {
 </script>
 
 <template>
-  <aside class="inspector">
+  <aside class="flex min-h-0 flex-col gap-4 overflow-auto border-l p-3.5">
     <template v-if="selection">
-      <div class="head">
-        <span class="hint">Selected</span>
-        <span class="line-title">{{ selection.title }}</span>
-        <span class="meta">
+      <div class="flex flex-col gap-1">
+        <span class="text-muted-foreground text-xs">Selected</span>
+        <span class="text-lg leading-snug font-semibold tracking-tight text-pretty">{{ selection.title }}</span>
+        <span class="text-muted-foreground text-xs">
           {{ selection.where }} · {{ selection.syllables }} syllables<template v-if="selection.flagged">
             · {{ selection.flagged }} flagged</template
           >
         </span>
       </div>
-      <div class="times">
-        <div class="field">
-          <span class="label">Start</span>
-          <output class="value tabular">{{ selection.start }}</output>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="flex flex-col gap-2">
+          <span class="text-muted-foreground text-xs font-medium">Start</span>
+          <output :class="TIME">{{ selection.start }}</output>
         </div>
-        <div class="field">
-          <span class="label">End</span>
-          <output class="value tabular">{{ selection.end }}</output>
+        <div class="flex flex-col gap-2">
+          <span class="text-muted-foreground text-xs font-medium">End</span>
+          <output :class="TIME">{{ selection.end }}</output>
         </div>
       </div>
 
-      <div class="group">
-        <label v-if="doc.singers.length > 1" class="field">
-          <span class="label">Singer</span>
-          <select :value="singer" :disabled="tapping.active" @change="setSinger">
-            <option v-if="!singer" value="" disabled>Several</option>
-            <option v-for="s in doc.singers" :key="s.id" :value="s.id">{{ s.name }}</option>
-          </select>
-        </label>
-        <label class="switch">
+      <div class="flex flex-col gap-2.5">
+        <div v-if="doc.singers.length > 1" class="flex flex-col gap-2">
+          <label for="line-singer" class="text-muted-foreground text-xs font-medium">Singer</label>
+          <Select :model-value="singer" :disabled="tapping.active" @update:model-value="setSinger">
+            <SelectTrigger id="line-singer" class="w-full"><SelectValue placeholder="Several" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem v-for="s in doc.singers" :key="s.id" :value="s.id">{{ s.name }}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <label :class="ROW">
           <span>Backing vocals</span>
-          <input
-            type="checkbox"
-            class="toggle"
-            :checked="backing"
+          <Switch
+            :model-value="backing"
             :disabled="tapping.active"
-            @change="project.execute(setLinesBacking(lineIds, !backing))"
+            @update:model-value="project.execute(setLinesBacking(lineIds, !backing))"
           />
         </label>
-        <p v-if="backing" class="hint">
+        <p v-if="backing" class="text-muted-foreground text-xs">
           Backing vocals are timed on their own: select one and tap. Automatic timing leaves them out.
         </p>
       </div>
 
-      <div v-if="screen" class="group">
-        <div class="kicker">On screen</div>
-        <label v-if="!screen.line.backing" class="switch">
+      <div v-if="screen" class="flex flex-col gap-2.5">
+        <div class="section-label">On screen</div>
+        <label
+          v-if="!screen.line.backing"
+          :class="ROW"
+          :title="
+            screen.flip ? undefined : screen.starts ? 'The page before is full' : 'The pause before it is too short'
+          "
+        >
           <span>{{ doc.paging.mode === 'rolling' ? 'New screen from this line' : 'New page from this line' }}</span>
-          <input
-            type="checkbox"
-            class="toggle"
-            :checked="screen.starts"
+          <Switch
+            :model-value="screen.starts"
             :disabled="!screen.flip"
-            :title="screen.flip ? undefined : screen.starts ? 'The page before is full' : 'The pause before it is too short'"
-            @change="project.execute(setPageBreak(screen.line.id, screen.flip!))"
+            @update:model-value="project.execute(setPageBreak(screen.line.id, screen.flip!))"
           />
         </label>
         <template v-if="screen.placement">
-          <div class="times">
-            <div class="field">
-              <span class="label">{{ screen.pageNumber ? `Page ${screen.pageNumber} from` : 'From' }}</span>
-              <output class="value tabular" data-testid="on-screen-from">{{
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="flex flex-col gap-2">
+              <span class="text-muted-foreground text-xs font-medium">
+                {{ screen.pageNumber ? `Page ${screen.pageNumber} from` : 'From' }}
+              </span>
+              <output :class="TIME" data-testid="on-screen-from">{{
                 formatDuration(screen.placement.showAt, true)
               }}</output>
             </div>
-            <div class="field">
-              <span class="label">Until</span>
-              <output class="value tabular" data-testid="on-screen-until">{{
+            <div class="flex flex-col gap-2">
+              <span class="text-muted-foreground text-xs font-medium">Until</span>
+              <output :class="TIME" data-testid="on-screen-until">{{
                 Number.isFinite(screen.placement.clearAt) ? formatDuration(screen.placement.clearAt, true) : '–'
               }}</output>
             </div>
           </div>
-          <button v-if="screen.moved" class="link reset" @click="resetScreenTimes(screen.timingLineId)">
-            <PhArrowCounterClockwise />Automatic times
-          </button>
-          <p class="hint">Drag the ends of its bar on the timeline’s Screen lane to change when it shows.</p>
+          <Button
+            v-if="screen.moved"
+            variant="ghost"
+            size="xs"
+            class="-ml-2.5 self-start"
+            @click="resetScreenTimes(screen.timingLineId)"
+          >
+            <RotateCcw />Automatic times
+          </Button>
+          <p class="text-muted-foreground text-xs">
+            Drag the ends of its bar on the timeline’s Screen lane to change when it shows.
+          </p>
         </template>
-        <p v-else class="hint">It shows once it is timed.</p>
+        <p v-else class="text-muted-foreground text-xs">It shows once it is timed.</p>
       </div>
     </template>
-    <p v-else class="hint">Click a syllable in the lyrics or on the timeline to select its line.</p>
+    <p v-else class="text-muted-foreground text-xs">Click a syllable in the lyrics or on the timeline to select its line.</p>
 
-    <div class="actions">
-      <button v-if="!tapping.active" class="ghost" :disabled="!transport.player" @click="tapping.start()">
-        <PhHandTap /><span class="grow">Tap timing</span><kbd>Enter</kbd>
-      </button>
-      <button v-else class="ghost" @click="tapping.stop()"><PhStop /><span class="grow">Stop tapping</span><kbd>Esc</kbd></button>
-      <button class="ghost" :disabled="tapping.active" @click="autoTimeDialog?.open()">
-        <PhSparkle /><span class="grow">Auto-time lines…</span>
-      </button>
-      <button class="ghost" :disabled="tapping.active || tapping.selectedIds.size === 0" @click="tapping.clearSelected()">
-        <PhEraser /><span class="grow">Clear timing</span><kbd>Del</kbd>
-      </button>
-      <button v-if="auto.flaggedIds.length > 0" class="ghost" :disabled="tapping.active" @click="nextFlagged">
-        <PhWarningCircle /><span class="grow">Next flagged</span><span class="count">{{ auto.flaggedIds.length }}</span>
-      </button>
+    <div class="-mx-2 flex flex-col gap-0.5 [&_svg]:text-muted-foreground">
+      <Button v-if="!tapping.active" variant="ghost" :class="ACTION" :disabled="!transport.player" @click="tapping.start()">
+        <Pointer /><span class="flex-1 text-left">Tap timing</span><Kbd>Enter</Kbd>
+      </Button>
+      <Button v-else variant="ghost" :class="ACTION" @click="tapping.stop()">
+        <Square /><span class="flex-1 text-left">Stop tapping</span><Kbd>Esc</Kbd>
+      </Button>
+      <Button variant="ghost" :class="ACTION" :disabled="tapping.active" @click="autoTimeDialog?.open()">
+        <Sparkles /><span class="flex-1 text-left">Auto-time lines…</span>
+      </Button>
+      <Button
+        variant="ghost"
+        :class="ACTION"
+        :disabled="tapping.active || tapping.selectedIds.size === 0"
+        @click="tapping.clearSelected()"
+      >
+        <Eraser /><span class="flex-1 text-left">Clear timing</span><Kbd>Del</Kbd>
+      </Button>
+      <Button
+        v-if="auto.flaggedIds.length > 0"
+        variant="ghost"
+        :class="ACTION"
+        :disabled="tapping.active"
+        @click="nextFlagged"
+      >
+        <CircleAlert /><span class="flex-1 text-left">Next flagged</span>
+        <span class="text-muted-foreground text-xs tabular-nums">{{ auto.flaggedIds.length }}</span>
+      </Button>
     </div>
 
-    <span class="spacer"></span>
-    <p class="hint">
-      <template v-if="tapping.active">Tap → on each syllable and ↓ where one ends. Click a syllable to restart there.</template>
-      <template v-else>Drag blocks on the timeline to move them. Alt moves one without its neighbours; Shift turns off snapping.</template>
+    <span class="flex-1"></span>
+    <p class="text-muted-foreground text-xs text-pretty">
+      <template v-if="tapping.active">
+        Tap → on each syllable and ↓ where one ends. Click a syllable to restart there.
+      </template>
+      <template v-else>
+        Drag blocks on the timeline to move them. Alt moves one without its neighbours; Shift turns off snapping.
+      </template>
     </p>
     <AutoTimeDialog ref="autoTimeDialog" />
   </aside>
 </template>
-
-<style scoped>
-.inspector {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-height: 0;
-  overflow: auto;
-  padding: 14px;
-  box-shadow: inset 1px 0 0 var(--color-divider);
-}
-.head {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.line-title {
-  font-size: 18px;
-  font-weight: 500;
-  line-height: 1.3;
-  text-wrap: pretty;
-}
-.meta {
-  font-size: 12px;
-  color: var(--color-neutral-400);
-}
-.times {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.group {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.switch {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--color-neutral-300);
-}
-.reset {
-  align-self: flex-start;
-  margin-left: -8px;
-}
-.value {
-  display: block;
-  padding: 6px 10px;
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-.actions {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  /* The icons line up with the text above; only the hover background reaches past it. */
-  margin: 0 -7px;
-}
-.actions button {
-  justify-content: flex-start;
-  padding: 0 6px;
-  font-weight: 400;
-  color: var(--color-neutral-200);
-}
-.grow {
-  flex: 1;
-  text-align: left;
-}
-.actions kbd {
-  font-size: 10px;
-  line-height: 16px;
-  color: var(--color-neutral-400);
-  box-shadow: inset 0 0 0 1px var(--color-neutral-700);
-}
-.count {
-  font-size: 12px;
-  color: var(--color-neutral-400);
-}
-.spacer {
-  flex: 1;
-}
-</style>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue';
+import { modalOpen } from '../modal';
 import PreviewCanvas from '../preview/PreviewCanvas.vue';
 import { useTappingStore } from '../stores/tapping';
 import { useTransportStore } from '../stores/transport';
@@ -21,12 +22,18 @@ const TAB_KEYS: Record<string, WorkspaceTab> = { '1': 'edit', '2': 'style', '3':
 function onKey(e: KeyboardEvent): void {
   const target = e.target as HTMLElement;
 
-  if (target.closest('input:not([type=range], [type=radio], [type=checkbox]), textarea, select')) return;
+  // Text fields, and the select lists and menus, whose own keys (Space, Enter, letters) would also play or tap.
+  if (
+    target.closest(
+      'input:not([type=range], [type=radio], [type=checkbox]), textarea, select, [role=combobox], [role=listbox], [role=menu]',
+    )
+  )
+    return;
 
   if (e.ctrlKey || e.metaKey || e.altKey) return;
 
   // A modal dialog owns the keyboard, even when focus fell back to the body behind it.
-  if (document.querySelector('dialog[open]')) return;
+  if (modalOpen()) return;
 
   if (tapping.active) {
     if (tapping.key(e)) e.preventDefault();
@@ -64,47 +71,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="workspace">
-    <LyricsPanel v-if="ui.tab === 'edit'" class="left" />
-    <StylePanel v-else-if="ui.tab === 'style'" class="left" />
-    <ExportPanel v-else class="left" />
-    <div class="center">
-      <div class="stage"><PreviewCanvas /></div>
+  <section class="grid min-h-0 grid-cols-[320px_minmax(0,1fr)_296px] grid-rows-[minmax(0,1fr)_auto]">
+    <LyricsPanel v-if="ui.tab === 'edit'" class="row-span-2" />
+    <StylePanel v-else-if="ui.tab === 'style'" class="row-span-2" />
+    <ExportPanel v-else class="row-span-2" />
+    <div class="flex min-h-0 min-w-0 flex-col gap-2.5 p-4">
+      <div class="grid min-h-0 flex-1 place-items-center [container-type:size]"><PreviewCanvas /></div>
       <TransportBar />
     </div>
-    <LineInspector v-if="ui.tab === 'edit'" class="right" />
-    <StyleExtras v-else-if="ui.tab === 'style'" class="right" />
-    <QueuePanel v-else class="right" />
-    <TimelineCanvas class="bottom" />
+    <LineInspector v-if="ui.tab === 'edit'" />
+    <StyleExtras v-else-if="ui.tab === 'style'" />
+    <QueuePanel v-else />
+    <TimelineCanvas class="col-span-2" />
   </section>
 </template>
-
-<style scoped>
-.workspace {
-  display: grid;
-  grid-template-columns: 320px minmax(0, 1fr) 296px;
-  grid-template-rows: minmax(0, 1fr) auto;
-  min-height: 0;
-}
-.left {
-  grid-row: 1 / 3;
-}
-.center {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-  min-height: 0;
-  padding: 16px;
-}
-.stage {
-  display: grid;
-  place-items: center;
-  flex: 1;
-  min-height: 0;
-  container-type: size;
-}
-.bottom {
-  grid-column: 2 / 4;
-}
-</style>

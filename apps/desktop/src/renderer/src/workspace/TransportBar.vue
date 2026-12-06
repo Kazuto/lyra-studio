@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { PhPause, PhPlay, PhSkipBack, PhSkipForward, PhTimer } from '@phosphor-icons/vue';
+import { Pause, Play, SkipBack, SkipForward, Timer } from '@lucide/vue';
 import SegmentedControl from '../components/SegmentedControl.vue';
+import { Button } from '../components/ui/button';
+import { Slider } from '../components/ui/slider';
 import { formatDuration } from '../format';
 import { useProjectStore } from '../stores/project';
 import { PLAYBACK_RATES, useTransportStore } from '../stores/transport';
@@ -43,110 +45,76 @@ function jump(direction: -1 | 1): void {
 </script>
 
 <template>
-  <div class="transport">
-    <div class="seek-area">
-      <input
-        class="seek"
-        type="range"
-        aria-label="Position"
-        min="0"
-        :max="transport.durationMs"
-        step="10"
-        :value="transport.positionMs"
+  <div class="flex flex-col gap-2">
+    <div class="flex flex-col gap-[5px] pt-1">
+      <Slider
+        :model-value="[transport.positionMs]"
+        :min="0"
+        :max="Math.max(transport.durationMs, 1)"
+        :step="10"
+        thumb-label="Position"
         :disabled="!transport.player"
-        :style="{ '--fill': `${percent(transport.positionMs)}%` }"
-        @input="transport.seek(Number(($event.target as HTMLInputElement).value))"
+        @update:model-value="(v) => v && transport.seek(v[0]!)"
       />
-      <div class="marks" aria-hidden="true">
-        <span v-for="m in marks" :key="m.id" :style="{ left: m.left, width: m.width }"></span>
+      <div class="relative h-[3px]" aria-hidden="true">
+        <span
+          v-for="m in marks"
+          :key="m.id"
+          class="bg-primary absolute top-0 h-[3px] rounded-[1px] opacity-70"
+          :style="{ left: m.left, width: m.width }"
+        ></span>
       </div>
     </div>
-    <div class="controls">
-      <button class="icon" aria-label="Previous line" :disabled="!transport.player" @click="jump(-1)"><PhSkipBack /></button>
-      <button
-        class="play primary"
+    <div class="flex items-center gap-2.5">
+      <!-- The glyphs of the outer buttons line up with the ends of the position slider. -->
+      <Button
+        variant="ghost"
+        size="icon"
+        class="text-muted-foreground -ml-2"
+        aria-label="Previous line"
+        :disabled="!transport.player"
+        @click="jump(-1)"
+      >
+        <SkipBack />
+      </Button>
+      <Button
+        size="icon-lg"
+        class="rounded-full"
         :disabled="!transport.player"
         :aria-label="transport.playing ? 'Pause' : 'Play'"
         @click="transport.toggle()"
       >
-        <PhPause v-if="transport.playing" weight="fill" />
-        <PhPlay v-else weight="fill" />
-      </button>
-      <button class="icon" aria-label="Next line" :disabled="!transport.player" @click="jump(1)"><PhSkipForward /></button>
-      <span class="time tabular" data-testid="position">
-        {{ formatDuration(transport.positionMs, true) }} <span class="duration">/ {{ formatDuration(transport.durationMs) }}</span>
+        <Pause v-if="transport.playing" class="fill-current" />
+        <Play v-else class="fill-current" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        class="text-muted-foreground"
+        aria-label="Next line"
+        :disabled="!transport.player"
+        @click="jump(1)"
+      >
+        <SkipForward />
+      </Button>
+      <span class="ml-1 font-mono text-[13px] tabular-nums" data-testid="position">
+        {{ formatDuration(transport.positionMs, true) }}
+        <span class="text-muted-foreground">/ {{ formatDuration(transport.durationMs) }}</span>
       </span>
-      <span class="spacer"></span>
-      <span v-if="transport.loading" class="hint">Loading audio…</span>
+      <span class="flex-1"></span>
+      <span v-if="transport.loading" class="text-muted-foreground text-xs">Loading audio…</span>
       <SegmentedControl v-model="rate" label="Speed" :options="RATES" />
-      <button
-        class="icon"
+      <Button
+        variant="ghost"
+        size="icon"
+        class="text-muted-foreground -mr-2"
         aria-label="Tap calibration"
         :title="`Tap calibration: ${transport.settings.calibrationMs} ms`"
         @click="calibration?.open()"
       >
-        <PhTimer />
-      </button>
+        <Timer />
+      </Button>
     </div>
     <CalibrationDialog ref="calibration" />
   </div>
 </template>
-
-<style scoped>
-.transport {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.seek-area {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding-top: 4px;
-}
-.seek {
-  width: 100%;
-}
-.marks {
-  position: relative;
-  height: 3px;
-}
-.marks span {
-  position: absolute;
-  top: 0;
-  height: 3px;
-  border-radius: 1px;
-  background: var(--color-accent);
-  opacity: 0.7;
-}
-.controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.controls button.icon {
-  color: var(--color-neutral-300);
-}
-/* The glyphs of the outer buttons line up with the ends of the position slider. */
-.controls > button.icon:first-child {
-  margin-left: -7px;
-}
-.controls > button.icon:last-child {
-  margin-right: -7px;
-}
-.play {
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border-radius: 17px;
-}
-.time {
-  font-size: 13px;
-}
-.duration {
-  color: var(--color-neutral-500);
-}
-.spacer {
-  flex: 1;
-}
-</style>

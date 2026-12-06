@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { PhSparkle } from '@phosphor-icons/vue';
+import { Sparkles } from '@lucide/vue';
 import { linesOfSelection } from '@lyra/core';
+import { Button } from '../components/ui/button';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group';
 import { formatDuration } from '../format';
 import { useAutoTimingStore, type AudioSource } from '../stores/autoTiming';
 import { useProjectStore } from '../stores/project';
@@ -14,7 +17,7 @@ const project = useProjectStore();
 const tapping = useTappingStore();
 const auto = useAutoTimingStore();
 const ui = useUiStore();
-const dialog = ref<HTMLDialogElement | null>(null);
+const shown = ref(false);
 const target = ref<'lines' | 'untimed'>('lines');
 const source = ref<AudioSource>('vocals');
 
@@ -45,53 +48,42 @@ function open(): void {
 
   target.value = tapping.selectedIds.size > 0 ? 'lines' : 'untimed';
   source.value = project.doc!.audio.vocals ? 'vocals' : 'original';
-  dialog.value?.showModal();
+  shown.value = true;
 }
 
 defineExpose({ open });
 </script>
 
 <template>
-  <dialog ref="dialog" class="auto-time" aria-label="Automatic timing">
-    <h2>Automatic timing</h2>
-    <div class="target">
-      <label>
-        <input v-model="target" type="radio" value="lines" :disabled="lineTarget.size === 0" />
-        Selected lines ({{ lineCount }})
-      </label>
-      <label>
-        <input v-model="target" type="radio" value="untimed" />
-        Untimed syllables
-      </label>
-    </div>
-    <p class="hint" data-testid="auto-time-range">{{ description }}</p>
-    <p v-if="hasBacking" class="hint">Backing vocals aren’t timed automatically; tap them.</p>
-    <AutoTimeOptions v-model:source="source" />
-    <AutoTimeStatus class="status" />
-    <footer>
-      <button @click="dialog?.close()">Close</button>
-      <button class="primary" :disabled="!canRun" @click="ui.run(() => auto.run(target === 'lines' ? lineTarget : 'untimed', source))">
-        <PhSparkle />Time automatically
-      </button>
-    </footer>
-  </dialog>
+  <Dialog v-model:open="shown">
+    <DialogContent class="w-[min(36rem,90vw)] sm:max-w-none" @interact-outside="(e) => e.preventDefault()">
+      <DialogHeader>
+        <DialogTitle>Automatic timing</DialogTitle>
+      </DialogHeader>
+      <div class="flex flex-col gap-3">
+        <RadioGroup v-model="target" class="flex gap-5" aria-label="What to time">
+          <label class="flex items-center gap-2">
+            <RadioGroupItem value="lines" :disabled="lineTarget.size === 0" />
+            Selected lines ({{ lineCount }})
+          </label>
+          <label class="flex items-center gap-2">
+            <RadioGroupItem value="untimed" />
+            Untimed syllables
+          </label>
+        </RadioGroup>
+        <p class="text-muted-foreground text-xs" data-testid="auto-time-range">{{ description }}</p>
+        <p v-if="hasBacking" class="text-muted-foreground text-xs">
+          Backing vocals aren’t timed automatically; tap them.
+        </p>
+        <AutoTimeOptions v-model:source="source" />
+        <AutoTimeStatus class="mt-1" />
+      </div>
+      <DialogFooter>
+        <Button variant="outline" @click="shown = false">Close</Button>
+        <Button :disabled="!canRun" @click="ui.run(() => auto.run(target === 'lines' ? lineTarget : 'untimed', source))">
+          <Sparkles />Time automatically
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
 </template>
-
-<style scoped>
-.auto-time {
-  width: min(36rem, 90vw);
-}
-.target {
-  display: flex;
-  gap: 20px;
-  margin-bottom: 8px;
-}
-.target label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.status {
-  margin-top: 12px;
-}
-</style>

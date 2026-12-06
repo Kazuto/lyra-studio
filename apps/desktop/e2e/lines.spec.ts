@@ -1,7 +1,7 @@
 // The Edit tab's line settings: singer, backing vocals, page breaks and when lines are on screen.
 import { expect, test, type Page } from '@playwright/test';
 import { rm } from 'node:fs/promises';
-import { launch, retimeAndReopen, setupProject, tempDir } from './app';
+import { choose, launch, retimeAndReopen, setupProject, tempDir } from './app';
 
 async function openTimed(lyrics: string) {
   const dir = await tempDir();
@@ -22,7 +22,7 @@ test('singer and backing vocals of a line; tapping backing vocals taps only them
   await expect(lineOf(page, 'sing').locator('.singer-dot')).toHaveAttribute('title', 'Theo');
 
   await page.locator('.syl', { hasText: 'sing' }).click();
-  await page.getByLabel('Singer').selectOption({ label: 'Mira' });
+  await choose(page, page.getByLabel('Singer'), 'Mira');
   await expect(lineOf(page, 'sing').locator('.singer-dot')).toHaveAttribute('title', 'Mira');
 
   // Backing vocals get a lane of their own on the timeline.
