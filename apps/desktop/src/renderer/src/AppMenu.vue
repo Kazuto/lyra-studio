@@ -1,8 +1,18 @@
 <script setup lang="ts">
 // The app menu behind the top bar's menu button: projects, in place of the native menu bar.
 import { ref } from 'vue';
-import { PhArrowSquareIn, PhFolderOpen, PhList, PhMusicNotes, PhPlus, PhQueue, PhSignOut } from '@phosphor-icons/vue';
+import { FolderOpen, Import, ListVideo, LogOut, Menu, Music, Plus } from '@lucide/vue';
 import type { RecentProject } from '../../shared/ipc-contract';
+import { Button } from './components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from './components/ui/dropdown-menu';
 import { MOD } from './platform';
 import { useProjectStore } from './stores/project';
 
@@ -20,15 +30,12 @@ export type ProjectAction = Exclude<MenuAction, { kind: 'queue' }>;
 defineProps<{ busy: boolean }>();
 const emit = defineEmits<{ pick: [action: MenuAction] }>();
 const project = useProjectStore();
-const menu = ref<HTMLElement | null>(null);
 const recent = ref<RecentProject[]>([]);
 const RECENT_SHOWN = 5;
 
-async function onToggle(event: Event): Promise<void> {
-  if ((event as ToggleEvent).newState !== 'open') return;
-
-  // Focus first, so keys work right away; the recent projects arrive a moment later.
-  items()[0]?.focus();
+/** The recent projects arrive a moment after the menu opens; its keys work right away. */
+async function onOpen(open: boolean): Promise<void> {
+  if (!open) return;
 
   try {
     const list = await window.lyra.project.recent();
@@ -39,131 +46,51 @@ async function onToggle(event: Event): Promise<void> {
   }
 }
 
-const items = () => [...(menu.value?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])];
-
-/** Up and down (and Home, End) move between the items, wrapping around. */
-function onKeydown(e: KeyboardEvent): void {
-  const list = items();
-  const at = list.indexOf(document.activeElement as HTMLElement);
-  const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: list.length - 1 }[e.key];
-
-  if (to === undefined || list.length === 0) return;
-
-  e.preventDefault();
-  list[(to + list.length) % list.length]!.focus();
-}
-
-function pick(action: MenuAction): void {
-  menu.value?.hidePopover();
-  emit('pick', action);
-}
-
 const folderName = (folder: string) => folder.split(/[\\/]/).pop()!.replace(/\.lyra$/, '');
 </script>
 
 <template>
-  <button class="icon menu-button" popovertarget="app-menu" aria-label="Menu" aria-haspopup="menu" title="Menu">
-    <PhList />
-  </button>
-  <div id="app-menu" ref="menu" class="menu" popover role="menu" aria-label="Menu" @toggle="onToggle" @keydown="onKeydown">
-    <button role="menuitem" :disabled="busy" @click="pick({ kind: 'new' })">
-      <PhPlus /><span class="label">New project…</span><kbd>{{ MOD }}N</kbd>
-    </button>
-    <button role="menuitem" :disabled="busy" @click="pick({ kind: 'open' })">
-      <PhFolderOpen /><span class="label">Open project…</span><kbd>{{ MOD }}O</kbd>
-    </button>
-    <button role="menuitem" :disabled="busy" @click="pick({ kind: 'import' })">
-      <PhArrowSquareIn /><span class="label">Import YTMM project…</span>
-    </button>
-    <button role="menuitem" @click="pick({ kind: 'queue' })">
-      <PhQueue /><span class="label">Render queue…</span>
-    </button>
-    <template v-if="recent.length > 0">
-      <div class="separator" role="separator"></div>
-      <div class="group" aria-hidden="true">Recent</div>
-      <button
-        v-for="p in recent"
-        :key="p.folder"
-        role="menuitem"
-        :disabled="busy"
-        :title="p.folder"
-        @click="pick({ kind: 'recent', folder: p.folder })"
-      >
-        <PhMusicNotes />
-        <span class="label">{{ p.title || folderName(p.folder) }}</span>
-        <span v-if="p.artist" class="artist">{{ p.artist }}</span>
-      </button>
-    </template>
-    <template v-if="project.doc">
-      <div class="separator" role="separator"></div>
-      <button role="menuitem" :disabled="busy" @click="pick({ kind: 'close' })">
-        <PhSignOut /><span class="label">Close project</span>
-        <!-- On macOS, ⌘W is the system menu's Close Window. -->
-        <kbd v-if="MOD !== '⌘'">{{ MOD }}W</kbd>
-      </button>
-    </template>
-  </div>
+  <DropdownMenu @update:open="onOpen">
+    <DropdownMenuTrigger as-child>
+      <!-- Its glyph lines up with the content below it, like the lyrics panel's title. -->
+      <Button variant="ghost" size="icon" class="text-muted-foreground -ml-2" aria-label="Menu" title="Menu">
+        <Menu />
+      </Button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="start" class="w-[280px]" aria-label="Menu">
+      <DropdownMenuItem :disabled="busy" @select="emit('pick', { kind: 'new' })">
+        <Plus />New project…<DropdownMenuShortcut>{{ MOD }}N</DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuItem :disabled="busy" @select="emit('pick', { kind: 'open' })">
+        <FolderOpen />Open project…<DropdownMenuShortcut>{{ MOD }}O</DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuItem :disabled="busy" @select="emit('pick', { kind: 'import' })">
+        <Import />Import YTMM project…
+      </DropdownMenuItem>
+      <DropdownMenuItem @select="emit('pick', { kind: 'queue' })"><ListVideo />Render queue…</DropdownMenuItem>
+      <template v-if="recent.length > 0">
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel class="text-muted-foreground text-xs font-medium">Recent</DropdownMenuLabel>
+        <DropdownMenuItem
+          v-for="p in recent"
+          :key="p.folder"
+          :disabled="busy"
+          :title="p.folder"
+          @select="emit('pick', { kind: 'recent', folder: p.folder })"
+        >
+          <Music />
+          <span class="truncate">{{ p.title || folderName(p.folder) }}</span>
+          <span v-if="p.artist" class="text-muted-foreground shrink-[1000] truncate text-xs">{{ p.artist }}</span>
+        </DropdownMenuItem>
+      </template>
+      <template v-if="project.doc">
+        <DropdownMenuSeparator />
+        <DropdownMenuItem :disabled="busy" @select="emit('pick', { kind: 'close' })">
+          <LogOut />Close project
+          <!-- On macOS, ⌘W is the system menu's Close Window. -->
+          <DropdownMenuShortcut v-if="MOD !== '⌘'">{{ MOD }}W</DropdownMenuShortcut>
+        </DropdownMenuItem>
+      </template>
+    </DropdownMenuContent>
+  </DropdownMenu>
 </template>
-
-<style scoped>
-.menu-button {
-  anchor-name: --app-menu;
-}
-.menu {
-  position-anchor: --app-menu;
-  position-area: block-end span-inline-end;
-  inset: auto;
-  width: 280px;
-  margin: 6px 0 0;
-  padding: 4px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-md);
-  color: var(--color-text);
-}
-.menu button {
-  justify-content: flex-start;
-  gap: 10px;
-  width: 100%;
-  padding: 0 10px;
-  border-color: transparent;
-  border-radius: 6px;
-  font-weight: 400;
-}
-.menu button svg {
-  color: var(--color-neutral-400);
-}
-.menu button:focus-visible {
-  outline: none;
-  background: color-mix(in srgb, var(--color-text) 8%, transparent);
-}
-.label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.artist {
-  overflow: hidden;
-  flex: 0 1000 auto;
-  font-size: 12px;
-  color: var(--color-neutral-500);
-  text-overflow: ellipsis;
-}
-.menu kbd {
-  margin-left: auto;
-  color: var(--color-neutral-400);
-}
-.separator {
-  height: 1px;
-  margin: 4px -4px;
-  background: var(--color-divider);
-}
-.group {
-  padding: 6px 10px 2px;
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-neutral-500);
-}
-</style>

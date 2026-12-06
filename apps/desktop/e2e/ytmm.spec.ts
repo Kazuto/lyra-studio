@@ -71,14 +71,14 @@ test('a YouTube Movie Maker project comes in with its song, stem, background and
   await stubDialogs(app, { open: project });
   await page.getByRole('button', { name: 'Import YTMM project…' }).click();
 
-  const report = page.getByRole('dialog', { name: 'Imported project' });
+  const report = page.getByRole('dialog', { name: 'Imported from YouTube Movie Maker' });
 
   await expect(report.getByTestId('import-song')).toContainText('song.mp3');
   await expect(report.getByTestId('import-instrumental')).toContainText('instrumental.mp3');
   await expect(report.getByTestId('import-vocals')).toContainText('vocals.flac wasn’t found');
   await expect(report.getByTestId('import-background')).toContainText('background.png');
   await expect(report.getByTestId('import-lyrics')).toContainText('4 lines, 1 of them backing vocals, from 3 layers');
-  await expect(report.getByLabel('Language')).toHaveValue('en');
+  await expect(report.getByLabel('Language')).toHaveText('English');
   await report.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
 

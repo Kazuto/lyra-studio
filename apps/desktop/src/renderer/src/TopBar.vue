@@ -1,22 +1,24 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import {
-  PhArrowUUpLeft,
-  PhArrowUUpRight,
-  PhCheckCircle,
-  PhCircleNotch,
-  PhExport,
-  PhFilmStrip,
-  PhMicrophoneStage,
-  PhPalette,
-  PhPencilSimple,
-  PhQueue,
-  PhTextAa,
-  PhWarningCircle,
-  PhWaveform,
-} from '@phosphor-icons/vue';
+  AudioWaveform,
+  CircleAlert,
+  CircleCheck,
+  Clapperboard,
+  Download,
+  ListVideo,
+  LoaderCircle,
+  MicVocal,
+  Palette,
+  Pencil,
+  PenLine,
+  Redo2,
+  Undo2,
+} from '@lucide/vue';
 import { PRODUCT_NAME } from '@lyra/core';
 import AppMenu, { type MenuAction, type ProjectAction } from './AppMenu.vue';
+import { Button } from './components/ui/button';
+import { Kbd } from './components/ui/kbd';
 import type { SaveState } from './stores/autosave';
 import { useAutoTimingStore } from './stores/autoTiming';
 import { useProjectStore } from './stores/project';
@@ -37,10 +39,10 @@ const tapping = useTappingStore();
 const audioFiles = ref<InstanceType<typeof AudioFilesDialog> | null>(null);
 const queueDialog = ref<InstanceType<typeof RenderQueueDialog> | null>(null);
 
-const TABS: { id: WorkspaceTab; label: string; icon: typeof PhTextAa; key: string }[] = [
-  { id: 'edit', label: 'Edit', icon: PhTextAa, key: '1' },
-  { id: 'style', label: 'Style', icon: PhPalette, key: '2' },
-  { id: 'render', label: 'Render', icon: PhFilmStrip, key: '3' },
+const TABS: { id: WorkspaceTab; label: string; icon: typeof PenLine; key: string }[] = [
+  { id: 'edit', label: 'Edit', icon: PenLine, key: '1' },
+  { id: 'style', label: 'Style', icon: Palette, key: '2' },
+  { id: 'render', label: 'Render', icon: Clapperboard, key: '3' },
 ];
 const SAVE_LABELS: Record<SaveState, string> = {
   saved: 'Saved',
@@ -74,74 +76,98 @@ function onMenu(action: MenuAction): void {
 </script>
 
 <template>
-  <header class="top-bar">
-    <div class="brand">
+  <header class="top-bar bg-card flex h-11 items-center gap-3 border-b">
+    <div class="flex w-[300px] min-w-0 items-center gap-2.5">
       <AppMenu :busy="busy" @pick="onMenu" />
-      <span class="mark"><PhMicrophoneStage /></span>
-      <span class="product">{{ PRODUCT_NAME }}</span>
-      <span v-if="title" class="project">{{ title }}</span>
+      <span class="bg-primary text-primary-foreground grid size-7 flex-none place-items-center rounded-md">
+        <MicVocal class="size-[15px]" />
+      </span>
+      <span class="text-sm font-semibold whitespace-nowrap">{{ PRODUCT_NAME }}</span>
+      <span v-if="title" class="project text-muted-foreground truncate text-xs">{{ title }}</span>
     </div>
-    <nav v-if="workspace" class="tabs" role="tablist" aria-label="Workspace">
+    <nav
+      v-if="workspace"
+      class="bg-muted text-muted-foreground inline-flex h-9 items-center rounded-lg p-1"
+      role="tablist"
+      aria-label="Workspace"
+    >
       <button
         v-for="t in TABS"
         :key="t.id"
+        type="button"
         role="tab"
+        class="hover:text-foreground focus-visible:ring-ring aria-selected:bg-background aria-selected:text-foreground inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-1 disabled:pointer-events-none disabled:opacity-50 aria-selected:shadow-sm"
         :aria-selected="ui.tab === t.id"
         :title="`${t.label} (${t.key})`"
         :disabled="tapping.active"
         @click="ui.tab = t.id"
       >
-        <component :is="t.icon" />
+        <component :is="t.icon" class="size-[15px]" />
         {{ t.label }}
-        <span class="key" aria-hidden="true">{{ t.key }}</span>
+        <Kbd class="ml-0.5" aria-hidden="true">{{ t.key }}</Kbd>
       </button>
     </nav>
-    <span class="spacer"></span>
-    <button
+    <span class="flex-1"></span>
+    <Button
       v-if="queueLabel"
-      class="queue"
+      variant="ghost"
+      size="sm"
+      class="text-muted-foreground"
       data-testid="queue-button"
       :title="queueLabel"
       :aria-label="queueLabel"
       @click="queueDialog?.open()"
     >
-      <PhQueue /><span v-if="queueBadge" class="tabular">{{ queueBadge }}</span>
-    </button>
+      <ListVideo /><span v-if="queueBadge" class="font-mono tabular-nums">{{ queueBadge }}</span>
+    </Button>
     <RenderQueueDialog ref="queueDialog" />
     <template v-if="project.doc">
-      <span class="save-state-wrap" :data-state="project.saveState" :title="project.saveError ?? undefined">
-        <PhWarningCircle v-if="project.saveState === 'error'" />
-        <PhCircleNotch v-else-if="project.saveState === 'saving'" />
-        <PhCheckCircle v-else />
+      <span
+        class="text-muted-foreground flex items-center gap-1.5 text-xs whitespace-nowrap [-webkit-app-region:no-drag] data-[state=error]:text-red-400"
+        :data-state="project.saveState"
+        :title="project.saveError ?? undefined"
+      >
+        <CircleAlert v-if="project.saveState === 'error'" class="size-3.5" />
+        <LoaderCircle v-else-if="project.saveState === 'saving'" class="size-3.5 animate-spin" />
+        <CircleCheck v-else class="size-3.5" />
         <span class="save-state" :data-state="project.saveState">{{ SAVE_LABELS[project.saveState] }}</span>
       </span>
-      <div class="history">
-        <button
-          class="icon"
+      <div class="flex gap-0.5">
+        <Button
+          variant="ghost"
+          size="icon"
+          class="text-muted-foreground"
           aria-label="Undo"
           :title="project.undoLabel ? `Undo ${project.undoLabel}` : 'Undo'"
           :disabled="!project.canUndo"
           @click="project.undo()"
         >
-          <PhArrowUUpLeft />
-        </button>
-        <button
-          class="icon"
+          <Undo2 />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          class="text-muted-foreground"
           aria-label="Redo"
           :title="project.redoLabel ? `Redo ${project.redoLabel}` : 'Redo'"
           :disabled="!project.canRedo"
           @click="project.redo()"
         >
-          <PhArrowUUpRight />
-        </button>
+          <Redo2 />
+        </Button>
       </div>
     </template>
     <template v-if="workspace">
-      <button :disabled="tapping.active" @click="emit('editLyrics')"><PhPencilSimple />Edit lyrics…</button>
-      <button :disabled="tapping.active" @click="audioFiles?.open()"><PhWaveform />Audio files…</button>
-      <button class="primary" :disabled="tapping.active" @click="ui.tab = 'render'">
-        <PhExport />Export MP4
-      </button>
+      <div class="bg-border h-5 w-px shrink-0"></div>
+      <Button variant="outline" size="sm" :disabled="tapping.active" @click="emit('editLyrics')">
+        <Pencil class="size-3.5" />Edit lyrics…
+      </Button>
+      <Button variant="outline" size="sm" :disabled="tapping.active" @click="audioFiles?.open()">
+        <AudioWaveform class="size-3.5" />Audio files…
+      </Button>
+      <Button size="sm" :disabled="tapping.active" @click="ui.tab = 'render'">
+        <Download class="size-3.5" />Export MP4
+      </Button>
       <AudioFilesDialog ref="audioFiles" />
     </template>
   </header>
@@ -154,98 +180,8 @@ function onMenu(action: MenuAction): void {
  * those buttons leave room; without an overlay they fall back to the full width.
  */
 .top-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 44px;
   padding: 0 calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px) 0
     calc(env(titlebar-area-x, 0px) + 12px);
-  background: var(--color-surface);
-  box-shadow: inset 0 -1px 0 var(--color-divider);
   -webkit-app-region: drag;
-}
-.save-state-wrap {
-  -webkit-app-region: no-drag;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  width: 296px;
-}
-/* The menu button's glyph lines up with the content below it, like the lyrics panel's title. */
-.brand :deep(.menu-button) {
-  margin-left: -7px;
-}
-.mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 1px var(--color-accent);
-  color: var(--color-accent);
-  font-size: 14px;
-}
-.product {
-  font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.project {
-  overflow: hidden;
-  font-size: 12px;
-  color: var(--color-neutral-500);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tabs {
-  display: flex;
-}
-.tabs button {
-  height: 30px;
-  padding: 0 14px;
-  border-radius: 0;
-  font-weight: 400;
-  color: var(--color-neutral-400);
-}
-/* Like .seg: neighbours share a border, and the selected tab's accent border replaces it. */
-.tabs button + button {
-  margin-left: -1px;
-}
-.tabs button:first-child {
-  border-radius: var(--radius-md) 0 0 var(--radius-md);
-}
-.tabs button:last-child {
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
-}
-.tabs button[aria-selected='true'] {
-  z-index: 1;
-  color: var(--color-accent);
-  border-color: var(--color-accent);
-}
-.key {
-  font-size: 10px;
-  color: var(--color-neutral-600);
-}
-.spacer {
-  flex: 1;
-}
-.save-state-wrap {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--color-neutral-500);
-  white-space: nowrap;
-}
-.save-state-wrap[data-state='error'] {
-  color: var(--color-danger);
-}
-.history {
-  display: flex;
-  gap: 4px;
 }
 </style>
