@@ -22,9 +22,9 @@ const letters = computed(() => {
 </script>
 
 <template>
-  <span class="word" :data-syllables="word.syllables.map((s) => s.text).join('|')">
+  <span class="word inline-flex items-stretch text-xl leading-[30px]" :data-syllables="word.syllables.map((s) => s.text).join('|')">
     <template v-for="(l, i) in letters" :key="i">
-      <span class="letter">{{ l.char }}</span>
+      <span>{{ l.char }}</span>
       <span
         v-if="i < letters.length - 1"
         class="gap"
@@ -37,12 +37,7 @@ const letters = computed(() => {
 </template>
 
 <style scoped>
-.word {
-  display: inline-flex;
-  align-items: stretch;
-  font-size: 20px;
-  line-height: 30px;
-}
+/* Between two letters: a split shows as a bar; hovering shows where a click splits or joins. */
 .gap {
   position: relative;
   width: 3px;
@@ -52,30 +47,30 @@ const letters = computed(() => {
 .gap::after {
   content: '';
   position: absolute;
-  top: 4px;
-  bottom: 4px;
+  top: 3px;
+  bottom: 3px;
   left: 50%;
   margin-left: -1px;
   width: 2px;
 }
 .gap:hover {
   width: 12px;
-  background: var(--color-accent-900);
+  background: color-mix(in srgb, var(--primary) 15%, transparent);
 }
 .gap:hover::after {
-  border-left: 2px dashed var(--color-neutral-400);
+  border-left: 2px dashed var(--muted-foreground);
 }
 .gap.split {
   width: 12px;
 }
 .gap.split::after {
-  background: var(--color-accent);
+  background: var(--primary);
 }
 .gap.split:hover {
-  background: color-mix(in srgb, var(--color-danger) 18%, transparent);
+  background: color-mix(in srgb, #f87171 18%, transparent);
 }
 .gap.split:hover::after {
   border: none;
-  background: var(--color-neutral-400);
+  background: var(--muted-foreground);
 }
 </style>
