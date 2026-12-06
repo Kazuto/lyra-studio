@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The Style tab's right panel: the background, what shows between lines, and the backing vocals.
 import { computed, ref, watch } from 'vue';
-import { PhArrowCounterClockwise, PhFilmStrip, PhImage } from '@phosphor-icons/vue';
+import { Clapperboard, Image, RotateCcw } from '@lucide/vue';
 import {
   DEFAULT_GENERATED,
   GENERATED_PATTERNS,
@@ -17,6 +17,10 @@ import { generatedColors } from '@lyra/render';
 import ColorSwatch from '../components/ColorSwatch.vue';
 import RangeField from '../components/RangeField.vue';
 import SegmentedControl from '../components/SegmentedControl.vue';
+import { Button } from '../components/ui/button';
+import { Label } from '../components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Switch } from '../components/ui/switch';
 import { useBackgroundStore } from '../stores/background';
 import { useProjectStore } from '../stores/project';
 import { useUiStore } from '../stores/ui';
@@ -157,7 +161,10 @@ function resetLightColors(): void {
   project.execute(setBackground({ ...b, generated: rest }));
 }
 
-const value = (e: Event) => (e.target as HTMLSelectElement).value;
+const SWITCH_ROW = 'flex items-center justify-between gap-2 text-xs';
+/** Swatches with their names; `.color-row .tabular` is the color's hex, read by tests. */
+const COLOR_ROW = 'color-row flex items-center gap-2 text-xs';
+const HINT = 'text-muted-foreground text-xs text-pretty';
 
 function setDim(pct: number): void {
   project.execute(setBackground({ ...doc.value.background, dim: pct / 100 }), {
@@ -167,13 +174,13 @@ function setDim(pct: number): void {
 </script>
 
 <template>
-  <section class="style-extras">
-    <section class="group">
-      <div class="kicker">Background</div>
+  <section class="style-extras flex min-h-0 flex-col gap-5 overflow-auto border-l p-3.5">
+    <section class="flex flex-col gap-3">
+      <div class="section-label">Background</div>
       <SegmentedControl
         v-model="backgroundKind"
         label="Background"
-        class="wide"
+        stretch
         :options="[
           { value: 'color', label: 'Color' },
           { value: 'image', label: 'Image' },
@@ -181,27 +188,29 @@ function setDim(pct: number): void {
           { value: 'generated', label: 'Generated' },
         ]"
       />
-      <div v-if="picked === 'color' || picked === 'generated'" class="color-row">
+      <div v-if="picked === 'color' || picked === 'generated'" :class="COLOR_ROW">
         <ColorSwatch
           :value="doc.background.color"
           label="Background color"
           @input="setBackgroundColor"
           @change="project.endGesture('background')"
         />
-        <span class="tabular">{{ doc.background.color }}</span>
+        <span class="tabular font-mono tabular-nums">{{ doc.background.color }}</span>
       </div>
       <template v-if="picked === 'generated' && generated">
-        <div class="field">
-          <label for="background-pattern">Pattern</label>
-          <select
-            id="background-pattern"
-            :value="generated.pattern"
-            @change="setGenerated({ pattern: value($event) as GeneratedPattern })"
+        <div class="flex flex-col gap-2">
+          <Label for="background-pattern">Pattern</Label>
+          <Select
+            :model-value="generated.pattern"
+            @update:model-value="(pattern) => setGenerated({ pattern: pattern as GeneratedPattern })"
           >
-            <option v-for="p in GENERATED_PATTERNS" :key="p" :value="p">{{ PATTERN_NAMES[p] }}</option>
-          </select>
+            <SelectTrigger id="background-pattern" class="w-full"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem v-for="p in GENERATED_PATTERNS" :key="p" :value="p">{{ PATTERN_NAMES[p] }}</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
-        <div class="color-row">
+        <div :class="COLOR_ROW">
           <ColorSwatch
             :value="lightColors![0]"
             label="First light color"
@@ -214,16 +223,18 @@ function setDim(pct: number): void {
             @input="(v) => setLightColor(1, v)"
             @change="project.endGesture('background-light')"
           />
-          <span>{{ generated.colors ? 'Light' : 'Light, in the singers’ colors' }}</span>
-          <button
+          <span class="flex-1">{{ generated.colors ? 'Light' : 'Light, in the singers’ colors' }}</span>
+          <Button
             v-if="generated.colors"
-            class="icon"
+            variant="ghost"
+            size="icon-sm"
+            class="text-muted-foreground"
             title="The singers’ colors"
             aria-label="Light in the singers’ colors"
             @click="resetLightColors"
           >
-            <PhArrowCounterClockwise />
-          </button>
+            <RotateCcw />
+          </Button>
         </div>
         <RangeField
           label="Speed"
@@ -235,40 +246,43 @@ function setDim(pct: number): void {
           @input="(pct) => setGenerated({ speed: pct / 100 }, 'background-speed')"
           @change="project.endGesture('background-speed')"
         />
-        <label class="switch">
+        <label :class="SWITCH_ROW">
           <span>Follow the singing</span>
-          <input
-            type="checkbox"
-            class="toggle"
-            :checked="generated.followSinging"
-            @change="setGenerated({ followSinging: !generated.followSinging })"
+          <Switch
+            :model-value="generated.followSinging"
+            @update:model-value="setGenerated({ followSinging: !generated.followSinging })"
           />
         </label>
       </template>
       <template v-else-if="picked === 'image' || picked === 'video'">
         <button
-          class="media-box"
+          type="button"
+          class="text-muted-foreground hover:bg-accent/50 focus-visible:ring-ring grid aspect-video w-full place-items-center overflow-hidden rounded-lg border border-dashed border-zinc-700 text-xs transition-colors outline-none focus-visible:ring-1"
           :title="media ? 'Choose another file' : undefined"
           @click="chooseMedia(picked)"
         >
           <template v-if="media && background.url">
-            <img v-if="picked === 'image'" :src="background.url" alt="" />
-            <video v-else :src="`${background.url}#t=0.5`" muted preload="metadata"></video>
+            <img v-if="picked === 'image'" class="size-full object-cover" :src="background.url" alt="" />
+            <video
+              v-else
+              class="size-full object-cover"
+              :src="`${background.url}#t=0.5`"
+              muted
+              preload="metadata"
+            ></video>
           </template>
-          <span v-else-if="media" class="placeholder">
-            {{ background.preparing ? 'Preparing video…' : 'Loading…' }}
-          </span>
-          <span v-else class="placeholder">
-            <PhImage v-if="picked === 'image'" />
-            <PhFilmStrip v-else />
+          <span v-else-if="media">{{ background.preparing ? 'Preparing video…' : 'Loading…' }}</span>
+          <span v-else class="flex flex-col items-center gap-1.5">
+            <Image v-if="picked === 'image'" class="size-[22px]" />
+            <Clapperboard v-else class="size-[22px]" />
             {{ picked === 'image' ? 'Choose an image…' : 'Choose a video…' }}
           </span>
         </button>
-        <div v-if="media" class="file">
-          <span class="name" :title="media.path">{{ media.path.split('/').pop() }}</span>
-          <span class="tabular">{{ mediaInfo }}</span>
+        <div v-if="media" class="text-muted-foreground flex justify-between gap-2 text-xs">
+          <span class="text-foreground truncate" :title="media.path">{{ media.path.split('/').pop() }}</span>
+          <span class="font-mono whitespace-nowrap tabular-nums">{{ mediaInfo }}</span>
         </div>
-        <p v-if="background.error" class="hint error">{{ background.error }}</p>
+        <p v-if="background.error" class="text-xs text-red-400">{{ background.error }}</p>
       </template>
       <RangeField
         v-if="media || generated"
@@ -281,7 +295,7 @@ function setDim(pct: number): void {
         @input="setDim"
         @change="project.endGesture('background-dim')"
       />
-      <p v-if="picked !== 'color'" class="hint">
+      <p v-if="picked !== 'color'" :class="HINT">
         {{
           picked === 'image'
             ? 'The image fills the frame; what doesn’t fit is cut off.'
@@ -294,24 +308,17 @@ function setDim(pct: number): void {
       </p>
     </section>
 
-    <section class="group">
-      <div class="kicker">Between lines</div>
-      <label class="switch">
+    <section class="flex flex-col gap-3">
+      <div class="section-label">Between lines</div>
+      <label :class="SWITCH_ROW">
         <span>Title card at the start</span>
-        <input
-          type="checkbox"
-          class="toggle"
-          :checked="style.titleCard"
-          @change="edit.set({ titleCard: !style.titleCard })"
-        />
+        <Switch :model-value="style.titleCard" @update:model-value="edit.set({ titleCard: !style.titleCard })" />
       </label>
-      <label class="switch">
+      <label :class="SWITCH_ROW">
         <span>Countdown dots</span>
-        <input
-          type="checkbox"
-          class="toggle"
-          :checked="style.countdown.enabled"
-          @change="edit.set({ countdown: { enabled: !style.countdown.enabled } })"
+        <Switch
+          :model-value="style.countdown.enabled"
+          @update:model-value="edit.set({ countdown: { enabled: !style.countdown.enabled } })"
         />
       </label>
       <RangeField
@@ -325,15 +332,15 @@ function setDim(pct: number): void {
         @input="(s) => edit.set({ countdown: { afterGapMs: s * 1000 } }, 'countdown')"
         @change="edit.end('countdown')"
       />
-      <p class="hint">
+      <p :class="HINT">
         The title card shows when the first line comes late enough; the dots count down to the first line and
         after long gaps.
       </p>
     </section>
 
-    <section class="group">
-      <div class="kicker">Backing vocals</div>
-      <div class="settings">
+    <section class="flex flex-col gap-3">
+      <div class="section-label">Backing vocals</div>
+      <div class="text-muted-foreground grid grid-cols-[56px_1fr] items-center justify-items-start gap-2 text-xs">
         <span>Position</span>
         <SegmentedControl
           v-model="backingPosition"
@@ -354,25 +361,21 @@ function setDim(pct: number): void {
         @input="(pct) => edit.set({ backing: { scale: pct / 100 } }, 'backing-size')"
         @change="edit.end('backing-size')"
       />
-      <label class="switch">
+      <label :class="SWITCH_ROW">
         <span>Italic</span>
-        <input
-          type="checkbox"
-          class="toggle"
-          :checked="style.backing.italic"
-          @change="edit.set({ backing: { italic: !style.backing.italic } })"
+        <Switch
+          :model-value="style.backing.italic"
+          @update:model-value="edit.set({ backing: { italic: !style.backing.italic } })"
         />
       </label>
-      <label class="switch">
+      <label :class="SWITCH_ROW">
         <span>Glow</span>
-        <input
-          type="checkbox"
-          class="toggle"
-          :checked="style.backing.glow"
-          @change="edit.set({ backing: { glow: !style.backing.glow } })"
+        <Switch
+          :model-value="style.backing.glow"
+          @update:model-value="edit.set({ backing: { glow: !style.backing.glow } })"
         />
       </label>
-      <div class="color-row">
+      <div :class="COLOR_ROW">
         <ColorSwatch
           :value="style.backing.colors.sungFill ?? style.colors.sungFill"
           label="Backing vocals sung fill"
@@ -382,7 +385,7 @@ function setDim(pct: number): void {
           "
           @change="edit.end('backing-colors')"
         />
-        <span>Sung</span>
+        <span class="mr-2.5">Sung</span>
         <ColorSwatch
           :value="style.backing.colors.unsungFill ?? style.colors.unsungFill"
           label="Backing vocals unsung fill"
@@ -394,7 +397,7 @@ function setDim(pct: number): void {
         />
         <span>Unsung</span>
       </div>
-      <p class="hint">
+      <p :class="HINT">
         {{
           backingLines > 0
             ? `${backingLines} backing ${backingLines === 1 ? 'line' : 'lines'}.`
@@ -404,92 +407,3 @@ function setDim(pct: number): void {
     </section>
   </section>
 </template>
-
-<style scoped>
-.style-extras {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  min-height: 0;
-  overflow: auto;
-  padding: 14px;
-  box-shadow: inset 1px 0 0 var(--color-divider);
-}
-.group {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.color-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--color-neutral-300);
-}
-.color-row span + .swatch {
-  margin-left: 10px;
-}
-.switch {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  color: var(--color-neutral-300);
-}
-.settings {
-  display: grid;
-  grid-template-columns: 56px 1fr;
-  gap: 8px;
-  align-items: center;
-  justify-items: start;
-  font-size: 12px;
-  color: var(--color-neutral-400);
-}
-.settings .seg {
-  color: var(--color-text);
-}
-.wide {
-  width: 100%;
-}
-.media-box {
-  aspect-ratio: 16 / 9;
-  width: 100%;
-  height: auto;
-  padding: 0;
-  overflow: hidden;
-  border: 1px dashed var(--color-neutral-700);
-  border-radius: 8px;
-}
-.media-box img,
-.media-box video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--color-neutral-400);
-}
-.placeholder svg {
-  font-size: 22px;
-}
-.file {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--color-neutral-400);
-}
-.file .name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--color-text);
-}
-</style>

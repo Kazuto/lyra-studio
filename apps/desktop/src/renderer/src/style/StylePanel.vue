@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The Style tab's left panel: the preset, the text, the singers and their colors, the wipe and the layout.
 import { computed, onMounted, ref } from 'vue';
-import { PhArrowCounterClockwise, PhPlus, PhTrash } from '@phosphor-icons/vue';
+import { Plus, RotateCcw, Trash2 } from '@lucide/vue';
 import {
   addSinger,
   BUILT_IN_PRESETS,
@@ -18,6 +18,20 @@ import { BUNDLED_FONTS, bundledFont, cssFamily, singerColors } from '@lyra/rende
 import ColorSwatch from '../components/ColorSwatch.vue';
 import RangeField from '../components/RangeField.vue';
 import SegmentedControl from '../components/SegmentedControl.vue';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
+import { Switch } from '../components/ui/switch';
 import { installedFontFamilies } from '../render/fonts';
 import { usePresetsStore } from '../stores/presets';
 import { useProjectStore } from '../stores/project';
@@ -126,76 +140,99 @@ function add(): void {
   project.execute(addSinger({ id: defaultIdGen(), name: `Singer ${n}` }));
 }
 
-const value = (e: Event) => (e.target as HTMLSelectElement).value;
+const SWITCH_ROW = 'flex items-center justify-between gap-2 text-xs';
+const ICON_BUTTON = 'text-muted-foreground';
 </script>
 
 <template>
-  <section class="style-panel">
-    <header>
-      <h2>Style</h2>
-      <span class="tag tag-neutral" data-testid="preset-tag">{{ presetTag }}</span>
-      <span class="spacer"></span>
-      <button class="link" @click="saveDialog?.open()">Save preset…</button>
+  <section class="flex min-h-0 flex-col gap-5 overflow-auto border-r p-3.5">
+    <header class="flex h-7 items-center gap-2">
+      <h2 class="text-[15px] font-semibold">Style</h2>
+      <Badge variant="secondary" class="tag" data-testid="preset-tag">{{ presetTag }}</Badge>
+      <span class="flex-1"></span>
+      <Button variant="ghost" size="xs" class="text-primary -mr-1.5" @click="saveDialog?.open()">Save preset…</Button>
     </header>
 
-    <div class="field">
-      <label for="style-preset">Preset</label>
-      <div class="row">
-        <select id="style-preset" :value="preset ? preset.id : ''" @change="presets.apply(value($event))">
-          <option v-if="!preset" value="" disabled>Custom</option>
-          <optgroup label="Built in">
-            <option v-for="p in BUILT_IN_PRESETS" :key="p.id" :value="p.id">{{ p.preset.name }}</option>
-          </optgroup>
-          <optgroup v-if="presets.own.length > 0" label="Yours">
-            <option v-for="p in presets.own" :key="p.id" :value="p.id">{{ p.preset.name }}</option>
-          </optgroup>
-        </select>
-        <button v-if="edited" class="icon" title="Back to the preset" @click="presets.apply(style.presetId)">
-          <PhArrowCounterClockwise />
-        </button>
-        <button
+    <div class="flex flex-col gap-2">
+      <Label for="style-preset">Preset</Label>
+      <div class="flex gap-1">
+        <Select :model-value="preset ? preset.id : ''" @update:model-value="(id) => presets.apply(String(id))">
+          <SelectTrigger id="style-preset" class="min-w-0 flex-1"><SelectValue placeholder="Custom" /></SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectLabel>Built in</SelectLabel>
+              <SelectItem v-for="p in BUILT_IN_PRESETS" :key="p.id" :value="p.id">{{ p.preset.name }}</SelectItem>
+            </SelectGroup>
+            <SelectGroup v-if="presets.own.length > 0">
+              <SelectLabel>Yours</SelectLabel>
+              <SelectItem v-for="p in presets.own" :key="p.id" :value="p.id">{{ p.preset.name }}</SelectItem>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        <Button
+          v-if="edited"
+          variant="ghost"
+          size="icon-lg"
+          :class="ICON_BUTTON"
+          aria-label="Back to the preset"
+          title="Back to the preset"
+          @click="presets.apply(style.presetId)"
+        >
+          <RotateCcw />
+        </Button>
+        <Button
           v-if="preset && !preset.builtIn"
-          class="icon"
+          variant="ghost"
+          size="icon-lg"
+          :class="ICON_BUTTON"
+          aria-label="Delete this preset"
           title="Delete this preset"
           @click="ui.run(() => presets.remove(style.presetId))"
         >
-          <PhTrash />
-        </button>
+          <Trash2 />
+        </Button>
       </div>
     </div>
 
-    <section class="group">
-      <div class="kicker">Text</div>
-      <div class="field">
-        <label for="style-font">Font</label>
-        <select id="style-font" :value="style.font.family" @change="setFamily(value($event))">
-          <optgroup label="Bundled">
-            <option
-              v-for="f in BUNDLED_FONTS"
-              :key="f.family"
-              :value="f.family"
-              :style="{ fontFamily: cssFamily(f.family) }"
-            >
-              {{ f.name }}
-            </option>
-          </optgroup>
-          <optgroup v-if="installed && installed.length > 0" label="Installed">
-            <option v-for="family in installed" :key="family" :value="family">{{ family }}</option>
-          </optgroup>
-          <option v-if="otherFont" :value="otherFont">
-            {{ otherFont }}{{ installed ? ' (not installed)' : '' }}
-          </option>
-        </select>
+    <section class="flex flex-col gap-3">
+      <div class="section-label">Text</div>
+      <div class="flex flex-col gap-2">
+        <Label for="style-font">Font</Label>
+        <Select :model-value="style.font.family" @update:model-value="(family) => setFamily(String(family))">
+          <SelectTrigger id="style-font" class="w-full"><SelectValue /></SelectTrigger>
+          <SelectContent class="max-h-80">
+            <SelectGroup>
+              <SelectLabel>Bundled</SelectLabel>
+              <SelectItem
+                v-for="f in BUNDLED_FONTS"
+                :key="f.family"
+                :value="f.family"
+                :style="{ fontFamily: cssFamily(f.family) }"
+              >
+                {{ f.name }}
+              </SelectItem>
+            </SelectGroup>
+            <SelectGroup v-if="installed && installed.length > 0">
+              <SelectLabel>Installed</SelectLabel>
+              <SelectItem v-for="family in installed" :key="family" :value="family">{{ family }}</SelectItem>
+            </SelectGroup>
+            <SelectItem v-if="otherFont" :value="otherFont">
+              {{ otherFont }}{{ installed ? ' (not installed)' : '' }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
       </div>
-      <div class="field">
-        <label for="style-weight">Weight</label>
-        <select
-          id="style-weight"
-          :value="style.font.weight"
-          @change="edit.set({ font: { weight: Number(value($event)) } })"
+      <div class="flex flex-col gap-2">
+        <Label for="style-weight">Weight</Label>
+        <Select
+          :model-value="style.font.weight"
+          @update:model-value="(weight) => edit.set({ font: { weight: Number(weight) } })"
         >
-          <option v-for="[w, name] in weights" :key="w" :value="w">{{ name }}</option>
-        </select>
+          <SelectTrigger id="style-weight" class="w-full"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="[w, name] in weights" :key="w" :value="w">{{ name }}</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
       <RangeField
         label="Size"
@@ -219,15 +256,15 @@ const value = (e: Event) => (e.target as HTMLSelectElement).value;
       />
     </section>
 
-    <section class="group">
-      <div class="kicker">Singers</div>
-      <div class="singers">
+    <section class="flex flex-col gap-3">
+      <div class="section-label">Singers</div>
+      <div class="grid grid-cols-[minmax(0,1fr)_repeat(4,24px)_auto] items-center gap-1.5 text-xs">
         <span></span>
-        <span class="col" style="grid-column: span 2">Sung</span>
-        <span class="col" style="grid-column: span 2">Unsung</span>
+        <span class="text-muted-foreground col-span-2 text-center text-[10px]">Sung</span>
+        <span class="text-muted-foreground col-span-2 text-center text-[10px]">Unsung</span>
         <span></span>
 
-        <span class="name muted">Default</span>
+        <span class="text-muted-foreground pl-2">Default</span>
         <ColorSwatch
           v-for="c in COLOR_KEYS"
           :key="c.key"
@@ -240,9 +277,9 @@ const value = (e: Event) => (e.target as HTMLSelectElement).value;
         <span></span>
 
         <template v-for="singer in doc.singers" :key="singer.id">
-          <input
-            class="name"
-            :value="singer.name"
+          <Input
+            class="h-7 px-2 text-xs"
+            :model-value="singer.name"
             :aria-label="`Name of ${singer.name}`"
             @change="rename(singer, $event.target as HTMLInputElement)"
           />
@@ -255,55 +292,55 @@ const value = (e: Event) => (e.target as HTMLSelectElement).value;
             @input="(v) => setSingerColor(singer, c.key, v)"
             @change="project.endGesture(`singer-${singer.id}`)"
           />
-          <span class="actions">
-            <button
-              class="icon"
-              :style="{ visibility: singer.colors ? 'visible' : 'hidden' }"
+          <span class="flex">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              :class="[ICON_BUTTON, singer.colors ? 'visible' : 'invisible']"
+              :aria-label="`Default colors for ${singer.name}`"
               :title="`Default colors for ${singer.name}`"
               @click="project.execute(setSingerColors(singer.id, undefined))"
             >
-              <PhArrowCounterClockwise />
-            </button>
-            <button
-              class="icon"
+              <RotateCcw />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              :class="ICON_BUTTON"
               :disabled="doc.singers.length === 1"
+              :aria-label="`Remove ${singer.name}`"
               :title="`Remove ${singer.name}; their lines go to ${doc.singers[0]!.id === singer.id ? doc.singers[1]?.name : doc.singers[0]!.name}`"
               @click="project.execute(removeSinger(singer.id))"
             >
-              <PhTrash />
-            </button>
+              <Trash2 />
+            </Button>
           </span>
         </template>
       </div>
-      <button class="ghost add" @click="add"><PhPlus />Add singer</button>
+      <Button variant="ghost" size="xs" class="-ml-2.5 self-start" @click="add"><Plus />Add singer</Button>
     </section>
 
-    <section class="group">
-      <div class="kicker">Wipe</div>
+    <section class="flex flex-col gap-3">
+      <div class="section-label">Wipe</div>
       <SegmentedControl
         v-model="wipe"
         label="Wipe"
-        class="wide"
+        stretch
         :options="[
           { value: 'syllable', label: 'Syllable' },
           { value: 'word', label: 'Word' },
           { value: 'line', label: 'Line' },
         ]"
       />
-      <label class="switch">
+      <label :class="SWITCH_ROW">
         <span>Soft wipe edge</span>
-        <input
-          type="checkbox"
-          class="toggle"
-          :checked="style.softEdge"
-          @change="edit.set({ softEdge: !style.softEdge })"
-        />
+        <Switch :model-value="style.softEdge" @update:model-value="edit.set({ softEdge: !style.softEdge })" />
       </label>
     </section>
 
-    <section class="group">
-      <div class="kicker">Layout</div>
-      <div class="settings">
+    <section class="flex flex-col gap-3">
+      <div class="section-label">Layout</div>
+      <div class="text-muted-foreground grid grid-cols-[76px_1fr] items-center justify-items-start gap-2 text-xs">
         <span>Lines</span>
         <SegmentedControl
           v-model="linesPerPage"
@@ -340,106 +377,12 @@ const value = (e: Event) => (e.target as HTMLSelectElement).value;
         @input="(spacing) => edit.set({ lineSpacing: spacing }, 'line-spacing')"
         @change="edit.end('line-spacing')"
       />
-      <label class="switch">
+      <label :class="SWITCH_ROW">
         <span>Singer names above lines</span>
-        <input
-          type="checkbox"
-          class="toggle"
-          :checked="style.singerNames"
-          @change="edit.set({ singerNames: !style.singerNames })"
-        />
+        <Switch :model-value="style.singerNames" @update:model-value="edit.set({ singerNames: !style.singerNames })" />
       </label>
     </section>
 
     <SavePresetDialog ref="saveDialog" />
   </section>
 </template>
-
-<style scoped>
-.style-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  min-height: 0;
-  overflow: auto;
-  padding: 14px;
-  box-shadow: inset -1px 0 0 var(--color-divider);
-}
-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 28px;
-}
-h2 {
-  font-size: 15px;
-}
-.spacer {
-  flex: 1;
-}
-.row {
-  display: flex;
-  gap: 4px;
-}
-.row select {
-  flex: 1;
-  min-width: 0;
-}
-.group {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.singers {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(4, 22px) auto;
-  gap: 6px;
-  align-items: center;
-  font-size: 12px;
-}
-.col {
-  font-size: 10px;
-  text-align: center;
-  color: var(--color-neutral-500);
-}
-.name.muted {
-  padding-left: 7px;
-}
-input.name {
-  min-height: 26px;
-  padding: 2px 6px;
-  font-size: 12px;
-}
-.actions {
-  display: flex;
-}
-.actions button.icon {
-  width: 24px;
-  height: 24px;
-}
-.add {
-  align-self: flex-start;
-}
-.wide {
-  width: 100%;
-}
-.switch {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  color: var(--color-neutral-300);
-}
-.settings {
-  display: grid;
-  grid-template-columns: 76px 1fr;
-  gap: 8px;
-  align-items: center;
-  justify-items: start;
-  font-size: 12px;
-  color: var(--color-neutral-400);
-}
-.settings .seg {
-  color: var(--color-text);
-}
-</style>

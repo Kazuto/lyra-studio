@@ -2,7 +2,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { execFileSync } from 'node:child_process';
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ffmpegBin, launch, retimeAndReopen, setSlider, setupProject, stubDialogs, tempDir } from './app';
+import { choose, ffmpegBin, launch, retimeAndReopen, setSlider, setupProject, stubDialogs, tempDir } from './app';
 
 const WIDTH = 1280;
 const HEIGHT = 720;
@@ -157,8 +157,8 @@ test('a generated background moves with the song and lights up as it is sung, in
 
   await page.keyboard.press('2');
   await page.getByRole('radio', { name: 'Generated' }).check();
-  await expect(page.getByLabel('Pattern')).toHaveValue('aurora');
-  await page.getByLabel('Pattern').selectOption({ label: 'Waves' });
+  await expect(page.getByLabel('Pattern')).toHaveText('Aurora');
+  await choose(page, page.getByLabel('Pattern'), 'Waves');
   await expect(page.getByTestId('preview-generated')).toBeVisible();
   await expect(page.getByText('Light, in the singers’ colors')).toBeVisible();
 
