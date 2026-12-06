@@ -7,8 +7,9 @@ import { basename, dirname, extname, join } from 'node:path';
 import { parseProjectJson, type Background } from '@lyra/core';
 import { AUDIO_SAMPLE_RATE } from '../../shared/audio-format';
 import {
-  EXPORT_FPS,
   EXPORT_RESOLUTIONS,
+  exportEncoding,
+  parseExportOptions,
   type ExportJob,
   type ExportOptions,
   type ExportOutcome,
@@ -78,16 +79,11 @@ export function registerExportIpc(): void {
 }
 
 function parseOptions(value: unknown): ExportOptions {
-  const o = (value ?? {}) as Record<string, unknown>;
-  const { resolution, fps, audio } = o;
+  const options = parseExportOptions(value ?? {});
 
-  if (typeof resolution !== 'string' || !Object.hasOwn(EXPORT_RESOLUTIONS, resolution)) throw new TypeError('invalid resolution');
+  if (!options) throw new TypeError('invalid export settings');
 
-  if (!EXPORT_FPS.includes(fps as never)) throw new TypeError('invalid frame rate');
-
-  if (audio !== 'original' && audio !== 'instrumental') throw new TypeError('invalid audio choice');
-
-  return { resolution: resolution as ExportOptions['resolution'], fps: fps as ExportOptions['fps'], audio };
+  return options;
 }
 
 async function startExport(
@@ -142,6 +138,7 @@ async function startExport(
       background: exportBackground(project.background, folder),
       audioPath: resolveInProject(folder, media.path),
       outPath: partialPath,
+      encoding: exportEncoding(options),
     }),
   };
 

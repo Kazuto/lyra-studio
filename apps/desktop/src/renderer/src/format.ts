@@ -19,6 +19,15 @@ export function formatTenths(ms: number): string {
   return `${formatDuration(Math.floor(tenths / 10) * 1000)}.${tenths % 10}`;
 }
 
+/** A file size the way a file manager says it: "820 KB", "48 MB", "1.2 GB" (decimal units). */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1e6) return `${Math.max(1, Math.round(bytes / 1e3))} KB`;
+
+  if (bytes < 1e9) return `${Math.round(bytes / 1e6)} MB`;
+
+  return `${(bytes / 1e9).toFixed(1)} GB`;
+}
+
 /** When something was last edited, the way a file list says it: "2 h ago", "Yesterday", "Nov 28". */
 export function formatEdited(ms: number, now = Date.now()): string {
   const minutes = Math.floor((now - ms) / 60_000);

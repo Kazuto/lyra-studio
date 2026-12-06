@@ -1,10 +1,14 @@
-// Per-machine preferences (not per project): tap calibration, the time-stretch engine, where automatic timing runs.
+// Per-machine preferences (not per project): tap calibration, the time-stretch engine, where automatic timing
+// runs, the video settings used last.
 import { app } from 'electron';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { parseVideoSettings } from '../shared/export-job';
 import { DEFAULT_SETTINGS, type AppSettings } from '../shared/ipc-contract';
 
 let cached: AppSettings | null = null;
+/** Writes one after another, so quick updates don't race on the temp file. */
+let writing: Promise<unknown> = Promise.resolve();
 
 function settingsFile(): string {
   return join(app.getPath('userData'), 'settings.json');
@@ -25,10 +29,14 @@ export async function getSettings(): Promise<AppSettings> {
 export async function updateSettings(patch: unknown): Promise<AppSettings> {
   const next = sanitize(patch, await getSettings());
   const tmp = `${settingsFile()}.tmp`;
+  const write = writing.then(async () => {
+    await writeFile(tmp, `${JSON.stringify(next, null, 2)}\n`);
+    await rename(tmp, settingsFile());
+  });
 
-  await writeFile(tmp, `${JSON.stringify(next, null, 2)}\n`);
-  await rename(tmp, settingsFile());
   cached = next;
+  writing = write.catch(() => undefined);
+  await write;
 
   return next;
 }
@@ -47,5 +55,6 @@ export function sanitize(input: unknown, base: AppSettings): AppSettings {
         : base.calibrationMs,
     stretchEngine: stretchEngine === 'finer' || stretchEngine === 'faster' ? stretchEngine : base.stretchEngine,
     mlProvider: mlProvider === 'auto' || mlProvider === 'cpu' ? mlProvider : base.mlProvider,
+    export: parseVideoSettings(o['export']) ?? base.export,
   };
 }

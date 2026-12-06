@@ -1,7 +1,7 @@
 // The typed API the preload exposes to the renderer as `window.lyra`, and the channels behind it.
 import type { ImageRef, MediaRef, NamedPreset, Preset, RzlrcReport, VideoRef } from '@lyra/core';
 import type { SegmentResult } from '@lyra/ml';
-import type { ExportOptions, ExportProgress, ExportResult } from './export-job';
+import { DEFAULT_VIDEO_SETTINGS, type ExportOptions, type ExportProgress, type ExportResult, type VideoSettings } from './export-job';
 import type { AlignSegmentRequest, MlProgressPhase } from './ml-protocol';
 
 export const IPC = {
@@ -97,9 +97,16 @@ export interface AppSettings {
   stretchEngine: 'finer' | 'faster';
   /** Automatic timing on the GPU when it works ('auto'), or always on the CPU. */
   mlProvider: 'auto' | 'cpu';
+  /** The video settings used last. */
+  export: VideoSettings;
 }
 
-export const DEFAULT_SETTINGS: AppSettings = { calibrationMs: 0, stretchEngine: 'finer', mlProvider: 'auto' };
+export const DEFAULT_SETTINGS: AppSettings = {
+  calibrationMs: 0,
+  stretchEngine: 'finer',
+  mlProvider: 'auto',
+  export: DEFAULT_VIDEO_SETTINGS,
+};
 
 /** An alignment model of the registry, and whether it is downloaded. */
 export interface ModelState {

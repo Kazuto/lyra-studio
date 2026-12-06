@@ -3,9 +3,10 @@
 import { computed, ref } from 'vue';
 import { PhExport, PhFileArrowUp } from '@phosphor-icons/vue';
 import { serializeProject } from '@lyra/core';
-import { EXPORT_FPS, EXPORT_RESOLUTIONS, type ExportResolution } from '../../../shared/export-job';
+import { EXPORT_RESOLUTIONS, maxExportBytes } from '../../../shared/export-job';
+import ExportSettings from '../components/ExportSettings.vue';
 import SegmentedControl from '../components/SegmentedControl.vue';
-import { formatDuration } from '../format';
+import { formatBytes, formatDuration } from '../format';
 import { useExportStore } from '../stores/export';
 import { useProjectStore } from '../stores/project';
 import { useUiStore } from '../stores/ui';
@@ -13,14 +14,14 @@ import { useUiStore } from '../stores/ui';
 const project = useProjectStore();
 const exporter = useExportStore();
 const ui = useUiStore();
-const RESOLUTIONS = (Object.keys(EXPORT_RESOLUTIONS) as ExportResolution[]).map((r) => ({ value: r, label: r }));
-const FPS = EXPORT_FPS.map((fps) => ({ value: fps, label: String(fps) }));
 const audioOptions = computed(() => [
   { value: 'instrumental' as const, label: 'Instrumental', disabled: !exporter.hasInstrumental },
   { value: 'original' as const, label: 'Full song' },
 ]);
-const size = computed(() => EXPORT_RESOLUTIONS[exporter.options.resolution]);
+const size = computed(() => EXPORT_RESOLUTIONS[exporter.settings.resolution]);
 const song = computed(() => project.doc?.audio.original ?? null);
+/** The track under the video: its length is the video's. */
+const track = computed(() => (exporter.audio === 'instrumental' ? project.doc?.audio.instrumental : song.value) ?? null);
 /** Lines an .rzlrc can hold: every syllable timed. */
 const timedLines = computed(
   () => project.doc?.lines.filter((l) => l.words.every((w) => w.syllables.every((s) => s.start !== null && s.end !== null))).length ?? 0,
@@ -42,20 +43,22 @@ async function exportRzlrc(): Promise<void> {
       <span class="tag tag-accent">MP4 · H.264</span>
     </header>
     <div class="settings">
-      <span>Resolution</span>
-      <SegmentedControl v-model="exporter.options.resolution" label="Resolution" :options="RESOLUTIONS" :disabled="exporter.running" />
-      <span>Frame rate</span>
-      <SegmentedControl v-model="exporter.options.fps" label="Frame rate" :options="FPS" :disabled="exporter.running" />
+      <ExportSettings :disabled="exporter.running" />
       <span>Audio</span>
-      <SegmentedControl v-model="exporter.options.audio" label="Audio" :options="audioOptions" :disabled="exporter.running" />
+      <SegmentedControl v-model="exporter.audio" label="Audio" :options="audioOptions" :disabled="exporter.running" />
     </div>
     <p v-if="!exporter.hasInstrumental" class="hint">
       Add an instrumental under Audio files to put the music without the vocals under the video.
     </p>
     <span class="spacer"></span>
     <div class="summary">
-      <span>Length {{ song ? formatDuration(song.durationMs) : '–' }}</span>
-      <span>{{ size.width }}×{{ size.height }} · {{ exporter.options.fps }} fps</span>
+      <span>Length {{ track ? formatDuration(track.durationMs) : '–' }}</span>
+      <span>{{ size.width }}×{{ size.height }} · {{ exporter.settings.fps }} fps</span>
+      <span v-if="track" data-testid="export-size">At most {{ formatBytes(maxExportBytes(exporter.settings, track.durationMs)) }}</span>
+      <span class="hint">
+        The limit. Lyrics on a color or a generated background usually come out far smaller; a busy video background gets
+        close.
+      </span>
     </div>
     <button class="primary" :disabled="exporter.running || !song" @click="exporter.start()"><PhExport />Export…</button>
     <div class="rzlrc">
@@ -99,7 +102,7 @@ h2 {
   font-size: 12px;
   color: var(--color-neutral-400);
 }
-.settings .seg {
+.settings :deep(.seg) {
   color: var(--color-text);
 }
 .spacer {
@@ -113,11 +116,21 @@ h2 {
   box-shadow: inset 0 1px 0 var(--color-divider);
 }
 .summary {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
   padding-top: 10px;
   font-size: 12px;
   color: var(--color-neutral-500);
   box-shadow: inset 0 1px 0 var(--color-divider);
+}
+.summary > :nth-child(2) {
+  text-align: right;
+}
+.summary > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+[data-testid='export-size'] {
+  color: var(--color-text);
 }
 </style>

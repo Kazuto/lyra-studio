@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { exportEncoding } from '../../shared/export-job';
 import { buildExportArgs, frameCount, type ExportArgsInput } from './ffmpeg-args';
 
 describe('buildExportArgs', () => {
@@ -10,6 +11,7 @@ describe('buildExportArgs', () => {
     background: { kind: 'color', color: '#101018' },
     audioPath: '/p/media/song.mp3',
     outPath: '/out/song.mp4.partial',
+    encoding: exportEncoding({ resolution: '1080p', fps: 30, quality: 'standard' }),
   };
   const args = buildExportArgs(input);
   const after = (flag: string, from = 0) => args[args.indexOf(flag, from) + 1];
@@ -30,9 +32,11 @@ describe('buildExportArgs', () => {
     );
   });
 
-  test('H.264 CRF 18, AAC 192k, faststart, explicit mp4 (the .partial name has no usable extension)', () => {
+  test('H.264 at a quality capped at a bitrate, AAC, faststart, explicit mp4 (the .partial name has no usable extension)', () => {
     expect(after('-c:v')).toBe('libx264');
     expect(after('-crf')).toBe('18');
+    expect(after('-maxrate')).toBe('8000k');
+    expect(after('-bufsize')).toBe('16000k');
     expect(after('-b:a')).toBe('192k');
     expect(after('-movflags')).toBe('+faststart');
     expect(args.slice(-3)).toEqual(['-f', 'mp4', '/out/song.mp4.partial']);
