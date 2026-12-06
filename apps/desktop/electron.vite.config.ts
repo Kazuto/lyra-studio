@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'electron-vite';
 import vue from '@vitejs/plugin-vue';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   // `dependencies` (onnxruntime-node, a native module) stay external; everything else is bundled.
@@ -25,7 +26,7 @@ export default defineConfig({
         input: { index: resolve('src/renderer/index.html'), export: resolve('src/renderer/export.html') },
       },
     },
-    plugins: [vue()],
+    plugins: [vue(), tailwindcss()],
     // The AudioWorklet is loaded with addModule(), which takes ES modules.
     worker: { format: 'es' },
   },

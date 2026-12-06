@@ -1,4 +1,4 @@
-import { _electron as electron, expect, type ElectronApplication, type Page } from '@playwright/test';
+import { _electron as electron, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -82,6 +82,32 @@ export async function stubDialogs(
 /** Where each stubbed dialog would have opened, in order (`defaultPath`). */
 export function dialogDefaults(app: ElectronApplication): Promise<(string | undefined)[]> {
   return app.evaluate(() => (globalThis as { dialogDefaults?: (string | undefined)[] }).dialogDefaults ?? []);
+}
+
+/** Picks the option `name` of a select (its list opens in a portal, outside the trigger). */
+export async function choose(page: Page, trigger: Locator, name: string | RegExp): Promise<void> {
+  await trigger.click();
+  await page.getByRole('option', { name, exact: typeof name === 'string' }).click();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+}
+
+/**
+ * Sets a slider to `value` with one click on its track, as a hand would (one gesture, one undo step).
+ * Where a pixel spans more than one step the click lands on a whole pixel, so arrow keys (the click
+ * focused the thumb) take it the last steps.
+ */
+export async function setSlider(thumb: Locator, value: number): Promise<void> {
+  const min = Number(await thumb.getAttribute('aria-valuemin'));
+  const max = Number(await thumb.getAttribute('aria-valuemax'));
+  const box = (await thumb.locator('xpath=ancestor::*[@data-slot="slider"][1]').boundingBox())!;
+  const now = async () => Number(await thumb.getAttribute('aria-valuenow'));
+
+  await thumb.page().mouse.click(box.x + ((value - min) / (max - min)) * box.width, box.y + box.height / 2);
+
+  for (let i = 0; i < 10 && (await now()) !== value; i++)
+    await thumb.press((await now()) < value ? 'ArrowRight' : 'ArrowLeft');
+
+  await expect(thumb).toHaveAttribute('aria-valuenow', String(value));
 }
 
 export function tempDir(): Promise<string> {

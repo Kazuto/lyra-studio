@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // A labelled slider showing its value. `input` fires while it moves and `change` once it is let go,
 // so a drag can be one undo step.
-import { computed } from 'vue';
+import { Slider } from './ui/slider';
 
-const props = defineProps<{
+defineProps<{
   label: string;
   value: number;
   min: number;
@@ -12,41 +12,28 @@ const props = defineProps<{
   text: string;
 }>();
 const emit = defineEmits<{ input: [value: number]; change: [] }>();
-const fill = computed(() => `${((props.value - props.min) / (props.max - props.min)) * 100}%`);
+
+function move(values: number[] | undefined) {
+  const value = values?.[0];
+
+  if (value !== undefined) emit('input', value);
+}
 </script>
 
 <template>
-  <label class="range-field">
-    <span class="head">
-      <span>{{ label }}</span>
-      <span class="value tabular">{{ text }}</span>
-    </span>
-    <input
-      type="range"
+  <div class="flex flex-col gap-2">
+    <div class="flex justify-between text-xs">
+      <span class="text-muted-foreground">{{ label }}</span>
+      <span class="font-mono tabular-nums">{{ text }}</span>
+    </div>
+    <Slider
+      :model-value="[value]"
       :min="min"
       :max="max"
       :step="step"
-      :value="value"
-      :style="{ '--fill': fill }"
-      @input="emit('input', Number(($event.target as HTMLInputElement).value))"
-      @change="emit('change')"
+      :thumb-label="label"
+      @update:model-value="move"
+      @value-commit="emit('change')"
     />
-  </label>
+  </div>
 </template>
-
-<style scoped>
-.range-field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.head {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  color: var(--color-neutral-400);
-}
-.value {
-  color: var(--color-text);
-}
-</style>

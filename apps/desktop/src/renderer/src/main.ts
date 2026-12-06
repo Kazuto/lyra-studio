@@ -1,6 +1,7 @@
 import { createApp } from 'vue';
 import { createPinia } from 'pinia';
-import '@fontsource-variable/inter';
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
 import App from './App.vue';
 import './styles.css';
 import { useAutoTimingStore } from './stores/autoTiming';

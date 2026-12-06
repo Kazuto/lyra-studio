@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { launch, retimeAndReopen, setupProject, tempDir } from './app';
+import { launch, retimeAndReopen, setSlider, setupProject, tempDir } from './app';
 
 const LYRICS = '[Mira]\nHello world\n[Theo]\nsing along with me';
 
@@ -58,7 +58,7 @@ test('presets, singer colors and own presets on the Style tab', async () => {
   // A changed style saved as an own preset, applied again after another one.
   await page.getByRole('radio', { name: 'Word' }).check();
   await expect(tag).toHaveText('Preset · Neon · edited');
-  await page.getByLabel('Line spacing').fill('1.2');
+  await setSlider(page.getByLabel('Line spacing'), 1.2);
   await expect(page.getByText('120 %')).toBeVisible();
   await page.getByRole('button', { name: 'Save preset…' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Mira Night');

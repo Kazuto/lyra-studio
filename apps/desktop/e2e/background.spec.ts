@@ -2,7 +2,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { execFileSync } from 'node:child_process';
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ffmpegBin, launch, retimeAndReopen, setupProject, stubDialogs, tempDir } from './app';
+import { ffmpegBin, launch, retimeAndReopen, setSlider, setupProject, stubDialogs, tempDir } from './app';
 
 const WIDTH = 1280;
 const HEIGHT = 720;
@@ -61,7 +61,7 @@ test('an image background fills the video, cropped and dimmed', async () => {
   await page.getByRole('button', { name: 'Choose an image…' }).click();
   await expect(page.getByTestId('preview-background')).toHaveJSProperty('naturalWidth', 400);
   await expect(page.getByText('400 × 300')).toBeVisible();
-  await page.getByLabel('Dim').fill('50');
+  await setSlider(page.getByLabel('Dim'), 50);
 
   // Switching to a color and back keeps the image, and undo goes back step by step.
   await page.getByRole('radio', { name: 'Color' }).check();
@@ -72,7 +72,7 @@ test('an image background fills the video, cropped and dimmed', async () => {
   await expect(page.getByRole('radio', { name: 'Color' })).toBeChecked();
   await page.keyboard.press('Control+z');
   await expect(page.getByRole('radio', { name: 'Image' })).toBeChecked();
-  await expect(page.getByLabel('Dim')).toHaveValue('50');
+  await expect(page.getByLabel('Dim')).toHaveAttribute('aria-valuenow', '50');
 
   const out = join(dir, 'out.mp4');
 

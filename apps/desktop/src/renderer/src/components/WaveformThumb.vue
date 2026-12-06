@@ -13,22 +13,17 @@ const path = computed(() =>
 </script>
 
 <template>
-  <svg class="waveform" :viewBox="`0 0 ${levels.length} 32`" preserveAspectRatio="none" aria-hidden="true">
-    <path :d="path" />
+  <svg
+    class="waveform block h-[26px] w-full"
+    :viewBox="`0 0 ${levels.length} 32`"
+    preserveAspectRatio="none"
+    aria-hidden="true"
+  >
+    <!-- Whole pixels, so the bars stay apart instead of blurring into one shape. -->
+    <path
+      :d="path"
+      class="stroke-zinc-500 [shape-rendering:crispEdges] [vector-effect:non-scaling-stroke]"
+      stroke-width="1"
+    />
   </svg>
 </template>
-
-<style scoped>
-.waveform {
-  display: block;
-  width: 100%;
-  height: 26px;
-}
-path {
-  stroke: var(--color-neutral-500);
-  stroke-width: 1px;
-  /* Whole pixels, so the bars stay apart instead of blurring into one shape. */
-  shape-rendering: crispEdges;
-  vector-effect: non-scaling-stroke;
-}
-</style>

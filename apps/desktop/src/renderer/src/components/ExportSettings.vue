@@ -44,12 +44,7 @@ const CODEC_HINTS: Record<ExportCodec, string> = {
   <SegmentedControl v-model="exporter.settings.quality" label="Quality" :options="QUALITIES" />
   <span>Codec</span>
   <SegmentedControl v-model="exporter.settings.codec" label="Codec" :options="CODECS" />
-  <p class="hint codec-hint" data-testid="codec-hint">{{ CODEC_HINTS[exporter.settings.codec] }}</p>
+  <p class="text-muted-foreground col-span-full text-xs text-pretty" data-testid="codec-hint">
+    {{ CODEC_HINTS[exporter.settings.codec] }}
+  </p>
 </template>
-
-<style scoped>
-.codec-hint {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-</style>
