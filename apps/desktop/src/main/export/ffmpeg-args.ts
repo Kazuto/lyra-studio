@@ -1,3 +1,5 @@
+import type { ExportEncoding } from '../../shared/export-job';
+
 /** What the lyrics are drawn over: a color (#rrggbb), or a picture or video file, dimmed by `dim` (0–1). */
 export type ExportBackground =
   | { kind: 'color'; color: string }
@@ -11,7 +13,7 @@ export interface ExportArgsInput {
   background: ExportBackground;
   audioPath: string;
   outPath: string;
-  crf?: number;
+  encoding: ExportEncoding;
 }
 
 /**
@@ -20,10 +22,26 @@ export interface ExportArgsInput {
  * and a video loops. The overlay is blended in RGB (overlay=format=gbrp) and converted to YUV once,
  * with BT.709 coefficients; ffmpeg's defaults would convert with BT.601 and shift colors. The tags
  * are set on the frames (setparams): ffmpeg 7+ takes them from there and ignores -color_primaries etc.
+ * The encoder (x264, x265 or SVT-AV1) aims at a constant quality (crf) and never goes above maxrate,
+ * so the file has a known limit.
  */
+/**
+ * What one encoder needs besides the common options. x265 logs past ffmpeg's -loglevel, and Apple's
+ * players only take H.265 tagged hvc1 (ffmpeg's default is hev1). SVT-AV1 otherwise goes over
+ * maxrate by up to half on a background it can't compress, and smooths away the detail of flat and
+ * dark areas, as in a dimmed video: it is tuned for the eye (tune=0) and gives those areas more bits
+ * (variance boost, luminance bias).
+ */
+const ENCODER_ARGS: Record<ExportEncoding['encoder'], string[]> = {
+  libx264: [],
+  libx265: ['-x265-params', 'log-level=error', '-tag:v', 'hvc1'],
+  libsvtav1: ['-svtav1-params', 'mbr-overshoot-pct=0:tune=0:enable-variance-boost=1:luminance-qp-bias=50'],
+};
+
 export function buildExportArgs(o: ExportArgsInput): string[] {
   const size = `${o.width}x${o.height}`;
   const seconds = (o.frames / o.fps).toFixed(6);
+  const { encoder, preset, crf, maxrateKbps, bufsizeKbps, audioKbps } = o.encoding;
 
   return [
     '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
@@ -34,8 +52,10 @@ export function buildExportArgs(o: ExportArgsInput): string[] {
     `${backgroundFilter(o)}overlay=format=gbrp:eof_action=pass,scale=out_color_matrix=bt709:out_range=tv,` +
       'format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[v]',
     '-map', '[v]', '-map', '2:a:0',
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', String(o.crf ?? 18),
-    '-c:a', 'aac', '-b:a', '192k',
+    '-c:v', encoder, '-preset', preset, '-crf', String(crf),
+    '-maxrate', `${maxrateKbps}k`, '-bufsize', `${bufsizeKbps}k`,
+    ...ENCODER_ARGS[encoder],
+    '-c:a', 'aac', '-b:a', `${audioKbps}k`,
     '-t', seconds,
     '-movflags', '+faststart',
     '-f', 'mp4', o.outPath,

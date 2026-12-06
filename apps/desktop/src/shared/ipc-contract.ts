@@ -1,8 +1,9 @@
 // The typed API the preload exposes to the renderer as `window.lyra`, and the channels behind it.
 import type { ImageRef, MediaRef, NamedPreset, Preset, RzlrcReport, VideoRef } from '@lyra/core';
 import type { SegmentResult } from '@lyra/ml';
-import type { ExportOptions, ExportProgress, ExportResult } from './export-job';
+import { DEFAULT_VIDEO_SETTINGS, type ExportOptions, type VideoSettings } from './export-job';
 import type { AlignSegmentRequest, MlProgressPhase } from './ml-protocol';
+import type { QueueAddProjectsResult, QueueProgress, QueueState } from './render-queue';
 
 export const IPC = {
   projectCreate: 'lyra:project:create',
@@ -40,10 +41,23 @@ export const IPC = {
   presetsRemove: 'lyra:presets:remove',
   beforeClose: 'lyra:window:before-close',
   readyToClose: 'lyra:window:ready-to-close',
-  exportStart: 'lyra:export:start',
-  exportCancel: 'lyra:export:cancel',
   exportRzlrc: 'lyra:export:rzlrc',
-  /** main → editor, and export window → main. */
+  queueState: 'lyra:queue:state',
+  queueAdd: 'lyra:queue:add',
+  queueAddProjects: 'lyra:queue:add-projects',
+  queueRemove: 'lyra:queue:remove',
+  queueMove: 'lyra:queue:move',
+  queueRetry: 'lyra:queue:retry',
+  queueCancel: 'lyra:queue:cancel',
+  queueStart: 'lyra:queue:start',
+  queuePause: 'lyra:queue:pause',
+  queueClearFinished: 'lyra:queue:clear-finished',
+  queueReveal: 'lyra:queue:reveal',
+  /** main → every editor. */
+  queueChanged: 'lyra:queue:changed',
+  /** main → every editor. */
+  queueProgress: 'lyra:queue:progress',
+  /** Export window → main. */
   exportProgress: 'lyra:export:progress',
   // Between main and the export window only.
   exportJob: 'lyra:export:job',
@@ -97,9 +111,16 @@ export interface AppSettings {
   stretchEngine: 'finer' | 'faster';
   /** Automatic timing on the GPU when it works ('auto'), or always on the CPU. */
   mlProvider: 'auto' | 'cpu';
+  /** The video settings used last. */
+  export: VideoSettings;
 }
 
-export const DEFAULT_SETTINGS: AppSettings = { calibrationMs: 0, stretchEngine: 'finer', mlProvider: 'auto' };
+export const DEFAULT_SETTINGS: AppSettings = {
+  calibrationMs: 0,
+  stretchEngine: 'finer',
+  mlProvider: 'auto',
+  export: DEFAULT_VIDEO_SETTINGS,
+};
 
 /** An alignment model of the registry, and whether it is downloaded. */
 export interface ModelState {
@@ -267,18 +288,45 @@ export interface LyraApi {
   };
   readonly export: {
     /**
-     * Asks where to save, then renders `projectJson` (the current, saved document) to MP4. Resolves
-     * when the export finished, failed or was cancelled; cancelled also when the save dialog was.
-     */
-    start(options: ExportOptions, projectJson: string): Promise<ExportResult>;
-    cancel(): Promise<void>;
-    /** Sets the progress listener, replacing the previous one. */
-    onProgress(listener: (progress: ExportProgress) => void): void;
-    /**
      * Asks where to save, then writes the timed lines of `projectJson` as YouTube Movie Maker lyrics
      * (.rzlrc). Lines that aren't fully timed are left out and counted.
      */
     rzlrc(projectJson: string): Promise<RzlrcExportResult>;
+  };
+  /**
+   * Videos rendered one after another in the background, from the project as last saved when its
+   * turn comes. The list outlives a restart; it comes back paused.
+   */
+  readonly queue: {
+    state(): Promise<QueueState>;
+    /**
+     * Asks where to save, then queues the window's project. False when the dialog was cancelled. It
+     * renders at once unless another render runs or the queue is paused.
+     */
+    add(options: ExportOptions): Promise<boolean>;
+    /**
+     * Asks for project folders, then for a folder to save their videos to, and queues them, each with
+     * its instrumental if it has one. Null when a dialog was cancelled.
+     */
+    addProjects(settings: VideoSettings): Promise<QueueAddProjectsResult | null>;
+    /** Not while it renders: cancel it first. */
+    remove(id: string): Promise<void>;
+    /** Moves a waiting render up (-1) or down (1) among the waiting ones. */
+    move(id: string, delta: -1 | 1): Promise<void>;
+    /** A failed or cancelled render waits again. */
+    retry(id: string): Promise<void>;
+    cancel(id: string): Promise<void>;
+    start(): Promise<void>;
+    /** The running render finishes; the next waits for start(). */
+    pause(): Promise<void>;
+    /** Removes the finished, failed and cancelled renders from the list. */
+    clearFinished(): Promise<void>;
+    /** Shows a finished video in the file manager. */
+    reveal(id: string): Promise<void>;
+    /** Sets the listener for every change, replacing the previous one. */
+    onChanged(listener: (state: QueueState) => void): void;
+    /** Sets the progress listener, replacing the previous one. */
+    onProgress(listener: (progress: QueueProgress) => void): void;
   };
   /** True when launched by the e2e tests (LYRA_TEST=1). */
   readonly testMode: boolean;

@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { formatDuration, formatEdited, formatTenths } from './format';
+import { formatBytes, formatDuration, formatEdited, formatTenths } from './format';
 
 describe('formatDuration', () => {
   it('formats minutes and seconds, optionally with milliseconds', () => {
     expect(formatDuration(192_480)).toBe('3:12');
     expect(formatDuration(45_300, true)).toBe('0:45.300');
+  });
+});
+
+describe('formatBytes', () => {
+  it('uses KB, MB or GB, rounded', () => {
+    expect(formatBytes(1200)).toBe('1 KB');
+    expect(formatBytes(48_400_000)).toBe('48 MB');
+    expect(formatBytes(248_217_600)).toBe('248 MB');
+    expect(formatBytes(1_234_000_000)).toBe('1.2 GB');
   });
 });
 

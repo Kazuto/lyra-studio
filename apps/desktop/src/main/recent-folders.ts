@@ -5,10 +5,10 @@ import { app } from 'electron';
 import { readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-/** Songs and stems share a folder (they usually sit together); projects have their own. */
-export type FolderKind = 'media' | 'project' | 'ytmm';
+/** Songs and stems share a folder (they usually sit together); projects and exported videos have their own. */
+export type FolderKind = 'media' | 'project' | 'ytmm' | 'export';
 
-const KINDS: readonly FolderKind[] = ['media', 'project', 'ytmm'];
+const KINDS: readonly FolderKind[] = ['media', 'project', 'ytmm', 'export'];
 
 type Folders = Partial<Record<FolderKind, string>>;
 

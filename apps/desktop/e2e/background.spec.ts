@@ -41,7 +41,7 @@ async function exportVideo({ app, page }: { app: ElectronApplication; page: Page
   await page.getByRole('radiogroup', { name: 'Resolution' }).getByRole('radio', { name: '720p', exact: true }).check();
   await page.getByRole('radiogroup', { name: 'Frame rate' }).getByRole('radio', { name: '30', exact: true }).check();
   await page.getByRole('button', { name: 'Export…' }).click();
-  await expect(page.getByTestId('export-done')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('queue-done')).toBeVisible({ timeout: 60_000 });
 }
 
 test('an image background fills the video, cropped and dimmed', async () => {

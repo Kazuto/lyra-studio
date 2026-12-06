@@ -1,14 +1,16 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { PRODUCT_NAME } from '@lyra/core';
-import type { ExportProgress } from '../shared/export-job';
 import { IPC, type AlignProgress, type DownloadProgress, type LyraApi } from '../shared/ipc-contract';
+import type { QueueProgress, QueueState } from '../shared/render-queue';
 
 let flushBeforeClose: (() => Promise<void>) | null = null;
-let exportProgress: ((progress: ExportProgress) => void) | null = null;
+let queueChanged: ((state: QueueState) => void) | null = null;
+let queueProgress: ((progress: QueueProgress) => void) | null = null;
 let downloadProgress: ((progress: DownloadProgress) => void) | null = null;
 let alignProgress: ((progress: AlignProgress) => void) | null = null;
 
-ipcRenderer.on(IPC.exportProgress, (_event, progress: ExportProgress) => exportProgress?.(progress));
+ipcRenderer.on(IPC.queueChanged, (_event, state: QueueState) => queueChanged?.(state));
+ipcRenderer.on(IPC.queueProgress, (_event, progress: QueueProgress) => queueProgress?.(progress));
 ipcRenderer.on(IPC.mlDownloadProgress, (_event, progress: DownloadProgress) => downloadProgress?.(progress));
 ipcRenderer.on(IPC.mlAlignProgress, (_event, progress: AlignProgress) => alignProgress?.(progress));
 
@@ -74,11 +76,25 @@ const api: LyraApi = {
     remove: (id) => ipcRenderer.invoke(IPC.presetsRemove, id),
   },
   export: {
-    start: (options, projectJson) => ipcRenderer.invoke(IPC.exportStart, options, projectJson),
-    cancel: () => ipcRenderer.invoke(IPC.exportCancel),
     rzlrc: (projectJson) => ipcRenderer.invoke(IPC.exportRzlrc, projectJson),
+  },
+  queue: {
+    state: () => ipcRenderer.invoke(IPC.queueState),
+    add: (options) => ipcRenderer.invoke(IPC.queueAdd, options),
+    addProjects: (settings) => ipcRenderer.invoke(IPC.queueAddProjects, settings),
+    remove: (id) => ipcRenderer.invoke(IPC.queueRemove, id),
+    move: (id, delta) => ipcRenderer.invoke(IPC.queueMove, id, delta),
+    retry: (id) => ipcRenderer.invoke(IPC.queueRetry, id),
+    cancel: (id) => ipcRenderer.invoke(IPC.queueCancel, id),
+    start: () => ipcRenderer.invoke(IPC.queueStart),
+    pause: () => ipcRenderer.invoke(IPC.queuePause),
+    clearFinished: () => ipcRenderer.invoke(IPC.queueClearFinished),
+    reveal: (id) => ipcRenderer.invoke(IPC.queueReveal, id),
+    onChanged(listener) {
+      queueChanged = listener;
+    },
     onProgress(listener) {
-      exportProgress = listener;
+      queueProgress = listener;
     },
   },
   testMode: process.env['LYRA_TEST'] === '1',
