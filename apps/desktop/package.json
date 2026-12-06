@@ -30,7 +30,6 @@
     "@lyra/core": "workspace:*",
     "@lyra/ml": "workspace:*",
     "@lyra/render": "workspace:*",
-    "@phosphor-icons/vue": "2.2.1",
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "^24.19.4",

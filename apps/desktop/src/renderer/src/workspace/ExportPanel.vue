@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // The Render tab's left panel: what to export. Exporting adds the project to the render queue (right).
 import { computed, ref } from 'vue';
-import { PhExport, PhFileArrowUp } from '@phosphor-icons/vue';
+import { Download, FileUp } from '@lucide/vue';
 import { serializeProject } from '@lyra/core';
 import { CODEC_NAMES, EXPORT_RESOLUTIONS, maxExportBytes } from '../../../shared/export-job';
 import ExportSettings from '../components/ExportSettings.vue';
 import SegmentedControl from '../components/SegmentedControl.vue';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
 import { formatBytes, formatDuration } from '../format';
 import { useExportStore } from '../stores/export';
 import { useProjectStore } from '../stores/project';
@@ -39,102 +41,46 @@ async function exportRzlrc(): Promise<void> {
 </script>
 
 <template>
-  <section class="export-panel">
-    <header>
-      <h2>Export</h2>
-      <span class="tag tag-accent">MP4 · {{ CODEC_NAMES[exporter.settings.codec] }}</span>
+  <section class="flex min-h-0 flex-col gap-5 overflow-auto border-r p-3.5">
+    <header class="flex h-7 items-center gap-2">
+      <h2 class="text-[15px] font-semibold">Export</h2>
+      <Badge variant="soft" class="tag">MP4 · {{ CODEC_NAMES[exporter.settings.codec] }}</Badge>
     </header>
-    <div class="settings">
+    <div class="text-muted-foreground grid grid-cols-[84px_1fr] items-center justify-items-start gap-x-2 gap-y-2.5 text-xs">
       <ExportSettings />
       <span>Audio</span>
       <SegmentedControl v-model="exporter.audio" label="Audio" :options="audioOptions" />
     </div>
-    <p v-if="!exporter.hasInstrumental" class="hint">
+    <p v-if="!exporter.hasInstrumental" class="text-muted-foreground text-xs text-pretty">
       Add an instrumental under Audio files to put the music without the vocals under the video.
     </p>
-    <span class="spacer"></span>
-    <div class="summary">
+    <span class="flex-1"></span>
+    <div class="text-muted-foreground grid grid-cols-[1fr_auto] gap-x-2 gap-y-1 border-t pt-2.5 text-xs">
       <span>Length {{ track ? formatDuration(track.durationMs) : '–' }}</span>
-      <span>{{ size.width }}×{{ size.height }} · {{ exporter.settings.fps }} fps</span>
-      <span v-if="track" data-testid="export-size">At most {{ formatBytes(maxExportBytes(exporter.settings, track.durationMs)) }}</span>
-      <span class="hint">
-        The limit. Lyrics on a color or a generated background usually come out far smaller; a busy video background gets
-        close.
+      <span class="text-right">{{ size.width }}×{{ size.height }} · {{ exporter.settings.fps }} fps</span>
+      <span v-if="track" class="text-foreground col-span-full" data-testid="export-size">
+        At most {{ formatBytes(maxExportBytes(exporter.settings, track.durationMs)) }}
+      </span>
+      <span class="col-span-full text-pretty">
+        The limit. Lyrics on a color or a generated background usually come out far smaller; a busy video background
+        gets close.
       </span>
     </div>
-    <button class="primary" :disabled="!song" @click="ui.run(exporter.add)">
-      <PhExport />{{ queue.idle ? 'Export…' : 'Add to queue…' }}
-    </button>
-    <div class="rzlrc">
-      <button :disabled="timedLines === 0" @click="ui.run(exportRzlrc)"><PhFileArrowUp />Export lyrics as .rzlrc…</button>
-      <p v-if="savedRzlrc" class="hint" data-testid="rzlrc-saved">
+    <Button :disabled="!song" @click="ui.run(exporter.add)">
+      <Download />{{ queue.idle ? 'Export…' : 'Add to queue…' }}
+    </Button>
+    <div class="flex flex-col items-start gap-2 border-t pt-3.5">
+      <Button variant="outline" size="sm" :disabled="timedLines === 0" @click="ui.run(exportRzlrc)">
+        <FileUp />Export lyrics as .rzlrc…
+      </Button>
+      <p v-if="savedRzlrc" class="text-muted-foreground text-xs" data-testid="rzlrc-saved">
         Saved {{ savedRzlrc.name }}.
         <template v-if="savedRzlrc.skipped > 0">
-          {{ savedRzlrc.skipped }} {{ savedRzlrc.skipped === 1 ? 'line that isn’t' : 'lines that aren’t' }} fully timed
-          {{ savedRzlrc.skipped === 1 ? 'was' : 'were' }} left out.
+          {{ savedRzlrc.skipped }} {{ savedRzlrc.skipped === 1 ? 'line that isn’t' : 'lines that aren’t' }} fully
+          timed {{ savedRzlrc.skipped === 1 ? 'was' : 'were' }} left out.
         </template>
       </p>
-      <p v-else class="hint">The timed lyrics, for YouTube Movie Maker.</p>
+      <p v-else class="text-muted-foreground text-xs">The timed lyrics, for YouTube Movie Maker.</p>
     </div>
   </section>
 </template>
-
-<style scoped>
-.export-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  min-height: 0;
-  padding: 14px;
-  box-shadow: inset -1px 0 0 var(--color-divider);
-}
-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 28px;
-}
-h2 {
-  font-size: 15px;
-}
-.settings {
-  display: grid;
-  grid-template-columns: 84px 1fr;
-  gap: 10px 8px;
-  align-items: center;
-  justify-items: start;
-  font-size: 12px;
-  color: var(--color-neutral-400);
-}
-.settings :deep(.seg) {
-  color: var(--color-text);
-}
-.spacer {
-  flex: 1;
-}
-.rzlrc {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 14px;
-  box-shadow: inset 0 1px 0 var(--color-divider);
-}
-.summary {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 8px;
-  padding-top: 10px;
-  font-size: 12px;
-  color: var(--color-neutral-500);
-  box-shadow: inset 0 1px 0 var(--color-divider);
-}
-.summary > :nth-child(2) {
-  text-align: right;
-}
-.summary > :nth-child(n + 3) {
-  grid-column: 1 / -1;
-}
-[data-testid='export-size'] {
-  color: var(--color-text);
-}
-</style>
