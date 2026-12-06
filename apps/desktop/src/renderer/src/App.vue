@@ -3,6 +3,8 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { PRODUCT_NAME } from '@lyra/core';
 import type { OpenedProject, YtmmImportReport } from '../../shared/ipc-contract';
 import type { ProjectAction } from './AppMenu.vue';
+import { Button } from './components/ui/button';
+import { modalOpen } from './modal';
 import ImportReportDialog from './ImportReportDialog.vue';
 import StartScreen from './StartScreen.vue';
 import { isFontMissing } from './render/fonts';
@@ -156,6 +158,9 @@ watch(
   { immediate: true },
 );
 
+/** An error or warning floating over the bottom of the window. */
+const BANNER = 'bg-popover rounded-md border px-3.5 py-2 text-[13px] shadow-lg';
+
 const MENU_KEYS: Record<string, ProjectAction> = {
   n: { kind: 'new' },
   o: { kind: 'open' },
@@ -171,7 +176,7 @@ function onKey(e: KeyboardEvent): void {
   const menuAction = e.shiftKey ? undefined : MENU_KEYS[key];
 
   // Not behind an open dialog, and closing needs something to close.
-  if (menuAction && !document.querySelector('dialog[open]') && (menuAction.kind !== 'close' || project.doc)) {
+  if (menuAction && !modalOpen() && (menuAction.kind !== 'close' || project.doc)) {
     e.preventDefault();
     void onMenu(menuAction);
 
@@ -193,7 +198,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 </script>
 
 <template>
-  <div class="app">
+  <div class="grid h-screen grid-rows-[auto_minmax(0,1fr)]">
     <TopBar
       :workspace="project.doc !== null && mode === 'workspace'"
       @edit-lyrics="editLyrics"
@@ -215,41 +220,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       @close="importReport = null"
     />
   </div>
-  <div class="banners">
-    <p v-if="ui.error" class="banner error" role="alert">{{ ui.error }}</p>
-    <p v-if="project.saveError" class="banner error" role="alert">Autosave failed: {{ project.saveError }}</p>
-    <p v-if="missingFont" class="banner warning" role="status" data-testid="font-missing">
+  <div class="fixed bottom-4 left-1/2 flex max-w-[min(40rem,90vw)] -translate-x-1/2 flex-col gap-2">
+    <p v-if="ui.error" :class="BANNER" class="border-red-400/50 text-red-400" role="alert">{{ ui.error }}</p>
+    <p v-if="project.saveError" :class="BANNER" class="border-red-400/50 text-red-400" role="alert">
+      Autosave failed: {{ project.saveError }}
+    </p>
+    <p
+      v-if="missingFont"
+      :class="BANNER"
+      class="border-amber-400/50 text-amber-400"
+      role="status"
+      data-testid="font-missing"
+    >
       The font “{{ missingFont }}” isn't installed on this computer, so Noto Sans stands in for it.
-      <button class="link" @click="missingFont = null">Dismiss</button>
+      <Button variant="link" class="ml-2 h-auto p-0 text-[13px]" @click="missingFont = null">Dismiss</Button>
     </p>
   </div>
 </template>
-
-<style scoped>
-.app {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  height: 100vh;
-}
-.banners {
-  position: fixed;
-  bottom: 16px;
-  left: 50%;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-width: min(40rem, 90vw);
-  transform: translateX(-50%);
-}
-.banner {
-  padding: 8px 14px;
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow:
-    inset 0 0 0 1px currentColor,
-    0 6px 18px rgb(0 0 0 / 0.55);
-}
-.banner button {
-  margin-left: 8px;
-}
-</style>

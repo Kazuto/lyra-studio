@@ -33,10 +33,10 @@ test('clicking the waveform while paused moves the playhead', async () => {
     return [...c.getContext('2d')!.getImageData(Math.round(400 * dpr), Math.round(3 * dpr), 1, 1).data];
   });
 
-  // The playhead's head is --color-accent, #9184d9.
-  expect(playhead[2]).toBeGreaterThan(200);
-  expect(playhead[0]).toBeLessThan(170);
-  expect(playhead[1]).toBeLessThan(150);
+  // The playhead's head is --primary, about #a68af9.
+  expect(playhead[2]).toBeGreaterThan(220);
+  expect(playhead[0]).toBeLessThan(190);
+  expect(playhead[1]).toBeLessThan(165);
   await app.close();
   await rm(dir, { recursive: true, force: true });
 });
@@ -76,16 +76,13 @@ test('editing one word of the lyrics only clears that word', async () => {
 
   await page.getByRole('button', { name: 'Edit lyrics…' }).click();
   await page.getByLabel('Lyrics').fill('one two tree four');
-  let asked = '';
-
-  page.once('dialog', (d) => {
-    asked = d.message();
-    void d.accept();
-  });
   await page.getByRole('button', { name: 'Continue' }).click();
+  const confirm = page.getByRole('alertdialog', { name: 'Lose timing?' });
+
+  await expect(confirm).toContainText('1 timed syllable loses its timing');
+  await confirm.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Open in editor' }).click();
-  expect(asked).toContain('1 timed syllable loses its timing');
   expect(await saved(page, folder)).toEqual(['one 1000-1500', 'two 1500-2000', 'tree ---', 'four 2500-3000']);
   await app.close();
   await rm(dir, { recursive: true, force: true });

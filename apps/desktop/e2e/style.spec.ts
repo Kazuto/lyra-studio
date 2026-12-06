@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { launch, retimeAndReopen, setupProject, tempDir } from './app';
+import { choose, launch, retimeAndReopen, setSlider, setupProject, tempDir } from './app';
 
 const LYRICS = '[Mira]\nHello world\n[Theo]\nsing along with me';
 
@@ -43,7 +43,7 @@ test('presets, singer colors and own presets on the Style tab', async () => {
   await expect(tag).toHaveText('Preset · Classic');
 
   // Applying a preset is one undo step.
-  await preset.selectOption({ label: 'Neon' });
+  await choose(page, preset, 'Neon');
   await expect(tag).toHaveText('Preset · Neon');
   await page.keyboard.press('Control+z');
   await expect(tag).toHaveText('Preset · Classic');
@@ -58,15 +58,15 @@ test('presets, singer colors and own presets on the Style tab', async () => {
   // A changed style saved as an own preset, applied again after another one.
   await page.getByRole('radio', { name: 'Word' }).check();
   await expect(tag).toHaveText('Preset · Neon · edited');
-  await page.getByLabel('Line spacing').fill('1.2');
+  await setSlider(page.getByLabel('Line spacing'), 1.2);
   await expect(page.getByText('120 %')).toBeVisible();
   await page.getByRole('button', { name: 'Save preset…' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Mira Night');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(tag).toHaveText('Preset · Mira Night');
-  await preset.selectOption({ label: 'Classic' });
+  await choose(page, preset, 'Classic');
   await expect(page.getByRole('radio', { name: 'Syllable' })).toBeChecked();
-  await preset.selectOption({ label: 'Mira Night' });
+  await choose(page, preset, 'Mira Night');
   await expect(page.getByRole('radio', { name: 'Word' })).toBeChecked();
 
   // Own presets stay with the app, and can be deleted.
@@ -75,9 +75,10 @@ test('presets, singer colors and own presets on the Style tab', async () => {
   await expect(page.getByTestId('preset-tag')).toHaveText('Preset · Mira Night');
   await page.getByRole('button', { name: 'Delete this preset' }).click();
   await expect(page.getByTestId('preset-tag')).toHaveText('Custom');
-  await expect(
-    page.getByLabel('Preset', { exact: true }).locator('option', { hasText: 'Mira Night' }),
-  ).toHaveCount(0);
+  await page.getByLabel('Preset', { exact: true }).click();
+  await expect(page.getByRole('option', { name: 'Classic' })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'Mira Night' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
 
   await app.close();
   await rm(dir, { recursive: true, force: true });

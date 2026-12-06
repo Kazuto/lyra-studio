@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { PhArrowRight, PhCheck, PhX } from '@phosphor-icons/vue';
+import { ArrowRight, Check, X } from '@lucide/vue';
+import { Button } from '../components/ui/button';
+import { cn } from '../lib/utils';
 import { useAutoTimingStore } from '../stores/autoTiming';
 import { useProjectStore } from '../stores/project';
 import { useUiStore } from '../stores/ui';
@@ -70,7 +72,7 @@ const canContinue = computed(() => {
  * has to stay.
  */
 async function leave(): Promise<boolean> {
-  if (step.value === 'lyrics' && !(lyricsStep.value?.commit() ?? true)) return false;
+  if (step.value === 'lyrics' && !((await lyricsStep.value?.commit()) ?? true)) return false;
 
   if (project.naming && !autoTiming.running) await project.place();
 
@@ -99,134 +101,83 @@ defineExpose({ leave });
 </script>
 
 <template>
-  <div class="backdrop">
-    <section class="wizard">
-      <header>
-        <div class="titles">
-          <div class="kicker">{{ kicker }}</div>
-          <h2>{{ current.title }}</h2>
-          <p class="muted">{{ current.sub }}</p>
+  <div
+    class="grid min-h-0 place-items-center p-6"
+    style="
+      background:
+        radial-gradient(70% 55% at 15% 0%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 70%),
+        var(--background);
+    "
+  >
+    <section
+      class="bg-card text-card-foreground grid h-[min(680px,100%)] w-[min(960px,100%)] grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden rounded-xl border shadow-2xl"
+    >
+      <header class="flex items-start gap-3 px-6 pt-5 pb-1.5">
+        <div class="flex flex-1 flex-col gap-1.5">
+          <div class="text-primary text-xs font-medium">{{ kicker }}</div>
+          <h2 class="text-lg leading-none font-semibold tracking-tight">{{ current.title }}</h2>
+          <p class="text-muted-foreground text-sm">{{ current.sub }}</p>
         </div>
-        <button v-if="closable" class="icon" aria-label="Close" title="Back to the editor" @click="close"><PhX /></button>
+        <Button
+          v-if="closable"
+          variant="ghost"
+          size="icon-sm"
+          class="text-muted-foreground"
+          aria-label="Close"
+          title="Back to the editor"
+          @click="close"
+        >
+          <X class="size-4" />
+        </Button>
       </header>
-      <ol class="steps">
+      <ol class="flex items-center gap-3 px-6 pt-4 pb-5">
         <template v-for="(s, i) in STEPS" :key="s.id">
-          <li :class="{ current: s.id === step, done: i < index }" :aria-current="s.id === step ? 'step' : undefined">
-            <span class="circle"><PhCheck v-if="i < index" /><template v-else>{{ i + 1 }}</template></span>
+          <li
+            :class="
+              cn(
+                'flex items-center gap-2 text-[13px] whitespace-nowrap',
+                s.id === step ? 'text-foreground font-medium' : 'text-muted-foreground',
+              )
+            "
+            :aria-current="s.id === step ? 'step' : undefined"
+          >
+            <span
+              :class="
+                cn(
+                  'grid size-6 place-items-center rounded-full border text-[11px] font-medium',
+                  i < index
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : s.id === step
+                      ? 'border-primary text-primary'
+                      : 'text-muted-foreground border-zinc-700',
+                )
+              "
+            >
+              <Check v-if="i < index" class="size-3" /><template v-else>{{ i + 1 }}</template>
+            </span>
             {{ s.label }}
           </li>
-          <li v-if="i < STEPS.length - 1" class="connector" aria-hidden="true"></li>
+          <li
+            v-if="i < STEPS.length - 1"
+            :class="cn('h-px flex-1', i < index ? 'bg-primary/60' : 'bg-border')"
+            aria-hidden="true"
+          ></li>
         </template>
       </ol>
-      <div class="body">
+      <div class="min-h-0 overflow-auto px-6 pb-5">
         <AudioStep v-if="step === 'audio'" />
         <LyricsStep v-else-if="step === 'lyrics'" ref="lyricsStep" />
         <ReviewStep v-else-if="step === 'review'" />
         <TimingStep v-else />
       </div>
-      <footer>
-        <span class="hint">Step {{ index + 1 }} of {{ STEPS.length }}</span>
-        <span class="spacer"></span>
-        <button v-if="index > 0" :disabled="leaving" @click="go(index - 1)">Back</button>
-        <button class="primary" :disabled="!canContinue || leaving" @click="go(index + 1)">
-          {{ index === STEPS.length - 1 ? 'Open in editor' : 'Continue' }}<PhArrowRight />
-        </button>
+      <footer class="flex items-center gap-2 border-t px-6 py-3.5">
+        <span class="text-muted-foreground text-xs">Step {{ index + 1 }} of {{ STEPS.length }}</span>
+        <span class="flex-1"></span>
+        <Button v-if="index > 0" variant="outline" :disabled="leaving" @click="go(index - 1)">Back</Button>
+        <Button :disabled="!canContinue || leaving" @click="go(index + 1)">
+          {{ index === STEPS.length - 1 ? 'Open in editor' : 'Continue' }}<ArrowRight class="size-3.5" />
+        </Button>
       </footer>
     </section>
   </div>
 </template>
-
-<style scoped>
-.backdrop {
-  display: grid;
-  place-items: center;
-  min-height: 0;
-  padding: 24px;
-  background: radial-gradient(80% 60% at 15% 0%, var(--color-surface), var(--color-bg) 70%);
-}
-.wizard {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
-  width: min(960px, 100%);
-  height: min(680px, 100%);
-  overflow: hidden;
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-lg);
-}
-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 20px 22px 6px;
-}
-.titles {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-}
-.steps {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  padding: 14px 22px 18px;
-  list-style: none;
-}
-.steps li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-  color: var(--color-neutral-500);
-}
-.steps li.current {
-  color: var(--color-text);
-}
-.steps li.done {
-  color: var(--color-neutral-300);
-}
-.circle {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 11px;
-  font-size: 11px;
-  color: var(--color-neutral-500);
-  box-shadow: inset 0 0 0 1px var(--color-neutral-700);
-}
-.current .circle,
-.done .circle {
-  color: var(--color-accent-200);
-  box-shadow: inset 0 0 0 1px var(--color-accent);
-}
-.done .circle {
-  background: var(--color-accent-800);
-}
-.steps .connector {
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--color-neutral-700) 30%, var(--color-neutral-700) 70%, transparent);
-}
-.body {
-  min-height: 0;
-  overflow: auto;
-  padding: 0 22px 18px;
-}
-footer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 22px;
-  box-shadow: inset 0 1px 0 var(--color-divider);
-}
-footer button {
-  height: 32px;
-  padding: 0 14px;
-}
-.spacer {
-  flex: 1;
-}
-</style>

@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { PhArrowSquareIn } from '@phosphor-icons/vue';
+import { Import } from '@lucide/vue';
 import { counterIdGen, defaultIdGen, lyricsText, mergeLyrics, parseLyrics, readRzlrc, replaceLyrics } from '@lyra/core';
+import ConfirmDialog from '../components/ConfirmDialog.vue';
+import { Button } from '../components/ui/button';
+import { Textarea } from '../components/ui/textarea';
 import { formatDuration } from '../format';
 import { useProjectStore } from '../stores/project';
 import { useUiStore } from '../stores/ui';
+
+const CODE = 'bg-muted justify-self-start rounded-sm px-1.5 py-0.5 font-mono text-[11px]';
+const COUNT = 'text-foreground text-right tabular-nums';
 
 /** How far the length the imported lyrics were timed to may be off the song's (as for stems). */
 const LENGTH_TOLERANCE_MS = 500;
@@ -12,6 +18,7 @@ const LENGTH_TOLERANCE_MS = 500;
 const project = useProjectStore();
 const ui = useUiStore();
 const doc = computed(() => project.doc!);
+const confirm = ref<InstanceType<typeof ConfirmDialog> | null>(null);
 const currentText = () => lyricsText(doc.value.lines, doc.value.paging.overrides, doc.value.meta.language, { singers: doc.value.singers });
 /** The lyrics as they are in the project; typing makes `text` differ from them. */
 let initial = currentText();
@@ -38,7 +45,7 @@ const detected = computed(() => {
  * Applies the text if it changed, keeping the timing of unchanged words. Returns false if the user
  * backed out of losing the timing of changed ones.
  */
-function commit(): boolean {
+async function commit(): Promise<boolean> {
   if (text.value === initial) return true;
 
   const merged = mergeLyrics({ lines: doc.value.lines, overrides: doc.value.paging.overrides }, parse(), defaultIdGen);
@@ -46,7 +53,9 @@ function commit(): boolean {
   if (merged.lostTimed > 0) {
     const n = merged.lostTimed;
 
-    if (!window.confirm(`${n} timed ${n === 1 ? 'syllable loses its' : 'syllables lose their'} timing (changed or removed words). Continue?`)) return false;
+    const message = `${n} timed ${n === 1 ? 'syllable loses its' : 'syllables lose their'} timing (changed or removed words).`;
+
+    if (!(await confirm.value?.ask('Lose timing?', message, 'Continue'))) return false;
   }
 
   project.execute(replaceLyrics(merged.lines, merged.overrides, merged.singers));
@@ -64,7 +73,11 @@ async function importRzlrc(): Promise<void> {
 
   if (lyrics.lines.length === 0) throw new Error(`${file.name} has no lyrics lines.`);
 
-  if (text.value.trim() && !window.confirm('Replace the lyrics with the imported ones? You can undo it.')) return;
+  if (
+    text.value.trim() &&
+    !(await confirm.value?.ask('Replace the lyrics?', 'The imported lyrics replace these. You can undo it.', 'Replace'))
+  )
+    return;
 
   project.execute(replaceLyrics(lyrics.lines, []));
   initial = currentText();
@@ -85,90 +98,52 @@ defineExpose({ commit, isEmpty: () => detected.value.lines === 0 });
 </script>
 
 <template>
-  <div class="step">
-    <textarea v-model="text" aria-label="Lyrics" spellcheck="false" placeholder="Paste the lyrics here"></textarea>
-    <aside>
-      <section>
-        <div class="kicker">Syntax</div>
-        <div class="syntax">
-          <code>beau/ti/ful</code><span>Split a word into syllables yourself</span>
-          <code>↵ ↵</code><span>A blank line starts a new page</span>
-          <code>[Mira]</code><span>The lines below are sung by Mira</span>
-          <code>(ooh ooh)</code><span>A line in parentheses is backing vocals</span>
+  <div class="grid h-full grid-cols-[minmax(0,1fr)_280px] gap-6">
+    <Textarea
+      v-model="text"
+      class="bg-background field-sizing-fixed h-full min-h-[300px] resize-none px-3.5 py-3 text-sm leading-normal"
+      aria-label="Lyrics"
+      spellcheck="false"
+      placeholder="Paste the lyrics here"
+    />
+    <aside class="flex flex-col gap-5">
+      <section class="flex flex-col gap-2.5">
+        <div class="section-label">Syntax</div>
+        <div class="grid grid-cols-[auto_1fr] items-center gap-2.5 text-xs">
+          <code :class="CODE">beau/ti/ful</code><span>Split a word into syllables yourself</span>
+          <code :class="CODE">↵ ↵</code><span>A blank line starts a new page</span>
+          <code :class="CODE">[Mira]</code><span>The lines below are sung by Mira</span>
+          <code :class="CODE">(ooh ooh)</code><span>A line in parentheses is backing vocals</span>
         </div>
       </section>
-      <section>
-        <div class="kicker">Timed lyrics</div>
-        <button @click="ui.run(importRzlrc)"><PhArrowSquareIn />Import .rzlrc…</button>
-        <p v-if="imported" class="hint" data-testid="rzlrc-imported">
+      <section class="flex flex-col items-start gap-2.5">
+        <div class="section-label">Timed lyrics</div>
+        <Button variant="outline" size="sm" @click="ui.run(importRzlrc)"><Import />Import .rzlrc…</Button>
+        <p v-if="imported" class="text-muted-foreground text-xs" data-testid="rzlrc-imported">
           {{ imported.lines }} timed lines from {{ imported.name }}, {{ imported.backing }} of them backing vocals.
         </p>
-        <p v-if="imported?.lengthOffMs" class="warning" role="alert">
+        <p v-if="imported?.lengthOffMs" class="text-xs text-amber-400" role="alert">
           They were timed to a song {{ formatDuration(Math.abs(imported.lengthOffMs), true) }}
           {{ imported.lengthOffMs > 0 ? 'longer' : 'shorter' }} than this one. Is it the same recording?
         </p>
-        <p v-else-if="!imported" class="hint">From KaddaOKTools or YouTube Movie Maker, with their timing.</p>
+        <p v-else-if="!imported" class="text-muted-foreground text-xs">
+          From KaddaOKTools or YouTube Movie Maker, with their timing.
+        </p>
       </section>
-      <section>
-        <div class="kicker">Detected</div>
-        <div class="counts">
-          <span>Lines</span><span class="value">{{ detected.lines }}</span>
-          <span>Pages</span><span class="value">{{ detected.pages }}</span>
-          <span>Singers</span><span class="value">{{ detected.singers }}</span>
-          <span>Backing lines</span><span class="value">{{ detected.backing }}</span>
-          <span>Split with /</span><span class="value">{{ detected.split }} of {{ detected.lines }}</span>
+      <section class="flex flex-col gap-2.5">
+        <div class="section-label">Detected</div>
+        <div class="text-muted-foreground grid grid-cols-[1fr_auto] gap-1.5">
+          <span>Lines</span><span :class="COUNT">{{ detected.lines }}</span>
+          <span>Pages</span><span :class="COUNT">{{ detected.pages }}</span>
+          <span>Singers</span><span :class="COUNT">{{ detected.singers }}</span>
+          <span>Backing lines</span><span :class="COUNT">{{ detected.backing }}</span>
+          <span>Split with /</span><span :class="COUNT">{{ detected.split }} of {{ detected.lines }}</span>
         </div>
-        <p class="hint">Words without / are split automatically. You can change every split in the next step.</p>
+        <p class="text-muted-foreground text-xs">
+          Words without / are split automatically. You can change every split in the next step.
+        </p>
       </section>
     </aside>
+    <ConfirmDialog ref="confirm" />
   </div>
 </template>
-
-<style scoped>
-.step {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
-  gap: 24px;
-  height: 100%;
-}
-textarea {
-  min-height: 300px;
-  height: 100%;
-  resize: none;
-  padding: 12px 14px;
-  font-size: 14px;
-  line-height: 1.5;
-  background: var(--color-bg);
-}
-aside {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.syntax {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 10px;
-  align-items: center;
-  font-size: 12px;
-  color: var(--color-neutral-300);
-}
-.syntax code {
-  justify-self: start;
-}
-.counts {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 6px;
-  color: var(--color-neutral-400);
-}
-.value {
-  color: var(--color-text);
-  text-align: right;
-}
-</style>

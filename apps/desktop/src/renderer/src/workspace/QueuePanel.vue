@@ -4,34 +4,10 @@ import RenderQueueList from '../RenderQueueList.vue';
 </script>
 
 <template>
-  <aside class="queue-panel">
-    <header>
-      <h2>Render queue</h2>
+  <aside class="flex min-h-0 min-w-0 flex-col gap-3 overflow-x-hidden overflow-y-auto border-l p-3.5">
+    <header class="flex h-7 items-center">
+      <h2 class="text-[15px] font-semibold">Render queue</h2>
     </header>
-    <RenderQueueList class="list" />
+    <RenderQueueList class="flex-1" />
   </aside>
 </template>
-
-<style scoped>
-.queue-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden auto;
-  padding: 14px;
-  box-shadow: inset 1px 0 0 var(--color-divider);
-}
-header {
-  display: flex;
-  align-items: center;
-  height: 28px;
-}
-h2 {
-  font-size: 15px;
-}
-.list {
-  flex: 1;
-}
-</style>

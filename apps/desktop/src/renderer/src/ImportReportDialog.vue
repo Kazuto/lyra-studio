@@ -1,17 +1,22 @@
 <script setup lang="ts">
 // What importing a YouTube Movie Maker project brought in, shown once it is open: each file it named,
 // found or not, what reading the lyrics changed, and the guessed language to confirm.
-import { computed, onMounted, ref } from 'vue';
-import { PhCheckCircle, PhMinusCircle, PhWarningCircle } from '@phosphor-icons/vue';
+import { computed, ref } from 'vue';
+import { CircleAlert, CircleCheck, CircleMinus } from '@lucide/vue';
 import { setMeta, SUPPORTED_LANGUAGES, type LanguageCode } from '@lyra/core';
 import type { YtmmFileReport, YtmmImportReport, YtmmRole } from '../../shared/ipc-contract';
+import { Button } from './components/ui/button';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from './components/ui/dialog';
+import { Label } from './components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './components/ui/select';
 import { LANGUAGE_NAMES } from './format';
 import { useProjectStore } from './stores/project';
 
 const props = defineProps<{ report: YtmmImportReport }>();
 const emit = defineEmits<{ close: [] }>();
 const project = useProjectStore();
-const dialog = ref<HTMLDialogElement | null>(null);
+/** Open from the start; closing it (Done, Escape) lets App drop it. */
+const open = ref(true);
 
 const ROLE_NAMES: Record<YtmmRole, string> = {
   song: 'Song',
@@ -64,89 +69,55 @@ const notes = computed(() => {
   ].filter((n): n is string => typeof n === 'string');
 });
 
-onMounted(() => dialog.value?.showModal());
+function setOpen(value: boolean): void {
+  open.value = value;
+
+  if (!value) emit('close');
+}
+
+const setLanguage = (language: unknown) => project.execute(setMeta({ language: language as LanguageCode }));
 </script>
 
 <template>
-  <dialog ref="dialog" class="import-report" aria-label="Imported project" @close="emit('close')">
-    <h2>Imported from YouTube Movie Maker</h2>
-    <ul class="files">
-      <li
-        v-for="file in report.files"
-        :key="file.role"
-        :class="state(file)"
-        :data-testid="`import-${file.role}`"
-      >
-        <PhCheckCircle v-if="state(file) === 'found'" />
-        <PhWarningCircle v-else-if="state(file) === 'missing'" />
-        <PhMinusCircle v-else />
-        <span class="role">{{ ROLE_NAMES[file.role] }}</span>
-        <span class="detail">{{ detail(file) }}</span>
-      </li>
-    </ul>
-    <p v-for="note in notes" :key="note" class="hint">{{ note }}</p>
-    <div class="field">
-      <label for="import-language">Language</label>
-      <select
-        id="import-language"
-        :value="project.doc!.meta.language"
-        @change="
-          project.execute(setMeta({ language: ($event.target as HTMLSelectElement).value as LanguageCode }))
-        "
-      >
-        <option v-for="lang in SUPPORTED_LANGUAGES" :key="lang" :value="lang">
-          {{ LANGUAGE_NAMES[lang] }}
-        </option>
-      </select>
-      <span class="hint"
-        >Guessed from the lyrics. Used to split syllables of edited words and to choose the timing
-        model.</span
-      >
-    </div>
-    <footer>
-      <button class="primary" @click="dialog?.close()">Done</button>
-    </footer>
-  </dialog>
+  <Dialog :open="open" @update:open="setOpen">
+    <DialogContent class="w-[min(40rem,90vw)] sm:max-w-none" @interact-outside="(e) => e.preventDefault()">
+      <DialogHeader>
+        <DialogTitle>Imported from YouTube Movie Maker</DialogTitle>
+      </DialogHeader>
+      <ul class="flex flex-col gap-2">
+        <li
+          v-for="file in report.files"
+          :key="file.role"
+          class="grid grid-cols-[auto_7rem_minmax(0,1fr)] items-baseline gap-2.5"
+          :data-testid="`import-${file.role}`"
+        >
+          <CircleCheck v-if="state(file) === 'found'" class="text-primary size-4 self-center" />
+          <CircleAlert v-else-if="state(file) === 'missing'" class="size-4 self-center text-amber-400" />
+          <CircleMinus v-else class="text-muted-foreground size-4 self-center" />
+          <span class="font-semibold">{{ ROLE_NAMES[file.role] }}</span>
+          <span class="wrap-anywhere" :class="{ 'text-muted-foreground': state(file) === 'none' }">
+            {{ detail(file) }}
+          </span>
+        </li>
+      </ul>
+      <p v-for="note in notes" :key="note" class="text-muted-foreground text-xs">{{ note }}</p>
+      <div class="flex flex-col gap-2">
+        <Label for="import-language">Language</Label>
+        <Select :model-value="project.doc!.meta.language" @update:model-value="setLanguage">
+          <SelectTrigger id="import-language" class="w-48"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="lang in SUPPORTED_LANGUAGES" :key="lang" :value="lang">
+              {{ LANGUAGE_NAMES[lang] }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+        <p class="text-muted-foreground text-xs">
+          Guessed from the lyrics. Used to split syllables of edited words and to choose the timing model.
+        </p>
+      </div>
+      <DialogFooter>
+        <Button @click="setOpen(false)">Done</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
 </template>
-
-<style scoped>
-.import-report {
-  width: min(40rem, 90vw);
-}
-.files {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-}
-.files li {
-  display: grid;
-  grid-template-columns: auto 7rem minmax(0, 1fr);
-  gap: 10px;
-  align-items: baseline;
-}
-.files svg {
-  align-self: center;
-}
-.found svg {
-  color: var(--color-accent);
-}
-.missing svg {
-  color: var(--color-warning);
-}
-.none svg,
-.none .detail {
-  color: var(--color-neutral-500);
-}
-.role {
-  font-weight: 600;
-}
-.detail {
-  overflow-wrap: anywhere;
-}
-.field {
-  margin-top: 12px;
-}
-</style>

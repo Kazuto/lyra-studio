@@ -2,7 +2,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { execFileSync } from 'node:child_process';
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ffmpegBin, launch, retimeAndReopen, setupProject, stubDialogs, tempDir } from './app';
+import { choose, ffmpegBin, launch, retimeAndReopen, setSlider, setupProject, stubDialogs, tempDir } from './app';
 
 const WIDTH = 1280;
 const HEIGHT = 720;
@@ -61,7 +61,7 @@ test('an image background fills the video, cropped and dimmed', async () => {
   await page.getByRole('button', { name: 'Choose an image…' }).click();
   await expect(page.getByTestId('preview-background')).toHaveJSProperty('naturalWidth', 400);
   await expect(page.getByText('400 × 300')).toBeVisible();
-  await page.getByLabel('Dim').fill('50');
+  await setSlider(page.getByLabel('Dim'), 50);
 
   // Switching to a color and back keeps the image, and undo goes back step by step.
   await page.getByRole('radio', { name: 'Color' }).check();
@@ -72,7 +72,7 @@ test('an image background fills the video, cropped and dimmed', async () => {
   await expect(page.getByRole('radio', { name: 'Color' })).toBeChecked();
   await page.keyboard.press('Control+z');
   await expect(page.getByRole('radio', { name: 'Image' })).toBeChecked();
-  await expect(page.getByLabel('Dim')).toHaveValue('50');
+  await expect(page.getByLabel('Dim')).toHaveAttribute('aria-valuenow', '50');
 
   const out = join(dir, 'out.mp4');
 
@@ -116,7 +116,7 @@ test('a video background follows the song and loops, in the preview and the expo
   expect((await readdir(join(folder, 'cache'))).filter((f) => f.startsWith('preview-media_clip.mp4.'))).toHaveLength(1);
 
   // At 2.5 s of the song the video is half a second into its second time through.
-  await page.getByRole('slider', { name: 'Position' }).fill('2500');
+  await setSlider(page.getByRole('slider', { name: 'Position' }), 2500);
   await expect
     .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 5000 })
     .toBeCloseTo(0.5, 1);
@@ -157,8 +157,8 @@ test('a generated background moves with the song and lights up as it is sung, in
 
   await page.keyboard.press('2');
   await page.getByRole('radio', { name: 'Generated' }).check();
-  await expect(page.getByLabel('Pattern')).toHaveValue('aurora');
-  await page.getByLabel('Pattern').selectOption({ label: 'Waves' });
+  await expect(page.getByLabel('Pattern')).toHaveText('Aurora');
+  await choose(page, page.getByLabel('Pattern'), 'Waves');
   await expect(page.getByTestId('preview-generated')).toBeVisible();
   await expect(page.getByText('Light, in the singers’ colors')).toBeVisible();
 

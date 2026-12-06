@@ -12,7 +12,7 @@ const IS_MAC = process.platform === 'darwin';
  * The window buttons drawn over the renderer's top bar (TopBar.vue), in its colours. One pixel
  * shorter than the bar, so the bar's bottom border runs on under them.
  */
-const TITLE_BAR = { height: 43, color: '#232532', symbolColor: '#cfd3e5' };
+const TITLE_BAR = { height: 43, color: '#0f0f12', symbolColor: '#a1a1aa' };
 
 export function isTrustedUrl(url: string): boolean {
   return isTrusted(url, DEV_URL);

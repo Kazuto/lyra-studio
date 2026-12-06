@@ -1,13 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import {
-  PhMagnifyingGlassMinus,
-  PhMagnifyingGlassPlus,
-  PhMicrophoneStage,
-  PhMonitor,
-  PhTextAa,
-  PhWaveform,
-} from '@phosphor-icons/vue';
+import { AudioWaveform, Mic, Monitor, PenLine, ZoomIn, ZoomOut } from '@lucide/vue';
 import {
   findSyllable,
   moveSyllableEdge,
@@ -20,6 +13,7 @@ import {
   type Track,
 } from '@lyra/core';
 import { lineColors } from '@lyra/render';
+import { Button } from '../components/ui/button';
 import { formatDuration } from '../format';
 import { useAudioStore } from '../stores/audio';
 import { useAutoTimingStore } from '../stores/autoTiming';
@@ -182,7 +176,7 @@ function draw(): void {
   const color: Colors = (name) => css.getPropertyValue(name).trim();
   const { backingTop, leadTop, screenTop, height: HEIGHT } = lanes.value;
 
-  ctx.fillStyle = color('--color-bg');
+  ctx.fillStyle = color('--background');
   ctx.fillRect(0, 0, width, HEIGHT);
   const playX = Math.round(timeToX(v, transport.nowMs())) + 0.5;
 
@@ -190,9 +184,9 @@ function draw(): void {
   const labelEvery = [1000, 5000, 10_000, 30_000, 60_000].find((s) => s / v.msPerPx >= 70) ?? 120_000;
   const tickEvery = v.msPerPx > 40 ? labelEvery / 5 : 1000;
 
-  ctx.fillStyle = color('--color-neutral-500');
-  ctx.strokeStyle = color('--color-neutral-700');
-  ctx.font = '10px "Inter Variable", system-ui, sans-serif';
+  ctx.fillStyle = color('--muted-foreground');
+  ctx.strokeStyle = color('--timeline-line');
+  ctx.font = '10px "Geist Mono Variable", ui-monospace, monospace';
   ctx.textBaseline = 'top';
   ctx.beginPath();
 
@@ -207,19 +201,19 @@ function draw(): void {
   }
 
   ctx.stroke();
-  ctx.fillStyle = color('--color-neutral-800');
+  ctx.fillStyle = color('--border');
   ctx.fillRect(0, RULER - 1, width, 1);
 
   for (const y of hasBacking.value ? [backingTop, leadTop, screenTop] : [leadTop, screenTop]) ctx.fillRect(0, y, width, 1);
 
-  // Waveform, played part in the accent.
+  // Waveform, played part in the primary.
   const p = peaks.value;
 
   if (p) {
     const mid = RULER + WAVE_HEIGHT / 2;
     const half = WAVE_HEIGHT / 2 - 6;
-    const played = color('--color-accent-400');
-    const rest = color('--color-neutral-700');
+    const played = color('--primary');
+    const rest = color('--timeline-line');
 
     for (let x = 0; x < width; x += BAR_STEP) {
       const r = p.range(xToTime(v, x), xToTime(v, x + BAR_STEP));
@@ -233,7 +227,7 @@ function draw(): void {
     }
   }
 
-  stripes ??= stripePattern(ctx, color('--color-accent-800'), color('--color-accent-900'));
+  stripes ??= stripePattern(ctx, color('--primary-fill'), color('--primary-soft'));
 
   if (hasBacking.value) drawBlocks(ctx, color, backing.value, backingTop + 6, BACKING_HEIGHT - 12);
 
@@ -242,7 +236,7 @@ function draw(): void {
 
   // Drag guide and playhead.
   if (dragGuideMs !== null) {
-    ctx.strokeStyle = color('--color-accent-300');
+    ctx.strokeStyle = color('--primary-text');
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
     ctx.moveTo(Math.round(timeToX(v, dragGuideMs)) + 0.5, 0);
@@ -251,7 +245,7 @@ function draw(): void {
     ctx.setLineDash([]);
   }
 
-  const edge = color('--color-accent');
+  const edge = color('--primary');
 
   ctx.save();
   ctx.strokeStyle = edge;
@@ -279,12 +273,12 @@ function draw(): void {
 /** The syllables of one track, in its lane. */
 function drawBlocks(ctx: CanvasRenderingContext2D, color: Colors, list: readonly SyllableRef[], top: number, height: number): void {
   const v = view.value;
-  const fill = color('--color-accent-800');
-  const edge = color('--color-accent');
-  const bright = color('--color-accent-100');
+  const fill = color('--primary-fill');
+  const edge = color('--primary');
+  const bright = color('--primary-text');
   const tinted = tints.value;
 
-  ctx.font = '11px "Inter Variable", system-ui, sans-serif';
+  ctx.font = '11px "Geist Variable", system-ui, sans-serif';
   ctx.textBaseline = 'middle';
 
   for (let i = firstVisible(list, v.startMs); i < list.length; i++) {
@@ -306,7 +300,7 @@ function drawBlocks(ctx: CanvasRenderingContext2D, color: Colors, list: readonly
     ctx.beginPath();
     ctx.roundRect(x0 + 0.5, top + 0.5, Math.max(1, w - 1), height - 1, Math.min(5, w / 2));
 
-    if (current) ctx.fillStyle = color('--color-accent-600');
+    if (current) ctx.fillStyle = color('--timeline-current');
     else if (flagged) ctx.fillStyle = stripes!;
     else if (tint) {
       ctx.fillStyle = tint;
@@ -348,11 +342,11 @@ function drawScreen(ctx: CanvasRenderingContext2D, color: Colors, laneTop: numbe
 
   const v = view.value;
   const rowHeight = (SCREEN_HEIGHT - 2 * SCREEN_INSET) / s.rows;
-  const moved = color('--color-accent');
-  const handle = color('--color-neutral-400');
-  const bar = color('--color-neutral-800');
-  const selectedBar = color('--color-accent-800');
-  const selectedEdge = color('--color-accent-400');
+  const moved = color('--primary');
+  const handle = color('--muted-foreground');
+  const bar = color('--border');
+  const selectedBar = color('--primary-fill');
+  const selectedEdge = color('--primary');
 
   for (const span of s.spans) {
     const x0 = timeToX(v, span.showAt);
@@ -374,7 +368,7 @@ function drawScreen(ctx: CanvasRenderingContext2D, color: Colors, laneTop: numbe
       ctx.stroke();
     }
 
-    // The ends: in the accent where they were moved by hand.
+    // The ends: in the primary where they were moved by hand.
     ctx.fillStyle = span.movedShow ? moved : handle;
     ctx.fillRect(x0, top, 2, h);
 
@@ -711,30 +705,43 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="timeline">
-    <header>
-      <h2>Timeline</h2>
-      <span class="range tabular">{{ range.from }} – {{ range.to }}</span>
-      <span class="spacer"></span>
-      <button class="icon" aria-label="Zoom out" title="Zoom out (Ctrl + wheel)" @click="zoom(1.5)"><PhMagnifyingGlassMinus /></button>
-      <span class="span tabular">{{ range.span }}</span>
-      <button class="icon" aria-label="Zoom in" title="Zoom in (Ctrl + wheel)" @click="zoom(1 / 1.5)"><PhMagnifyingGlassPlus /></button>
+  <section class="bg-card flex flex-col border-t">
+    <header class="flex h-[42px] flex-none items-center gap-2.5 pr-2.5 pl-3">
+      <h2 class="text-[13px] font-semibold">Timeline</h2>
+      <span class="text-muted-foreground font-mono text-xs tabular-nums">{{ range.from }} – {{ range.to }}</span>
+      <span class="flex-1"></span>
+      <div class="text-muted-foreground flex items-center gap-0.5">
+        <Button variant="ghost" size="icon-sm" aria-label="Zoom out" title="Zoom out (Ctrl + wheel)" @click="zoom(1.5)">
+          <ZoomOut />
+        </Button>
+        <span class="w-9 text-center font-mono text-xs tabular-nums">{{ range.span }}</span>
+        <Button variant="ghost" size="icon-sm" aria-label="Zoom in" title="Zoom in (Ctrl + wheel)" @click="zoom(1 / 1.5)">
+          <ZoomIn />
+        </Button>
+      </div>
     </header>
-    <div class="body">
-      <div class="labels" aria-hidden="true" :style="{ paddingTop: `${RULER}px` }">
-        <span :style="{ height: `${WAVE_HEIGHT}px` }"><PhWaveform />Audio</span>
-        <span v-if="hasBacking" class="lane" :style="{ height: `${BACKING_HEIGHT}px` }"><PhMicrophoneStage />Backing</span>
-        <span class="lane" :style="{ height: `${LANE_HEIGHT}px` }"><PhTextAa />{{ hasBacking ? 'Lead' : 'Lyrics' }}</span>
+    <div class="grid grid-cols-[96px_minmax(0,1fr)]">
+      <div
+        class="labels text-muted-foreground flex flex-col text-xs [&>span]:flex [&>span]:items-center [&>span]:gap-1.5 [&>span]:pl-3 [&_svg]:size-3.5"
+        aria-hidden="true"
+        :style="{ paddingTop: `${RULER}px` }"
+      >
+        <span :style="{ height: `${WAVE_HEIGHT}px` }"><AudioWaveform />Audio</span>
+        <span v-if="hasBacking" class="border-t" :style="{ height: `${BACKING_HEIGHT}px` }"><Mic />Backing</span>
+        <span class="border-t" :style="{ height: `${LANE_HEIGHT}px` }">
+          <PenLine />{{ hasBacking ? 'Lead' : 'Lyrics' }}
+        </span>
         <span
-          class="lane"
+          class="border-t"
           :style="{ height: `${SCREEN_HEIGHT}px` }"
           title="When the lines are on screen. Drag the ends of a bar to change it; double-click it to reset."
-          ><PhMonitor />Screen</span
+          ><Monitor />Screen</span
         >
       </div>
       <!-- Nothing overlaps the canvas, so its pixels and pointer offsets share one origin. -->
       <canvas
         ref="canvas"
+        class="block w-full touch-none"
         data-testid="timeline"
         :style="{ height: `${lanes.height}px`, cursor }"
         @pointerdown="onPointerDown"
@@ -747,63 +754,3 @@ onBeforeUnmount(() => {
     </div>
   </section>
 </template>
-
-<style scoped>
-.timeline {
-  display: flex;
-  flex-direction: column;
-  background: var(--color-surface);
-  box-shadow: inset 0 1px 0 var(--color-divider);
-}
-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 38px;
-  padding: 0 10px 0 12px;
-}
-h2 {
-  font-size: 13px;
-}
-.range,
-.span {
-  font-size: 12px;
-  color: var(--color-neutral-500);
-}
-.span {
-  width: 36px;
-  text-align: center;
-  color: var(--color-neutral-400);
-}
-.spacer {
-  flex: 1;
-}
-header button.icon {
-  width: 26px;
-  height: 26px;
-}
-.body {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-}
-.labels {
-  display: flex;
-  flex-direction: column;
-  font-size: 12px;
-  color: var(--color-neutral-400);
-}
-.labels span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 12px;
-}
-.lane {
-  box-shadow: inset 0 1px 0 var(--color-divider);
-}
-canvas {
-  display: block;
-  width: 100%;
-  touch-action: none;
-}
-</style>

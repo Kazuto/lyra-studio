@@ -6,7 +6,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { AlignRequest } from '../src/shared/ipc-contract';
-import { ffmpegBin, launch, newProject, savedSyllables, setupProject, tempDir } from './app';
+import { choose, ffmpegBin, launch, newProject, savedSyllables, setupProject, tempDir } from './app';
 
 const TINY = join(__dirname, '../../../packages/ml/test/fixtures/tiny-ctc');
 const MODEL_URL = 'https://huggingface.co/lyra-test/tiny-ctc/resolve/main';
@@ -173,8 +173,8 @@ test('ml: the wizard times the song; the workspace re-times a line between its n
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
 
-  await expect(page.getByRole('combobox', { name: /^Listen to/ })).toHaveValue('vocals');
-  await page.getByRole('combobox', { name: /^Model/ }).selectOption('tiny-test');
+  await expect(page.getByRole('combobox', { name: 'Listen to' })).toHaveText('Vocal stem');
+  await choose(page, page.getByRole('combobox', { name: 'Model' }), /^Tiny test model/);
   await page.getByRole('button', { name: 'Download model' }).click();
   await page.getByRole('button', { name: 'Time automatically' }).click();
   await expect(page.getByTestId('draft-summary')).toContainText('4 syllables placed');

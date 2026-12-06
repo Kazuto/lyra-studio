@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
-import { PhFolder, PhInfo } from '@phosphor-icons/vue';
+import { Folder, Info } from '@lucide/vue';
 import { setMeta, SUPPORTED_LANGUAGES, type LanguageCode } from '@lyra/core';
 import { PROJECT_EXTENSION, projectFolderBase } from '../../../shared/project-name';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { LANGUAGE_NAMES } from '../format';
 import { useAutoTimingStore } from '../stores/autoTiming';
 import { useProjectStore } from '../stores/project';
@@ -28,6 +31,8 @@ const taggedText = computed(() =>
   tagged.value.length === 2 ? 'Title and artist were' : tagged.value[0] === 'title' ? 'The title was' : 'The artist was',
 );
 
+const setLanguage = (language: unknown) => project.execute(setMeta({ language: language as LanguageCode }));
+
 function onMeta(field: 'title' | 'artist', e: Event): void {
   project.execute(setMeta({ [field]: (e.target as HTMLInputElement).value }));
   typed[field] = null;
@@ -48,102 +53,64 @@ function chooseLocation(): Promise<void> {
 </script>
 
 <template>
-  <div class="step">
-    <div class="field">
-      <span class="label">Audio files</span>
+  <div class="flex max-w-[780px] flex-col gap-5 pt-1">
+    <div class="flex flex-col gap-2">
+      <Label as="span">Audio files</Label>
       <AudioFileRows song-replaceable @tagged="tagged = $event" />
     </div>
-    <div class="pair">
-      <div class="field">
-        <label for="meta-title">Title</label>
-        <input
+    <div class="grid grid-cols-2 gap-3.5">
+      <div class="flex flex-col gap-2">
+        <Label for="meta-title">Title</Label>
+        <Input
           id="meta-title"
-          :value="typed.title ?? doc.meta.title"
-          @input="typed.title = ($event.target as HTMLInputElement).value"
+          :model-value="typed.title ?? doc.meta.title"
+          @update:model-value="typed.title = String($event)"
           @change="onMeta('title', $event)"
         />
       </div>
-      <div class="field">
-        <label for="meta-artist">Artist</label>
-        <input
+      <div class="flex flex-col gap-2">
+        <Label for="meta-artist">Artist</Label>
+        <Input
           id="meta-artist"
-          :value="typed.artist ?? doc.meta.artist"
-          @input="typed.artist = ($event.target as HTMLInputElement).value"
+          :model-value="typed.artist ?? doc.meta.artist"
+          @update:model-value="typed.artist = String($event)"
           @change="onMeta('artist', $event)"
         />
       </div>
     </div>
-    <div class="pair">
-      <div class="field">
-        <label for="meta-language">Language</label>
-        <select
-          id="meta-language"
-          :value="doc.meta.language"
-          @change="project.execute(setMeta({ language: ($event.target as HTMLSelectElement).value as LanguageCode }))"
-        >
-          <option v-for="lang in SUPPORTED_LANGUAGES" :key="lang" :value="lang">{{ LANGUAGE_NAMES[lang] }}</option>
-        </select>
-        <span class="hint">Used to split the syllables and to choose the timing model.</span>
+    <div class="grid grid-cols-2 gap-3.5">
+      <div class="flex flex-col gap-2">
+        <Label for="meta-language">Language</Label>
+        <Select :model-value="doc.meta.language" @update:model-value="setLanguage">
+          <SelectTrigger id="meta-language" class="w-full"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="lang in SUPPORTED_LANGUAGES" :key="lang" :value="lang">
+              {{ LANGUAGE_NAMES[lang] }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+        <span class="text-muted-foreground text-xs">Used to split the syllables and to choose the timing model.</span>
       </div>
-      <div v-if="project.naming" class="field">
-        <span id="save-to" class="label">Save to</span>
+      <div v-if="project.naming" class="flex flex-col gap-2">
+        <Label id="save-to" as="span">Save to</Label>
+        <!-- Looks like the fields around it; a click picks another folder. -->
         <button
-          class="location"
+          type="button"
+          class="border-input focus-visible:ring-ring hover:bg-accent/50 flex h-9 w-full items-center gap-2 rounded-md border bg-transparent px-3 text-[13px] shadow-xs transition-colors outline-none focus-visible:ring-1 disabled:opacity-50"
           aria-labelledby="save-to"
           :title="`${project.location} — choose another folder`"
           :disabled="moving || autoTiming.running"
           @click="chooseLocation"
         >
-          <PhFolder />
-          <span class="path">{{ moving ? 'Moving…' : project.location }}</span>
-          <span class="change">Change…</span>
+          <Folder class="text-muted-foreground size-3.5 flex-none" />
+          <span class="flex-1 truncate text-left">{{ moving ? 'Moving…' : project.location }}</span>
+          <span class="text-primary text-xs">Change…</span>
         </button>
-        <span class="hint" data-testid="folder-name">As “{{ folderName }}”</span>
+        <span class="text-muted-foreground text-xs" data-testid="folder-name">As “{{ folderName }}”</span>
       </div>
     </div>
-    <p v-if="tagged.length > 0" class="hint tagged"><PhInfo />{{ taggedText }} read from the song's tags.</p>
+    <p v-if="tagged.length > 0" class="text-muted-foreground -mt-2 flex items-center gap-1.5 text-xs">
+      <Info class="size-[13px]" />{{ taggedText }} read from the song's tags.
+    </p>
   </div>
 </template>
-
-<style scoped>
-.step {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  max-width: 760px;
-}
-.pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-}
-/* Looks like the fields around it; a click picks another folder. */
-.location {
-  justify-content: flex-start;
-  gap: 8px;
-  height: 32px;
-  padding: 0 10px;
-  border-color: var(--color-divider);
-  font-weight: 400;
-  background: var(--color-surface);
-}
-.location svg {
-  color: var(--color-neutral-500);
-}
-.path {
-  overflow: hidden;
-  flex: 1;
-  text-align: left;
-  text-overflow: ellipsis;
-}
-.change {
-  font-size: 12px;
-  color: var(--color-accent);
-}
-.tagged {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: -8px;
-}
-</style>

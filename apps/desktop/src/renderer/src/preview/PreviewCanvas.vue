@@ -21,6 +21,8 @@ import { loopDistance, loopedSeconds } from './video-sync';
 
 /** How far a playing video may drift from the song before it is sought back. */
 const MAX_DRIFT_S = 0.15;
+/** A note over the preview's corner. */
+const STATUS = 'absolute bottom-2.5 left-3 rounded-sm bg-black/60 px-2.5 py-1 text-xs text-zinc-200';
 
 const project = useProjectStore();
 const transport = useTransportStore();
@@ -161,10 +163,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="preview" :style="{ backgroundColor: project.doc?.background.color }">
+  <!-- Fills its container (which must set container-type: size) as far as 16:9 allows. Later
+       positioned elements paint on top: the picture, the dim, then the lyrics. -->
+  <div
+    class="relative aspect-video w-[min(100cqw,100cqh*16/9)] overflow-hidden rounded-lg border bg-black shadow-sm"
+    :style="{ backgroundColor: project.doc?.background.color }"
+  >
     <img
       v-if="media?.kind === 'image' && background.url"
-      class="layer media"
+      class="absolute inset-0 size-full object-cover"
       :src="background.url"
       alt=""
       data-testid="preview-background"
@@ -172,7 +179,7 @@ onBeforeUnmount(() => {
     <video
       v-else-if="media?.kind === 'video' && background.url"
       ref="video"
-      class="layer media"
+      class="absolute inset-0 size-full object-cover"
       :src="background.url"
       muted
       loop
@@ -184,57 +191,14 @@ onBeforeUnmount(() => {
     <canvas
       v-else-if="generated"
       ref="generatedCanvas"
-      class="layer"
+      class="absolute inset-0 size-full"
       data-testid="preview-generated"
     ></canvas>
-    <div v-if="media" class="layer dim" :style="{ opacity: media.dim }"></div>
-    <canvas ref="canvas" data-testid="preview"></canvas>
-    <p v-if="background.preparing" class="status">Preparing video…</p>
-    <p v-else-if="generated && unsupported" class="status">
+    <div v-if="media" class="absolute inset-0 size-full bg-black" :style="{ opacity: media.dim }"></div>
+    <canvas ref="canvas" class="relative block size-full" data-testid="preview"></canvas>
+    <p v-if="background.preparing" :class="STATUS">Preparing video…</p>
+    <p v-else-if="generated && unsupported" :class="STATUS">
       This computer can’t draw generated backgrounds, so the background color is used.
     </p>
   </div>
 </template>
-
-<style scoped>
-/* Fills its container (which must set container-type: size) as far as 16:9 allows. */
-.preview {
-  position: relative;
-  width: min(100cqw, 100cqh * 16 / 9);
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: var(--radius-md);
-  background: #000;
-  box-shadow: var(--shadow-sm);
-}
-/* Later positioned elements paint on top: the picture, the dim, then the lyrics. */
-.layer {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.media {
-  object-fit: cover;
-}
-.dim {
-  background: #000;
-}
-canvas {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.status {
-  position: absolute;
-  left: 12px;
-  bottom: 10px;
-  margin: 0;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  background: rgb(0 0 0 / 0.6);
-  color: var(--color-neutral-200);
-  font-size: 12px;
-}
-</style>

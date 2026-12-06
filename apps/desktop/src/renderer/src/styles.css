@@ -1,499 +1,124 @@
 /*
- * Nocturne: the editor's design system (tokens and base components, from the Claude Design project).
- * Outlined controls rather than filled ones, the accent used sparingly, no pure black or white.
+ * The editor's look: Tailwind and shadcn-vue (components/ui), with the tokens of the Claude Design
+ * mockup. Dark only: zinc neutrals and one violet primary.
  */
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* The app has no light theme, so shadcn's dark: variants always apply. */
+@custom-variant dark (&);
+
 :root {
   color-scheme: dark;
-  --color-bg: #161826;
-  --color-surface: #232532;
-  --color-text: #e9e9ed;
-  --color-accent: #9184d9;
-  --color-divider: color-mix(in srgb, #e9e9ed 16%, transparent);
-  --color-neutral-100: #f3f5fe;
-  --color-neutral-200: #e4e7f5;
-  --color-neutral-300: #cfd3e5;
-  --color-neutral-400: #b2b6ca;
-  --color-neutral-500: #9397ab;
-  --color-neutral-600: #75798c;
-  --color-neutral-700: #595d6c;
-  --color-neutral-800: #3f424d;
-  --color-neutral-900: #292b31;
-  --color-accent-100: #f5f4ff;
-  --color-accent-200: #e7e5fe;
-  --color-accent-300: #d2cefd;
-  --color-accent-400: #b5abfc;
-  --color-accent-500: #968ae0;
-  --color-accent-600: #796cbf;
-  --color-accent-700: #5d5294;
-  --color-accent-800: #423a6a;
-  --color-accent-900: #2b2741;
-  /* Not part of Nocturne: errors and warnings, kept as muted as the palette. */
-  --color-danger: oklch(0.74 0.13 25);
-  --color-warning: oklch(0.8 0.11 75);
-  --font-body: 'Inter Variable', system-ui, sans-serif;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 14px;
-  --shadow-sm: 0 0 0 1px var(--color-neutral-800);
-  --shadow-md: 0 0 0 1px var(--color-neutral-700), 0 6px 18px rgb(0 0 0 / 0.55);
-  --shadow-lg: 0 0 0 1px var(--color-neutral-500), 0 16px 40px rgb(0 0 0 / 0.65);
-  font-family: var(--font-body);
-  font-size: 13px;
-  line-height: 1.45;
-  -webkit-font-smoothing: antialiased;
+  --radius: 0.5rem;
+  --background: hsl(240 10% 3.9%);
+  --foreground: hsl(0 0% 98%);
+  --card: hsl(240 7% 6.5%);
+  --card-foreground: hsl(0 0% 98%);
+  --popover: hsl(240 6% 9%);
+  --popover-foreground: hsl(0 0% 98%);
+  --primary: hsl(255 92% 76%);
+  --primary-foreground: hsl(240 10% 3.9%);
+  /* The primary hue as a fill, light text on it and a faint tint: timeline blocks, the current syllable. */
+  --primary-fill: hsl(262 55% 24%);
+  --primary-text: hsl(250 95% 94%);
+  --primary-soft: hsl(262 40% 14%);
+  --secondary: hsl(240 3.7% 15.9%);
+  --secondary-foreground: hsl(0 0% 98%);
+  --muted: hsl(240 3.7% 15.9%);
+  --muted-foreground: hsl(240 5% 64.9%);
+  /* Quieter than muted text: untimed syllables, placeholders in lists. */
+  --subtle: hsl(240 5% 55%);
+  --accent: hsl(240 3.7% 15.9%);
+  --accent-foreground: hsl(0 0% 98%);
+  --destructive: hsl(0 62.8% 30.6%);
+  --destructive-foreground: hsl(0 0% 98%);
+  --border: hsl(240 3.7% 15.9%);
+  --input: hsl(240 3.7% 15.9%);
+  --ring: hsl(255 92% 76%);
+  /* Read by name by the timeline canvas: its ticks and idle waveform, and the block being tapped. */
+  --timeline-line: hsl(240 5.3% 26.1%);
+  --timeline-current: hsl(263 70% 50%);
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+@theme inline {
+  --font-sans: 'Geist Variable', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-fill: var(--primary-fill);
+  --color-primary-text: var(--primary-text);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
-body {
-  margin: 0;
-  background: var(--color-bg);
-  color: var(--color-text);
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  /* 13px body text; rem sizes (the utilities' text, spacing and radii) stay on the 16px root. */
+  html,
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+
+  body {
+    @apply text-[13px];
+    font-feature-settings:
+      'rlig' 1,
+      'calt' 1;
+  }
+
+  ::selection {
+    @apply bg-primary/30;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 5px;
+    background: var(--muted) padding-box;
+  }
+
+  /* The top bar moves the window (TopBar.vue); controls in it, and what they open, stay clickable. */
+  button,
+  input,
+  select,
+  textarea,
+  [role='dialog'],
+  [role='menu'],
+  [role='listbox'] {
+    -webkit-app-region: no-drag;
+  }
 }
 
-h1,
-h2,
-h3 {
-  font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  margin: 0;
-}
-h2 {
-  font-size: 20px;
-}
-p {
-  margin: 0;
-}
-code {
-  font-family: inherit;
-  padding: 1px 6px;
-  border-radius: var(--radius-sm);
-  background: var(--color-neutral-800);
-  color: var(--color-neutral-100);
-}
-::selection {
-  background: color-mix(in srgb, var(--color-accent) 30%, transparent);
-}
-:focus {
-  outline: none;
-}
-:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-::-webkit-scrollbar-thumb {
-  border: 3px solid transparent;
-  border-radius: 5px;
-  background: var(--color-neutral-800) padding-box;
-}
-
-/* Buttons: secondary by default; .primary is outlined in the accent, never filled. */
-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 12px;
-  font: inherit;
-  font-weight: 500;
-  white-space: nowrap;
-  color: var(--color-text);
-  background: transparent;
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-}
-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-text) 7%, transparent);
-}
-button:active:not(:disabled) {
-  background: color-mix(in srgb, var(--color-text) 14%, transparent);
-}
-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-button svg {
-  flex: none;
-  font-size: 15px;
-}
-button.primary {
-  color: var(--color-accent);
-  border-color: var(--color-accent);
-}
-button.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-}
-button.primary:active:not(:disabled) {
-  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
-}
-button.ghost {
-  border-color: transparent;
-  color: var(--color-neutral-300);
-  padding: 0 8px;
-}
-/* An accent text button, for actions inside content ("Replace", "Run again"). */
-button.link {
-  border-color: transparent;
-  color: var(--color-accent);
-  height: 26px;
-  padding: 0 8px;
-  font-size: 12px;
-}
-button.link:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-}
-button.icon {
-  width: 30px;
-  padding: 0;
-  border-color: transparent;
-  color: var(--color-neutral-400);
-}
-button.icon svg {
-  font-size: 16px;
-}
-
-/* Text-like fields; radios, checkboxes and sliders are styled below. */
-input:not([type='radio'], [type='checkbox'], [type='range']),
-select,
-textarea {
-  font: inherit;
-  color: var(--color-text);
-  caret-color: var(--color-accent);
-  background: var(--color-surface);
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-md);
-  min-height: 32px;
-  padding: 5px 10px;
-}
-input:not([type='radio'], [type='checkbox'], [type='range']):hover,
-select:hover,
-textarea:hover {
-  border-color: color-mix(in srgb, var(--color-text) 45%, transparent);
-}
-input:not([type='radio'], [type='checkbox'], [type='range']):focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  border-color: var(--color-accent);
-  outline: none;
-}
-input:disabled,
-select:disabled {
-  opacity: 0.45;
-}
-input[type='radio'],
-input[type='checkbox'] {
-  accent-color: var(--color-accent);
-  margin: 0;
-}
-/*
- * Customizable select (Chromium 135+): still a native <select> for the keyboard, forms and tests,
- * but its picker is styled here instead of being drawn by the system.
- */
-select {
-  appearance: none;
-  appearance: base-select;
-  padding-right: 30px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%239397ab'%3E%3Cpath d='M213.66 101.66l-80 80a8 8 0 0 1-11.32 0l-80-80a8 8 0 0 1 11.32-11.32L128 164.69l74.34-74.35a8 8 0 0 1 11.32 11.32z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 9px center;
-  background-size: 14px;
-}
-/* The caret is the background image above. */
-select::picker-icon {
-  display: none;
-}
-::picker(select) {
-  appearance: base-select;
-  margin: 4px 0;
-  padding: 4px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-md);
-  color: var(--color-text);
-}
-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 30px;
-  padding: 0 10px;
-  border-radius: 6px;
-  background: var(--color-surface);
-}
-option:hover:not(:disabled),
-option:focus-visible {
-  outline: none;
-  background: color-mix(in srgb, var(--color-text) 8%, var(--color-surface));
-}
-option:checked {
-  color: var(--color-accent);
-}
-option::checkmark {
-  order: 1;
-  margin-left: auto;
-}
-option:disabled {
-  opacity: 0.45;
-}
-
-/* Sliders show their filled part through --fill (a percentage set by the component). */
-input[type='range'] {
-  appearance: none;
-  min-height: 0;
-  height: 4px;
-  padding: 0;
-  border: none;
-  border-radius: 2px;
-  background: linear-gradient(to right, var(--color-accent) var(--fill, 0%), var(--color-neutral-800) var(--fill, 0%));
-  cursor: pointer;
-}
-input[type='range']::-webkit-slider-thumb {
-  appearance: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--color-accent-200);
-  box-shadow: 0 0 0 3px var(--color-accent-800);
-}
-input[type='range']:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 4px;
-}
-
-/* An on/off switch: <input type="checkbox" class="toggle">. */
-input.toggle {
-  appearance: none;
-  position: relative;
-  flex: none;
-  width: 30px;
-  height: 18px;
-  min-height: 0;
-  padding: 0;
-  margin: 0;
-  border: none;
-  border-radius: 9px;
-  background: var(--color-neutral-800);
-  box-shadow: inset 0 0 0 1px var(--color-neutral-700);
-  cursor: pointer;
-}
-input.toggle::before {
-  content: '';
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--color-neutral-500);
-  transition: left 0.12s;
-}
-input.toggle:checked {
-  background: var(--color-accent-800);
-  box-shadow: inset 0 0 0 1px var(--color-accent);
-}
-input.toggle:checked::before {
-  left: 15px;
-  background: var(--color-accent-200);
-}
-
-progress {
-  appearance: none;
-  display: block;
-  width: 100%;
-  height: 4px;
-  border: none;
-  border-radius: 2px;
-  overflow: hidden;
-  background: var(--color-neutral-800);
-}
-progress::-webkit-progress-bar {
-  background: var(--color-neutral-800);
-}
-progress::-webkit-progress-value {
-  background: var(--color-accent);
-  box-shadow: 0 0 10px var(--color-accent);
-}
-
-/*
- * Segmented control: .seg around label.seg-opt > input[type=radio] (see SegmentedControl.vue). Each
- * option has its own border, overlapping its neighbour's, so the checked one's accent border takes
- * the place of the grey one rather than sitting inside it.
- */
-.seg {
-  display: inline-flex;
-}
-.seg-opt {
-  position: relative;
-  display: inline-flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 4px 10px;
-  font-size: 12px;
-  white-space: nowrap;
-  border: 1px solid var(--color-divider);
-}
-.seg-opt + .seg-opt {
-  margin-left: -1px;
-}
-.seg-opt:first-child {
-  border-radius: var(--radius-md) 0 0 var(--radius-md);
-}
-.seg-opt:last-child {
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
-}
-/* The radio covers its option, invisibly, so clicking anywhere on it picks it. */
-.seg-opt input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.seg-opt input:disabled {
-  cursor: default;
-}
-.seg-opt:has(input:checked) {
-  z-index: 1;
-  color: var(--color-accent);
-  border-color: var(--color-accent);
-}
-.seg-opt:not(:has(input:checked)):hover {
-  background: color-mix(in srgb, var(--color-text) 7%, transparent);
-}
-.seg-opt:has(input:focus-visible) {
-  outline: 2px solid var(--color-accent);
-  outline-offset: -2px;
-}
-.seg-opt:has(input:disabled) {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.tag {
-  display: inline-flex;
-  align-items: center;
-  font-size: 11px;
-  letter-spacing: 0.02em;
-  padding: 2px 8px;
-  border-radius: 6px;
-  white-space: nowrap;
-}
-.tag-accent {
-  background: var(--color-accent-800);
-  color: var(--color-accent-100);
-}
-.tag-neutral {
-  background: var(--color-neutral-800);
-  color: var(--color-neutral-100);
-}
-.tag-outline {
-  box-shadow: inset 0 0 0 1px var(--color-accent);
-  color: var(--color-accent);
-}
-
-/* Small uppercase section label. */
-.kicker {
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-accent);
-}
-
-/* A keyboard key. */
-/* The top bar moves the window (TopBar.vue); controls in it, and what they open, stay clickable. */
-button,
-input,
-select,
-textarea,
-dialog,
-[popover] {
-  -webkit-app-region: no-drag;
-}
-
-kbd {
-  display: inline-block;
-  min-width: 18px;
-  padding: 0 6px;
-  font: inherit;
-  font-size: 11px;
-  line-height: 18px;
-  text-align: center;
-  border-radius: var(--radius-sm);
-  color: var(--color-neutral-200);
-  box-shadow:
-    inset 0 0 0 1px var(--color-neutral-700),
-    inset 0 -2px 0 var(--color-neutral-700);
-}
-
-/* Labelled form field: .field > label + control. */
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-.field > label,
-.field > .label {
-  font-size: 12px;
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
-}
-
-dialog {
-  width: min(32rem, 90vw);
-  padding: 20px 22px;
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: none;
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-}
-dialog::backdrop {
-  background: color-mix(in srgb, var(--color-bg) 70%, transparent);
-  backdrop-filter: blur(2px);
-}
-dialog h2 {
-  margin-bottom: 12px;
-}
-dialog footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin: 18px -22px -20px;
-  padding: 12px 22px;
-  box-shadow: inset 0 1px 0 var(--color-divider);
-}
-
-.muted {
-  color: var(--color-neutral-400);
-}
-.hint {
-  font-size: 12px;
-  color: var(--color-neutral-500);
-}
-.error {
-  color: var(--color-danger);
-}
-.warning {
-  color: var(--color-warning);
-}
-.tabular {
-  font-variant-numeric: tabular-nums;
+/* A section heading in a panel: "Text", "Wipe", "Shortcuts". */
+@utility section-label {
+  @apply text-muted-foreground text-xs font-medium;
 }

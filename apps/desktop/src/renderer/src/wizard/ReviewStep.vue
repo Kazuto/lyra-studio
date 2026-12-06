@@ -27,93 +27,25 @@ function toggle(word: Word, at: number): void {
 </script>
 
 <template>
-  <div class="step">
-    <div class="legend">
-      <span class="key"><span class="split-mark"></span>Split</span>
-      <span class="key"><span class="hover-mark"></span>Click to split here</span>
-      <span class="spacer"></span>
+  <div class="flex h-full flex-col gap-2.5">
+    <div class="text-muted-foreground flex items-center gap-4 text-xs">
+      <span class="flex items-center gap-1.5"><span class="bg-primary h-3.5 w-0.5 rounded-[1px]"></span>Split</span>
+      <span class="flex items-center gap-1.5">
+        <span class="border-muted-foreground h-3.5 w-0 border-l-2 border-dashed"></span>Click to split here
+      </span>
+      <span class="flex-1"></span>
       <span>{{ counts.lines }} lines · {{ counts.words }} words · {{ counts.syllables }} syllables</span>
     </div>
-    <div class="lines">
+    <div class="lines bg-background min-h-0 flex-1 overflow-auto rounded-md border py-1.5">
       <template v-for="(line, i) in doc.lines" :key="line.id">
-        <hr v-if="i > 0 && breaks.has(line.id)" />
-        <div class="line">
-          <div class="words">
+        <hr v-if="i > 0 && breaks.has(line.id)" class="mx-3.5 my-2 border-t border-dashed" />
+        <div class="hover:bg-muted/50 grid grid-cols-[minmax(0,1fr)_40px] items-center gap-3 px-3.5 py-1">
+          <div class="flex flex-wrap gap-x-[18px] gap-y-1">
             <SyllableWord v-for="word in line.words" :key="word.id" :word="word" @toggle="toggle(word, $event)" />
           </div>
-          <span class="count">{{ syllableCount(line) }}</span>
+          <span class="text-muted-foreground text-right text-xs tabular-nums">{{ syllableCount(line) }}</span>
         </div>
       </template>
     </div>
   </div>
 </template>
-
-<style scoped>
-.step {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  height: 100%;
-}
-.legend {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  font-size: 12px;
-  color: var(--color-neutral-400);
-}
-.key {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.split-mark {
-  width: 2px;
-  height: 14px;
-  border-radius: 1px;
-  background: var(--color-accent);
-}
-.hover-mark {
-  width: 0;
-  height: 14px;
-  border-left: 2px dashed var(--color-neutral-400);
-}
-.spacer {
-  flex: 1;
-}
-.lines {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 6px 0;
-  border-radius: var(--radius-md);
-  background: var(--color-bg);
-}
-.line {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 40px;
-  gap: 12px;
-  align-items: center;
-  padding: 4px 14px;
-}
-.line:hover {
-  background: color-mix(in srgb, var(--color-text) 5%, transparent);
-}
-.words {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 18px;
-  row-gap: 4px;
-}
-.count {
-  font-size: 12px;
-  text-align: right;
-  color: var(--color-neutral-500);
-}
-hr {
-  height: 1px;
-  margin: 8px 14px;
-  border: none;
-  background: linear-gradient(to right, transparent, var(--color-divider) 48px, var(--color-divider) calc(100% - 48px), transparent);
-}
-</style>

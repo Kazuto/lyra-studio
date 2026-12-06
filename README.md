@@ -111,5 +111,5 @@ the release.
 ## License
 
 GPL-3.0-or-later. The app bundles ffmpeg (GPL build), Rubber Band (GPL) and the
-fonts Noto Sans, Inter, Montserrat, Nunito, Oswald and Playfair Display (SIL Open
-Font License).
+fonts Noto Sans, Inter, Montserrat, Nunito, Oswald, Playfair Display and, for the
+editor, Geist (SIL Open Font License).

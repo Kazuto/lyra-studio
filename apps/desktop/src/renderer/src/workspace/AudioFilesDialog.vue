@@ -1,24 +1,26 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { Button } from '../components/ui/button';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import AudioFileRows from '../wizard/AudioFileRows.vue';
 
-const dialog = ref<HTMLDialogElement | null>(null);
+const shown = ref(false);
 
-defineExpose({ open: () => dialog.value?.showModal() });
+defineExpose({ open: () => (shown.value = true) });
 </script>
 
 <template>
-  <dialog ref="dialog" class="audio-files" aria-label="Audio files">
-    <h2>Audio files</h2>
-    <AudioFileRows />
-    <footer>
-      <button @click="dialog?.close()">Close</button>
-    </footer>
-  </dialog>
+  <Dialog v-model:open="shown">
+    <DialogContent class="w-[min(44rem,90vw)] sm:max-w-none" @interact-outside="(e) => e.preventDefault()">
+      <DialogHeader>
+        <DialogTitle>Audio files</DialogTitle>
+      </DialogHeader>
+      <div>
+        <AudioFileRows />
+      </div>
+      <DialogFooter>
+        <Button variant="outline" @click="shown = false">Close</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
 </template>
-
-<style scoped>
-.audio-files {
-  width: min(44rem, 90vw);
-}
-</style>

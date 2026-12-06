@@ -3,10 +3,22 @@ import { onBeforeUnmount, ref, watch } from 'vue';
 import { AUDIO_SAMPLE_RATE } from '../../../shared/audio-format';
 import { CALIBRATION_CLICKS, CALIBRATION_USED, computeCalibration, renderClickTrack, type CalibrationResult } from '../audio/calibration';
 import type { Player } from '../audio/engine';
+import { Button } from '../components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog';
+import { Label } from '../components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { cn } from '../lib/utils';
 import { audioEngine, useTransportStore } from '../stores/transport';
 
 const transport = useTransportStore();
-const dialog = ref<HTMLDialogElement | null>(null);
+const shown = ref(false);
 const phase = ref<'idle' | 'running' | 'done'>('idle');
 const taps = ref<number[]>([]);
 const result = ref<CalibrationResult | null>(null);
@@ -15,7 +27,7 @@ let player: Player | null = null;
 function open(): void {
   phase.value = 'idle';
   result.value = null;
-  dialog.value?.showModal();
+  shown.value = true;
 }
 
 async function start(): Promise<void> {
@@ -67,8 +79,10 @@ async function accept(): Promise<void> {
   if (!result.value) return;
 
   await transport.updateSettings({ calibrationMs: Math.round(result.value.offsetMs) });
-  dialog.value?.close();
+  shown.value = false;
 }
+
+const setEngine = (engine: unknown) => transport.updateSettings({ stretchEngine: engine as 'finer' | 'faster' });
 
 function onClose(): void {
   window.removeEventListener('keydown', tap, true);
@@ -77,78 +91,66 @@ function onClose(): void {
   phase.value = 'idle';
 }
 
+watch(shown, (now) => {
+  if (!now) onClose();
+});
+
 onBeforeUnmount(onClose);
 
 defineExpose({ open });
 </script>
 
 <template>
-  <dialog ref="dialog" class="calibration" @close="onClose">
-    <h2>Tap calibration</h2>
-    <p class="muted">
-      You will hear {{ CALIBRATION_CLICKS }} clicks. Tap any key (or the pad) on each click, as you would while timing
-      lyrics. The last {{ CALIBRATION_USED }} taps set how much to shift every tap. Use the same headphones or speakers
-      you time with.
-    </p>
-    <p>
-      Current calibration: <strong>{{ transport.settings.calibrationMs }} ms</strong>
-    </p>
-    <button
-      class="pad"
-      :class="{ active: phase === 'running' }"
-      :disabled="phase !== 'running'"
-      @pointerdown="tap"
-    >
-      {{ phase === 'running' ? `Tap! (${taps.length})` : 'Tap pad' }}
-    </button>
-    <p v-if="phase === 'done' && result" data-testid="calibration-result">
-      Your taps land <strong>{{ Math.round(result.offsetMs) }} ms</strong> after the click (±{{
-        Math.round(result.spreadMs)
-      }}
-      ms, {{ result.matched }} taps).
-    </p>
-    <p v-else-if="phase === 'done'" class="error">Too few taps matched the clicks. Try again.</p>
-
-    <label class="engine">
-      Slow-down quality
-      <select
-        :value="transport.settings.stretchEngine"
-        @change="transport.updateSettings({ stretchEngine: ($event.target as HTMLSelectElement).value as 'finer' | 'faster' })"
-      >
-        <option value="finer">Best (more CPU)</option>
-        <option value="faster">Fast</option>
-      </select>
-    </label>
-
-    <footer>
-      <button @click="dialog?.close()">Close</button>
-      <button :disabled="phase === 'running'" @click="start">{{ phase === 'idle' ? 'Start' : 'Again' }}</button>
-      <button class="primary" :disabled="!result" @click="accept">Use {{ result ? Math.round(result.offsetMs) : '' }} ms</button>
-    </footer>
-  </dialog>
+  <Dialog v-model:open="shown">
+    <DialogContent class="w-[min(34rem,90vw)] sm:max-w-none" @interact-outside="(e) => e.preventDefault()">
+      <DialogHeader>
+        <DialogTitle>Tap calibration</DialogTitle>
+        <DialogDescription>
+          You will hear {{ CALIBRATION_CLICKS }} clicks. Tap any key (or the pad) on each click, as you would while
+          timing lyrics. The last {{ CALIBRATION_USED }} taps set how much to shift every tap. Use the same headphones
+          or speakers you time with.
+        </DialogDescription>
+      </DialogHeader>
+      <div class="flex flex-col gap-3">
+        <p>
+          Current calibration: <strong class="font-semibold">{{ transport.settings.calibrationMs }} ms</strong>
+        </p>
+        <button
+          type="button"
+          :class="
+            cn(
+              'bg-background h-24 w-full rounded-lg border text-base transition-colors disabled:cursor-default',
+              phase === 'running' ? 'border-primary text-primary bg-primary/10' : 'text-muted-foreground',
+            )
+          "
+          :disabled="phase !== 'running'"
+          @pointerdown="tap"
+        >
+          {{ phase === 'running' ? `Tap! (${taps.length})` : 'Tap pad' }}
+        </button>
+        <p v-if="phase === 'done' && result" data-testid="calibration-result">
+          Your taps land <strong class="font-semibold">{{ Math.round(result.offsetMs) }} ms</strong> after the click
+          (±{{ Math.round(result.spreadMs) }} ms, {{ result.matched }} taps).
+        </p>
+        <p v-else-if="phase === 'done'" class="text-red-400">Too few taps matched the clicks. Try again.</p>
+        <div class="flex items-center gap-3">
+          <Label for="stretch-engine" class="text-[13px] font-normal">Slow-down quality</Label>
+          <Select :model-value="transport.settings.stretchEngine" @update:model-value="setEngine">
+            <SelectTrigger id="stretch-engine" class="w-48"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="finer">Best (more CPU)</SelectItem>
+              <SelectItem value="faster">Fast</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <DialogFooter>
+        <Button variant="outline" @click="shown = false">Close</Button>
+        <Button variant="outline" :disabled="phase === 'running'" @click="start">
+          {{ phase === 'idle' ? 'Start' : 'Again' }}
+        </Button>
+        <Button :disabled="!result" @click="accept">Use {{ result ? Math.round(result.offsetMs) : '' }} ms</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
 </template>
-
-<style scoped>
-.calibration p + p {
-  margin-top: 10px;
-}
-.pad {
-  width: 100%;
-  height: 6rem;
-  margin: 16px 0;
-  font-size: 16px;
-  background: var(--color-bg);
-}
-.pad.active {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-  background: var(--color-accent-900);
-}
-.engine {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-top: 12px;
-  color: var(--color-neutral-400);
-}
-</style>
