@@ -297,7 +297,7 @@ Jobs report progress and can be cancelled. Results arrive as one undoable comman
 
 ### UX
 
-The look follows the Nocturne design system (dark, outlined controls, one violet accent), with Inter and Phosphor icons bundled locally because the CSP allows no CDN.
+The look is shadcn's, dark only (zinc neutrals, one violet primary): Tailwind CSS v4 with shadcn-vue components on reka-ui primitives, generated into `components/ui`. The Geist fonts and Lucide icons are bundled locally because the CSP allows no CDN.
 
 - **Start screen:** new or open a project, import a YouTube Movie Maker project, and the recently opened projects with their timing status, length and last edit. Main keeps the list (`recent-projects.json` in userData); the editor can only open a folder that is on it. An import names the new project after the song and opens it with a report of each file found or missing, the changes made to keep the lines in order, and the guessed language to confirm.
 - **New-project wizard:** a card with four steps: the song and optionally its vocal and instrumental stems (each with a small waveform), the lyrics (with a hint for `[Name]` and `(backing)` lines), the suggested syllable splits, then an automatic draft (or tapping in the editor). The wizard asks for every file; it never guesses from the folder contents (a known KaddaOKTools annoyance). Its lyrics step can also take timed lyrics from an `.rzlrc`. "Edit lyrics…" reopens it at the lyrics step, closable.
