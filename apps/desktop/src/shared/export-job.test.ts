@@ -44,6 +44,32 @@ describe('exportEncoding', () => {
     });
   });
 
+  test('H.265 is x265 on its own crf scale, capped at 70 % of H.264', () => {
+    expect(
+      EXPORT_QUALITIES.map((quality) =>
+        exportEncoding({ resolution: '1080p', fps: 30, quality, codec: 'h265' }),
+      ),
+    ).toEqual([
+      { encoder: 'libx265', preset: 'medium', crf: 22, maxrateKbps: 2800, bufsizeKbps: 5600, audioKbps: 128 },
+      {
+        encoder: 'libx265',
+        preset: 'medium',
+        crf: 18,
+        maxrateKbps: 5600,
+        bufsizeKbps: 11_200,
+        audioKbps: 192,
+      },
+      {
+        encoder: 'libx265',
+        preset: 'medium',
+        crf: 16,
+        maxrateKbps: 11_200,
+        bufsizeKbps: 22_400,
+        audioKbps: 256,
+      },
+    ]);
+  });
+
   test('AV1 is SVT-AV1 on its own crf scale, capped at 60 % of H.264', () => {
     expect(
       EXPORT_QUALITIES.map((quality) =>

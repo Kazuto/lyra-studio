@@ -12,10 +12,13 @@ export type ExportFps = (typeof EXPORT_FPS)[number];
 export const EXPORT_QUALITIES = ['small', 'standard', 'high'] as const;
 export type ExportQuality = (typeof EXPORT_QUALITIES)[number];
 export const QUALITY_NAMES: Record<ExportQuality, string> = { small: 'Small', standard: 'Standard', high: 'High' };
-/** H.264 plays everywhere; AV1 makes smaller files that need newer devices to play. */
-export const EXPORT_CODECS = ['h264', 'av1'] as const;
+/**
+ * H.264 plays everywhere. H.265 makes smaller files that most TVs and Apple devices play; AV1 makes
+ * smaller files still, for newer devices.
+ */
+export const EXPORT_CODECS = ['h264', 'h265', 'av1'] as const;
 export type ExportCodec = (typeof EXPORT_CODECS)[number];
-export const CODEC_NAMES: Record<ExportCodec, string> = { h264: 'H.264', av1: 'AV1' };
+export const CODEC_NAMES: Record<ExportCodec, string> = { h264: 'H.264', h265: 'H.265', av1: 'AV1' };
 
 /** The settings that don't depend on the project; remembered between exports. */
 export interface VideoSettings {
@@ -63,7 +66,7 @@ export function parseExportOptions(value: unknown): ExportOptions | null {
  * never goes above, and the audio bitrate.
  */
 export interface ExportEncoding {
-  encoder: 'libx264' | 'libsvtav1';
+  encoder: 'libx264' | 'libx265' | 'libsvtav1';
   preset: string;
   crf: number;
   maxrateKbps: number;
@@ -82,15 +85,17 @@ const QUALITY_ENCODING: Record<ExportQuality, { capFactor: number; audioKbps: nu
   high: { capFactor: 2, audioKbps: 256 },
 };
 /**
- * x264 and SVT-AV1 on their own crf scales, matched by VMAF on lyrics over busy backgrounds. At its
- * cap, 60 % of H.264's, AV1 still looked as good as H.264 at its own. SVT-AV1's preset 8 encodes
- * about as fast as x264's medium.
+ * x264, x265 and SVT-AV1 on their own crf scales, matched by VMAF on lyrics over busy backgrounds.
+ * At their caps, 70 % and 60 % of H.264's, H.265 and AV1 still looked at least as good as H.264 at
+ * its own. With x265's medium and SVT-AV1's preset 8, an export takes 10–25 % longer than with x264's
+ * medium.
  */
 const CODEC_ENCODING: Record<
   ExportCodec,
   { encoder: ExportEncoding['encoder']; preset: string; crf: Record<ExportQuality, number>; capFactor: number }
 > = {
   h264: { encoder: 'libx264', preset: 'medium', crf: { small: 23, standard: 18, high: 16 }, capFactor: 1 },
+  h265: { encoder: 'libx265', preset: 'medium', crf: { small: 22, standard: 18, high: 16 }, capFactor: 0.7 },
   av1: { encoder: 'libsvtav1', preset: '8', crf: { small: 40, standard: 33, high: 29 }, capFactor: 0.6 },
 };
 

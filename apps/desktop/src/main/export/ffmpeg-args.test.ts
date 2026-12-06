@@ -43,6 +43,22 @@ describe('buildExportArgs', () => {
     expect(after('-t')).toBe('10.000000');
   });
 
+  test('H.265 with x265, at its preset and crf, logging errors only, tagged hvc1 for Apple players', () => {
+    const h265 = buildExportArgs({
+      ...input,
+      encoding: exportEncoding({ resolution: '1080p', fps: 30, quality: 'standard', codec: 'h265' }),
+    });
+    const of = (flag: string) => h265[h265.indexOf(flag) + 1];
+
+    expect([of('-c:v'), of('-preset'), of('-crf'), of('-maxrate'), of('-bufsize')]).toEqual([
+      'libx265', 'medium', '18', '5600k', '11200k',
+    ]);
+    expect([of('-x265-params'), of('-tag:v')]).toEqual(['log-level=error', 'hvc1']);
+    expect(args).not.toContain('-x265-params');
+    expect(args).not.toContain('-tag:v');
+    expect(h265.slice(-3)).toEqual(['-f', 'mp4', '/out/song.mp4.partial']);
+  });
+
   test('AV1 with SVT-AV1, at its preset and crf, held to the cap', () => {
     const av1 = buildExportArgs({
       ...input,

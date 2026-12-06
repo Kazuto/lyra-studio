@@ -9,6 +9,7 @@ import {
   EXPORT_QUALITIES,
   EXPORT_RESOLUTIONS,
   QUALITY_NAMES,
+  type ExportCodec,
   type ExportResolution,
 } from '../../../shared/export-job';
 import { useExportStore } from '../stores/export';
@@ -22,6 +23,16 @@ const RESOLUTIONS = (Object.keys(EXPORT_RESOLUTIONS) as ExportResolution[]).map(
 const FPS = EXPORT_FPS.map((fps) => ({ value: fps, label: String(fps) }));
 const QUALITIES = EXPORT_QUALITIES.map((q) => ({ value: q, label: QUALITY_NAMES[q] }));
 const CODECS = EXPORT_CODECS.map((c) => ({ value: c, label: CODEC_NAMES[c] }));
+/** Where each codec plays. */
+const CODEC_HINTS: Record<ExportCodec, string> = {
+  h264: 'Plays everywhere: TVs, media players, phones and video editors.',
+  h265:
+    'Smaller than H.264 at the same quality, most of all over a color or generated light. Plays on most TVs ' +
+    'from about 2016 on and on Apple devices; some Windows PCs need an extension.',
+  av1:
+    'Usually a third to half smaller at the same quality. Plays on newer devices (roughly 2020 on); older TVs ' +
+    'and laptops may stutter or not play it.',
+};
 </script>
 
 <template>
@@ -33,13 +44,7 @@ const CODECS = EXPORT_CODECS.map((c) => ({ value: c, label: CODEC_NAMES[c] }));
   <SegmentedControl v-model="exporter.settings.quality" label="Quality" :options="QUALITIES" />
   <span>Codec</span>
   <SegmentedControl v-model="exporter.settings.codec" label="Codec" :options="CODECS" />
-  <p class="hint codec-hint" data-testid="codec-hint">
-    <template v-if="exporter.settings.codec === 'av1'">
-      Usually a third to half smaller at the same quality. Plays on newer devices (roughly 2020 on); older TVs
-      and laptops may stutter or not play it.
-    </template>
-    <template v-else>Plays everywhere: TVs, media players, phones and video editors.</template>
-  </p>
+  <p class="hint codec-hint" data-testid="codec-hint">{{ CODEC_HINTS[exporter.settings.codec] }}</p>
 </template>
 
 <style scoped>

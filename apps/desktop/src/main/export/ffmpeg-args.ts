@@ -22,9 +22,20 @@ export interface ExportArgsInput {
  * and a video loops. The overlay is blended in RGB (overlay=format=gbrp) and converted to YUV once,
  * with BT.709 coefficients; ffmpeg's defaults would convert with BT.601 and shift colors. The tags
  * are set on the frames (setparams): ffmpeg 7+ takes them from there and ignores -color_primaries etc.
- * The encoder (x264 or SVT-AV1) aims at a constant quality (crf) and never goes above maxrate, so the
- * file has a known limit.
+ * The encoder (x264, x265 or SVT-AV1) aims at a constant quality (crf) and never goes above maxrate,
+ * so the file has a known limit.
  */
+/**
+ * What one encoder needs besides the common options. x265 logs past ffmpeg's -loglevel, and Apple's
+ * players only take H.265 tagged hvc1 (ffmpeg's default is hev1). SVT-AV1 otherwise goes over
+ * maxrate by up to half on a background it can't compress.
+ */
+const ENCODER_ARGS: Record<ExportEncoding['encoder'], string[]> = {
+  libx264: [],
+  libx265: ['-x265-params', 'log-level=error', '-tag:v', 'hvc1'],
+  libsvtav1: ['-svtav1-params', 'mbr-overshoot-pct=0'],
+};
+
 export function buildExportArgs(o: ExportArgsInput): string[] {
   const size = `${o.width}x${o.height}`;
   const seconds = (o.frames / o.fps).toFixed(6);
@@ -41,8 +52,7 @@ export function buildExportArgs(o: ExportArgsInput): string[] {
     '-map', '[v]', '-map', '2:a:0',
     '-c:v', encoder, '-preset', preset, '-crf', String(crf),
     '-maxrate', `${maxrateKbps}k`, '-bufsize', `${bufsizeKbps}k`,
-    // SVT-AV1 otherwise goes over maxrate by up to half on a background it can't compress.
-    ...(encoder === 'libsvtav1' ? ['-svtav1-params', 'mbr-overshoot-pct=0'] : []),
+    ...ENCODER_ARGS[encoder],
     '-c:a', 'aac', '-b:a', `${audioKbps}k`,
     '-t', seconds,
     '-movflags', '+faststart',
