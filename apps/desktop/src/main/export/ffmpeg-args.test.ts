@@ -51,7 +51,7 @@ describe('buildExportArgs', () => {
     const of = (flag: string) => h265[h265.indexOf(flag) + 1];
 
     expect([of('-c:v'), of('-preset'), of('-crf'), of('-maxrate'), of('-bufsize')]).toEqual([
-      'libx265', 'medium', '18', '5600k', '11200k',
+      'libx265', 'medium', '17', '5600k', '11200k',
     ]);
     expect([of('-x265-params'), of('-tag:v')]).toEqual(['log-level=error', 'hvc1']);
     expect(args).not.toContain('-x265-params');
@@ -59,7 +59,7 @@ describe('buildExportArgs', () => {
     expect(h265.slice(-3)).toEqual(['-f', 'mp4', '/out/song.mp4.partial']);
   });
 
-  test('AV1 with SVT-AV1, at its preset and crf, held to the cap', () => {
+  test('AV1 with SVT-AV1, at its preset and crf, held to the cap, tuned for the eye and dark areas', () => {
     const av1 = buildExportArgs({
       ...input,
       encoding: exportEncoding({ resolution: '1080p', fps: 30, quality: 'standard', codec: 'av1' }),
@@ -67,9 +67,9 @@ describe('buildExportArgs', () => {
     const of = (flag: string) => av1[av1.indexOf(flag) + 1];
 
     expect([of('-c:v'), of('-preset'), of('-crf'), of('-maxrate'), of('-bufsize')]).toEqual([
-      'libsvtav1', '8', '33', '4800k', '9600k',
+      'libsvtav1', '8', '28', '6400k', '12800k',
     ]);
-    expect(of('-svtav1-params')).toBe('mbr-overshoot-pct=0');
+    expect(of('-svtav1-params')).toBe('mbr-overshoot-pct=0:tune=0:enable-variance-boost=1:luminance-qp-bias=50');
     expect(args).not.toContain('-svtav1-params');
     expect(av1.slice(-3)).toEqual(['-f', 'mp4', '/out/song.mp4.partial']);
   });

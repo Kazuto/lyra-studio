@@ -131,11 +131,11 @@ test('export: cancelling stops ffmpeg and leaves no file behind', async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-// Standard at 720p30 over 3 s: the capped video (3500 kbit/s for H.265, 3000 for AV1), 192 kbit/s of audio
+// Standard at 720p30 over 3 s: the capped video (3500 kbit/s for H.265, 4000 for AV1), 192 kbit/s of audio
 // and the rate buffer.
 const CODECS = [
   { name: 'H.265', codec: 'hevc', tag: 'hvc1', hint: 'Apple devices', size: 'At most 2 MB' },
-  { name: 'AV1', codec: 'av1', tag: 'av01', hint: 'newer devices', size: 'At most 2 MB' },
+  { name: 'AV1', codec: 'av1', tag: 'av01', hint: 'newer devices', size: 'At most 3 MB' },
 ];
 
 for (const { name, codec, tag, hint, size } of CODECS) {

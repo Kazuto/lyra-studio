@@ -54,7 +54,7 @@ describe('exportEncoding', () => {
       {
         encoder: 'libx265',
         preset: 'medium',
-        crf: 18,
+        crf: 17,
         maxrateKbps: 5600,
         bufsizeKbps: 11_200,
         audioKbps: 192,
@@ -62,7 +62,7 @@ describe('exportEncoding', () => {
       {
         encoder: 'libx265',
         preset: 'medium',
-        crf: 16,
+        crf: 15,
         maxrateKbps: 11_200,
         bufsizeKbps: 22_400,
         audioKbps: 256,
@@ -70,15 +70,22 @@ describe('exportEncoding', () => {
     ]);
   });
 
-  test('AV1 is SVT-AV1 on its own crf scale, capped at 60 % of H.264', () => {
+  test('AV1 is SVT-AV1 on its own crf scale, capped at 80 % of H.264', () => {
     expect(
       EXPORT_QUALITIES.map((quality) =>
         exportEncoding({ resolution: '1080p', fps: 30, quality, codec: 'av1' }),
       ),
     ).toEqual([
-      { encoder: 'libsvtav1', preset: '8', crf: 40, maxrateKbps: 2400, bufsizeKbps: 4800, audioKbps: 128 },
-      { encoder: 'libsvtav1', preset: '8', crf: 33, maxrateKbps: 4800, bufsizeKbps: 9600, audioKbps: 192 },
-      { encoder: 'libsvtav1', preset: '8', crf: 29, maxrateKbps: 9600, bufsizeKbps: 19_200, audioKbps: 256 },
+      { encoder: 'libsvtav1', preset: '8', crf: 42, maxrateKbps: 3200, bufsizeKbps: 6400, audioKbps: 128 },
+      { encoder: 'libsvtav1', preset: '8', crf: 28, maxrateKbps: 6400, bufsizeKbps: 12_800, audioKbps: 192 },
+      {
+        encoder: 'libsvtav1',
+        preset: '8',
+        crf: 22,
+        maxrateKbps: 12_800,
+        bufsizeKbps: 25_600,
+        audioKbps: 256,
+      },
     ]);
   });
 
@@ -110,9 +117,9 @@ describe('maxExportBytes', () => {
     expect(
       maxExportBytes({ resolution: '1080p', fps: 30, quality: 'standard', codec: 'h264' }, 240_000),
     ).toBe(250_237_600);
-    // AV1: (4800 + 192) kbit/s × 240 s + 9600 kbit.
+    // AV1: (6400 + 192) kbit/s × 240 s + 12800 kbit.
     expect(maxExportBytes({ resolution: '1080p', fps: 30, quality: 'standard', codec: 'av1' }, 240_000)).toBe(
-      152_469_600,
+      201_353_600,
     );
   });
 

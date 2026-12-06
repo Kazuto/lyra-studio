@@ -13,8 +13,8 @@ export const EXPORT_QUALITIES = ['small', 'standard', 'high'] as const;
 export type ExportQuality = (typeof EXPORT_QUALITIES)[number];
 export const QUALITY_NAMES: Record<ExportQuality, string> = { small: 'Small', standard: 'Standard', high: 'High' };
 /**
- * H.264 plays everywhere. H.265 makes smaller files that most TVs and Apple devices play; AV1 makes
- * smaller files still, for newer devices.
+ * H.264 plays everywhere. H.265 and AV1 make smaller files over a video background: H.265 the
+ * smallest, for most TVs and Apple devices; AV1 for newer devices.
  */
 export const EXPORT_CODECS = ['h264', 'h265', 'av1'] as const;
 export type ExportCodec = (typeof EXPORT_CODECS)[number];
@@ -85,18 +85,18 @@ const QUALITY_ENCODING: Record<ExportQuality, { capFactor: number; audioKbps: nu
   high: { capFactor: 2, audioKbps: 256 },
 };
 /**
- * x264, x265 and SVT-AV1 on their own crf scales, matched by VMAF on lyrics over busy backgrounds.
- * At their caps, 70 % and 60 % of H.264's, H.265 and AV1 still looked at least as good as H.264 at
- * its own. With x265's medium and SVT-AV1's preset 8, an export takes 10–25 % longer than with x264's
- * medium.
+ * x264, x265 and SVT-AV1 on their own crf scales, matched on real footage: a dimmed web video
+ * enlarged to 1440p under lyrics, by VMAF as is and brightened (so detail lost in the dark counts),
+ * and by eye. For the same quality H.265 needed about 60 % of H.264's bitrate and AV1 about 75 %, so
+ * their caps are 70 % and 80 % of H.264's.
  */
 const CODEC_ENCODING: Record<
   ExportCodec,
   { encoder: ExportEncoding['encoder']; preset: string; crf: Record<ExportQuality, number>; capFactor: number }
 > = {
   h264: { encoder: 'libx264', preset: 'medium', crf: { small: 23, standard: 18, high: 16 }, capFactor: 1 },
-  h265: { encoder: 'libx265', preset: 'medium', crf: { small: 22, standard: 18, high: 16 }, capFactor: 0.7 },
-  av1: { encoder: 'libsvtav1', preset: '8', crf: { small: 40, standard: 33, high: 29 }, capFactor: 0.6 },
+  h265: { encoder: 'libx265', preset: 'medium', crf: { small: 22, standard: 17, high: 15 }, capFactor: 0.7 },
+  av1: { encoder: 'libsvtav1', preset: '8', crf: { small: 42, standard: 28, high: 22 }, capFactor: 0.8 },
 };
 
 export function exportEncoding({ resolution, fps, quality, codec }: VideoSettings): ExportEncoding {

@@ -27,11 +27,11 @@ const CODECS = EXPORT_CODECS.map((c) => ({ value: c, label: CODEC_NAMES[c] }));
 const CODEC_HINTS: Record<ExportCodec, string> = {
   h264: 'Plays everywhere: TVs, media players, phones and video editors.',
   h265:
-    'Smaller than H.264 at the same quality, most of all over a color or generated light. Plays on most TVs ' +
-    'from about 2016 on and on Apple devices; some Windows PCs need an extension.',
+    'About 40 % smaller than H.264 at the same quality over a video, about the same over a picture or color. ' +
+    'Plays on most TVs from about 2016 on and on Apple devices; some Windows PCs need an extension.',
   av1:
-    'Usually a third to half smaller at the same quality. Plays on newer devices (roughly 2020 on); older TVs ' +
-    'and laptops may stutter or not play it.',
+    'About a quarter smaller than H.264 at the same quality over a video, about the same over a picture or ' +
+    'color. Plays on newer devices (roughly 2020 on); older TVs and laptops may stutter or not play it.',
 };
 </script>
 
