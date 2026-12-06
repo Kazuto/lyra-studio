@@ -5,7 +5,7 @@ const { sanitize } = await import('./settings');
 const { DEFAULT_SETTINGS } = await import('../shared/ipc-contract');
 
 test('sanitize keeps valid fields and falls back for the rest', () => {
-  const video = { resolution: '2160p', fps: 60, quality: 'high' } as const;
+  const video = { resolution: '2160p', fps: 60, quality: 'high', codec: 'av1' } as const;
 
   expect(sanitize({ calibrationMs: 42.4, stretchEngine: 'faster', mlProvider: 'cpu', export: video }, DEFAULT_SETTINGS)).toEqual({
     calibrationMs: 42,

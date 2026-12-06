@@ -131,6 +131,56 @@ test('export: cancelling stops ffmpeg and leaves no file behind', async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
+test('export: AV1 in MP4, in BT.709, with a lower size limit', async () => {
+  test.setTimeout(120_000);
+  const dir = await tempDir();
+  const first = await launch();
+  const folder = await setupProject(first, { dir, seconds: 3, lyrics: 'one two' });
+  const { app, page } = await retimeAndReopen(first, folder, 300);
+  const out = join(dir, 'av1.mp4');
+
+  await page.getByRole('button', { name: 'Export MP4' }).click();
+  await page.getByRole('radiogroup', { name: 'Resolution' }).getByRole('radio', { name: '720p', exact: true }).check();
+  await expect(page.getByTestId('codec-hint')).toContainText('Plays everywhere');
+  await page.getByRole('radiogroup', { name: 'Codec' }).getByRole('radio', { name: 'AV1' }).check();
+  await expect(page.getByText('MP4 · AV1')).toBeVisible();
+  await expect(page.getByTestId('codec-hint')).toContainText('newer devices');
+  // Standard AV1 at 720p30: 3000 kbit/s for the video and 192 kbit/s for the audio, over 3 s, and 6 Mbit of rate buffer.
+  await expect(page.getByTestId('export-size')).toHaveText('At most 2 MB');
+  await stubDialogs(app, { save: out });
+  await page.getByRole('button', { name: 'Export…' }).click();
+
+  const item = page.getByTestId('queue-item');
+
+  await expect(item).toContainText('720p · 30 fps · Standard · AV1');
+  await expect(item.getByTestId('queue-done')).toBeVisible({ timeout: 60_000 });
+
+  const probe = JSON.parse(
+    execFileSync(ffmpegBin('ffprobe'), [
+      '-v', 'error', '-select_streams', 'v:0',
+      '-show_entries', 'stream=codec_name,pix_fmt,width,height,color_space,color_primaries,color_transfer,color_range',
+      '-of', 'json', out,
+    ]).toString(),
+  ) as { streams: Record<string, string | number>[] };
+
+  expect(probe.streams[0]).toMatchObject({
+    codec_name: 'av1',
+    pix_fmt: 'yuv420p',
+    width: 1280,
+    height: 720,
+    color_space: 'bt709',
+    color_primaries: 'bt709',
+    color_transfer: 'bt709',
+    color_range: 'tv',
+  });
+
+  // The sung color comes through the same as with H.264.
+  expect(countColor(frameAt(out, 1.45), [0x2f, 0x7b, 0xff])).toBeGreaterThan(1000);
+
+  await app.close();
+  await rm(dir, { recursive: true, force: true });
+});
+
 test('export: 1440p and 4K, at the size asked for, remembered for the next export', async () => {
   test.setTimeout(180_000);
   const [dir, userData] = await Promise.all([tempDir(), tempDir()]);

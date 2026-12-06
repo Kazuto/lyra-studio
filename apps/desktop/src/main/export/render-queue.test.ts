@@ -9,7 +9,7 @@ import {
   type RenderOutcome,
 } from './render-queue';
 
-const OPTIONS = { resolution: '720p', fps: 30, quality: 'small', audio: 'original' } as const;
+const OPTIONS = { resolution: '720p', fps: 30, quality: 'small', codec: 'h264', audio: 'original' } as const;
 
 interface FakeRender {
   item: QueueItem;

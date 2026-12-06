@@ -3,7 +3,7 @@
 import { computed, ref } from 'vue';
 import { PhExport, PhFileArrowUp } from '@phosphor-icons/vue';
 import { serializeProject } from '@lyra/core';
-import { EXPORT_RESOLUTIONS, maxExportBytes } from '../../../shared/export-job';
+import { CODEC_NAMES, EXPORT_RESOLUTIONS, maxExportBytes } from '../../../shared/export-job';
 import ExportSettings from '../components/ExportSettings.vue';
 import SegmentedControl from '../components/SegmentedControl.vue';
 import { formatBytes, formatDuration } from '../format';
@@ -42,7 +42,7 @@ async function exportRzlrc(): Promise<void> {
   <section class="export-panel">
     <header>
       <h2>Export</h2>
-      <span class="tag tag-accent">MP4 · H.264</span>
+      <span class="tag tag-accent">MP4 · {{ CODEC_NAMES[exporter.settings.codec] }}</span>
     </header>
     <div class="settings">
       <ExportSettings />

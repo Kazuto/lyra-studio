@@ -16,7 +16,13 @@ class FrameSink {
   private pending: Promise<void> | null = null;
 
   constructor(job: ExportJob) {
-    this.child = spawn(job.ffmpeg, job.args, { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
+    // SVT-AV1 logs through its own logger, past ffmpeg's -loglevel; errors only, so a failure's
+    // message isn't its banner.
+    this.child = spawn(job.ffmpeg, job.args, {
+      stdio: ['pipe', 'ignore', 'pipe'],
+      windowsHide: true,
+      env: { ...process.env, SVT_LOG: '1' },
+    });
     this.child.stderr!.setEncoding('utf8').on('data', (chunk: string) => (this.stderr = (this.stderr + chunk).slice(-4000)));
     // EPIPE when ffmpeg exits early; the exit code and stderr say why.
     this.child.stdin!.on('error', () => undefined);

@@ -12,12 +12,17 @@ export type ExportFps = (typeof EXPORT_FPS)[number];
 export const EXPORT_QUALITIES = ['small', 'standard', 'high'] as const;
 export type ExportQuality = (typeof EXPORT_QUALITIES)[number];
 export const QUALITY_NAMES: Record<ExportQuality, string> = { small: 'Small', standard: 'Standard', high: 'High' };
+/** H.264 plays everywhere; AV1 makes smaller files that need newer devices to play. */
+export const EXPORT_CODECS = ['h264', 'av1'] as const;
+export type ExportCodec = (typeof EXPORT_CODECS)[number];
+export const CODEC_NAMES: Record<ExportCodec, string> = { h264: 'H.264', av1: 'AV1' };
 
 /** The settings that don't depend on the project; remembered between exports. */
 export interface VideoSettings {
   resolution: ExportResolution;
   fps: ExportFps;
   quality: ExportQuality;
+  codec: ExportCodec;
 }
 
 export interface ExportOptions extends VideoSettings {
@@ -25,17 +30,24 @@ export interface ExportOptions extends VideoSettings {
   audio: 'original' | 'instrumental';
 }
 
-export const DEFAULT_VIDEO_SETTINGS: VideoSettings = { resolution: '1080p', fps: 30, quality: 'standard' };
+export const DEFAULT_VIDEO_SETTINGS: VideoSettings = { resolution: '1080p', fps: 30, quality: 'standard', codec: 'h264' };
 
-/** Valid video settings from untrusted input, or null. */
+/** Valid video settings from untrusted input, or null. Settings saved before there was a choice are H.264. */
 export function parseVideoSettings(value: unknown): VideoSettings | null {
-  const { resolution, fps, quality } = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
+  const { resolution, fps, quality, codec = 'h264' } = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
 
   if (typeof resolution !== 'string' || !Object.hasOwn(EXPORT_RESOLUTIONS, resolution)) return null;
 
-  if (!EXPORT_FPS.includes(fps as never) || !EXPORT_QUALITIES.includes(quality as never)) return null;
+  if (!EXPORT_FPS.includes(fps as never) || !EXPORT_QUALITIES.includes(quality as never) || !EXPORT_CODECS.includes(codec as never)) {
+    return null;
+  }
 
-  return { resolution: resolution as ExportResolution, fps: fps as ExportFps, quality: quality as ExportQuality };
+  return {
+    resolution: resolution as ExportResolution,
+    fps: fps as ExportFps,
+    quality: quality as ExportQuality,
+    codec: codec as ExportCodec,
+  };
 }
 
 /** Valid export options from untrusted input, or null. */
@@ -46,8 +58,13 @@ export function parseExportOptions(value: unknown): ExportOptions | null {
   return settings && (audio === 'original' || audio === 'instrumental') ? { ...settings, audio } : null;
 }
 
-/** How a video is encoded: x264's quality target, a bitrate it never goes above, and the audio bitrate. */
+/**
+ * How a video is encoded: the encoder and its speed preset, its quality target (crf), a bitrate it
+ * never goes above, and the audio bitrate.
+ */
 export interface ExportEncoding {
+  encoder: 'libx264' | 'libsvtav1';
+  preset: string;
   crf: number;
   maxrateKbps: number;
   bufsizeKbps: number;
@@ -59,17 +76,30 @@ export interface ExportEncoding {
  * Plain lyrics on a color stay far below it; the cap matters for busy video backgrounds.
  */
 const STANDARD_CAP_KBPS: Record<ExportResolution, number> = { '720p': 5000, '1080p': 8000, '1440p': 16_000, '2160p': 40_000 };
-const QUALITY_ENCODING: Record<ExportQuality, { crf: number; capFactor: number; audioKbps: number }> = {
-  small: { crf: 23, capFactor: 0.5, audioKbps: 128 },
-  standard: { crf: 18, capFactor: 1, audioKbps: 192 },
-  high: { crf: 16, capFactor: 2, audioKbps: 256 },
+const QUALITY_ENCODING: Record<ExportQuality, { capFactor: number; audioKbps: number }> = {
+  small: { capFactor: 0.5, audioKbps: 128 },
+  standard: { capFactor: 1, audioKbps: 192 },
+  high: { capFactor: 2, audioKbps: 256 },
+};
+/**
+ * x264 and SVT-AV1 on their own crf scales, matched by VMAF on lyrics over busy backgrounds. At its
+ * cap, 60 % of H.264's, AV1 still looked as good as H.264 at its own. SVT-AV1's preset 8 encodes
+ * about as fast as x264's medium.
+ */
+const CODEC_ENCODING: Record<
+  ExportCodec,
+  { encoder: ExportEncoding['encoder']; preset: string; crf: Record<ExportQuality, number>; capFactor: number }
+> = {
+  h264: { encoder: 'libx264', preset: 'medium', crf: { small: 23, standard: 18, high: 16 }, capFactor: 1 },
+  av1: { encoder: 'libsvtav1', preset: '8', crf: { small: 40, standard: 33, high: 29 }, capFactor: 0.6 },
 };
 
-export function exportEncoding({ resolution, fps, quality }: VideoSettings): ExportEncoding {
-  const { crf, capFactor, audioKbps } = QUALITY_ENCODING[quality];
-  const maxrateKbps = STANDARD_CAP_KBPS[resolution] * capFactor * (fps > 30 ? 1.5 : 1);
+export function exportEncoding({ resolution, fps, quality, codec }: VideoSettings): ExportEncoding {
+  const { capFactor, audioKbps } = QUALITY_ENCODING[quality];
+  const { encoder, preset, crf, capFactor: codecFactor } = CODEC_ENCODING[codec];
+  const maxrateKbps = Math.round(STANDARD_CAP_KBPS[resolution] * capFactor * codecFactor * (fps > 30 ? 1.5 : 1));
 
-  return { crf, maxrateKbps, bufsizeKbps: maxrateKbps * 2, audioKbps };
+  return { encoder, preset, crf: crf[quality], maxrateKbps, bufsizeKbps: maxrateKbps * 2, audioKbps };
 }
 
 /**

@@ -11,7 +11,7 @@ describe('buildExportArgs', () => {
     background: { kind: 'color', color: '#101018' },
     audioPath: '/p/media/song.mp3',
     outPath: '/out/song.mp4.partial',
-    encoding: exportEncoding({ resolution: '1080p', fps: 30, quality: 'standard' }),
+    encoding: exportEncoding({ resolution: '1080p', fps: 30, quality: 'standard', codec: 'h264' }),
   };
   const args = buildExportArgs(input);
   const after = (flag: string, from = 0) => args[args.indexOf(flag, from) + 1];
@@ -41,6 +41,21 @@ describe('buildExportArgs', () => {
     expect(after('-movflags')).toBe('+faststart');
     expect(args.slice(-3)).toEqual(['-f', 'mp4', '/out/song.mp4.partial']);
     expect(after('-t')).toBe('10.000000');
+  });
+
+  test('AV1 with SVT-AV1, at its preset and crf, held to the cap', () => {
+    const av1 = buildExportArgs({
+      ...input,
+      encoding: exportEncoding({ resolution: '1080p', fps: 30, quality: 'standard', codec: 'av1' }),
+    });
+    const of = (flag: string) => av1[av1.indexOf(flag) + 1];
+
+    expect([of('-c:v'), of('-preset'), of('-crf'), of('-maxrate'), of('-bufsize')]).toEqual([
+      'libsvtav1', '8', '33', '4800k', '9600k',
+    ]);
+    expect(of('-svtav1-params')).toBe('mbr-overshoot-pct=0');
+    expect(args).not.toContain('-svtav1-params');
+    expect(av1.slice(-3)).toEqual(['-f', 'mp4', '/out/song.mp4.partial']);
   });
 
   test('a picture fills the frame, dimmed in RGB before the overlay', () => {

@@ -13,7 +13,7 @@ import {
   PhStop,
   PhTrash,
 } from '@phosphor-icons/vue';
-import { EXPORT_RESOLUTIONS, QUALITY_NAMES } from '../../shared/export-job';
+import { CODEC_NAMES, EXPORT_RESOLUTIONS, QUALITY_NAMES } from '../../shared/export-job';
 import type { QueueItem, QueueItemState } from '../../shared/render-queue';
 import { formatBytes, formatDuration } from './format';
 import { useRenderQueueStore } from './stores/renderQueue';
@@ -31,7 +31,8 @@ const STATE_NAMES: Record<QueueItemState, string> = {
 };
 
 const settingsLabel = ({ options }: QueueItem) =>
-  `${EXPORT_RESOLUTIONS[options.resolution].label} · ${options.fps} fps · ${QUALITY_NAMES[options.quality]}`;
+  `${EXPORT_RESOLUTIONS[options.resolution].label} · ${options.fps} fps · ${QUALITY_NAMES[options.quality]} · ` +
+  CODEC_NAMES[options.codec];
 const fileName = (path: string) => path.split(/[\\/]/).pop()!;
 /** The first and last waiting render can't move further up or down. */
 const waitingIds = computed(() =>
