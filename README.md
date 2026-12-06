@@ -55,9 +55,10 @@ Lyra Studio is in early development. Next up are installers.
   project. Export the timing as `.rzlrc` to take a song back.
 - **Preview:** the video as it will look, while you edit and while you tap.
 - **Export:** MP4 at 720p, 1080p, 1440p or 4K and 25, 30 or 60 fps, drawn by the
-  same code as the preview. H.264 plays everywhere; AV1 makes smaller files for newer
-  devices. Three quality presets (Small, Standard, High), each with a size limit you
-  see before exporting.
+  same code as the preview. H.264 plays everywhere; over a video background H.265 makes
+  files about 40 % smaller for most TVs and Apple devices, and AV1 about a quarter
+  smaller for newer devices. Three quality presets (Small, Standard, High), each with a
+  size limit you see before exporting.
 - **Render queue:** exports render one after another in the background while you
   keep working, even with their projects closed. Queue a whole folder of projects at
   once, pause, cancel, retry or reorder; the queue comes back after a restart,
