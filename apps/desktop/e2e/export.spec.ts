@@ -50,8 +50,8 @@ test('export: 10 s at 720p30 gives H.264/AAC in BT.709 with the sung part in the
   await page.getByRole('button', { name: 'Export MP4' }).click();
   await page.getByRole('radiogroup', { name: 'Resolution' }).getByRole('radio', { name: '720p', exact: true }).check();
   await page.getByRole('radiogroup', { name: 'Frame rate' }).getByRole('radio', { name: '30', exact: true }).check();
-  // Standard: 5 Mbit/s for the video and 192 kbit/s for the audio, over 10 s.
-  await expect(page.getByTestId('export-size')).toHaveText('At most 7 MB');
+  // Standard: 5 Mbit/s for the video and 192 kbit/s for the audio, over 10 s, and 10 Mbit of rate buffer.
+  await expect(page.getByTestId('export-size')).toHaveText('At most 8 MB');
   await page.getByRole('button', { name: 'Export…' }).click();
 
   const item = page.getByTestId('queue-item');

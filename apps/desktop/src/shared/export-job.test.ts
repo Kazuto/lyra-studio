@@ -58,15 +58,15 @@ describe('exportEncoding', () => {
 });
 
 describe('maxExportBytes', () => {
-  test('the capped video and the audio over the length, with 1 % for the container', () => {
-    // 4 minutes at 1080p30 Standard: (8000 + 192) kbit/s × 240 s = 245.76 MB, plus 1 %.
-    expect(maxExportBytes({ resolution: '1080p', fps: 30, quality: 'standard' }, 240_000)).toBe(248_217_600);
+  test('the capped video, its rate buffer and the audio, with 1 % for the container', () => {
+    // 4 minutes at 1080p30 Standard: (8000 + 192) kbit/s × 240 s + 16000 kbit = 247.76 MB, plus 1 %.
+    expect(maxExportBytes({ resolution: '1080p', fps: 30, quality: 'standard' }, 240_000)).toBe(250_237_600);
   });
 
   test('grows with the length', () => {
     const settings = { resolution: '720p', fps: 25, quality: 'small' } as const;
 
-    expect(maxExportBytes(settings, 0)).toBe(0);
+    expect(maxExportBytes(settings, 0)).toBe(631_250);
     expect(maxExportBytes(settings, 120_000)).toBeLessThan(maxExportBytes(settings, 121_000));
   });
 });

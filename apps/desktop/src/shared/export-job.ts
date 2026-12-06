@@ -72,11 +72,15 @@ export function exportEncoding({ resolution, fps, quality }: VideoSettings): Exp
   return { crf, maxrateKbps, bufsizeKbps: maxrateKbps * 2, audioKbps };
 }
 
-/** The largest file an export can make: the capped video and the audio, plus a little for the container. */
+/**
+ * The largest file an export can make: the capped video (the rate buffer lets it go over the cap by
+ * at most its size in all), the audio, and a little for the container.
+ */
 export function maxExportBytes(settings: VideoSettings, durationMs: number): number {
-  const { maxrateKbps, audioKbps } = exportEncoding(settings);
+  const { maxrateKbps, bufsizeKbps, audioKbps } = exportEncoding(settings);
+  const kbits = (maxrateKbps + audioKbps) * (durationMs / 1000) + bufsizeKbps;
 
-  return Math.ceil((((maxrateKbps + audioKbps) * 1000) / 8) * (durationMs / 1000) * 1.01);
+  return Math.ceil(((kbits * 1000) / 8) * 1.01);
 }
 
 /** What the export page needs to render frames. */
