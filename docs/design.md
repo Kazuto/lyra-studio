@@ -1,6 +1,6 @@
 # Lyra Studio — Design
 
-Status: draft v0.5 · 2026-12-05 · decisions from the initial planning interview, corrected after tooling research and the M0 spike (no built-in stem separation), updated for M3 (paging, styles, backing vocals) and M4 (YouTube Movie Maker files instead of `.kbp`)
+Status: draft v0.6 · 2026-12-05 · decisions from the initial planning interview, corrected after tooling research and the M0 spike (no built-in stem separation), updated for M3 (paging, styles, backing vocals), M4 (YouTube Movie Maker files instead of `.kbp`) and M5 (export options and the render queue)
 
 ## 1. Product scope
 
@@ -24,6 +24,7 @@ License: GPL-3.0. Distributed through GitHub Releases.
 - Tap-timing with slowed playback (25–100%, pitch preserved) and drag editing on the waveform
 - Auto paging with manual overrides; both full-page swap and rolling line replacement
 - Styles from JSON presets (four built in, plus your own), bundled and installed fonts, and backgrounds with dimming: a color, a picture, a video, or a generated one that follows the singing
+- MP4 export in H.264 or AV1 at 720p, 1080p, 1440p or 4K and 25, 30 or 60 fps, in three quality presets with a known size limit, through a render queue that runs in the background and outlives a restart
 - YouTube Movie Maker files, as KaddaOKTools makes them: projects (`.rzmmpj`) come in with their song, stems, background and timed lyrics; timed lyrics (`.rzlrc`) come in and go back out
 - Western scripts (Latin, Cyrillic, Greek) with per-language auto-hyphenation
 
@@ -60,7 +61,8 @@ License: GPL-3.0. Distributed through GitHub Releases.
 | Timing methods | AI draft alignment, then tap re-timing and waveform dragging | Fast first pass, precise human correction |
 | Separation | None built in; users import their own vocal and instrumental stems | The best separation models are community-tuned (UVR) and change quickly, and the htdemucs weights' license is unclear (M0) |
 | ML runtime | onnxruntime-node in an Electron `utilityProcess`; models downloaded on first use | ~50 MB runtime instead of a multi-GB Python bundle |
-| Export | Lyrics overlay rendered offscreen at exact frame times; the export window's preload pipes frames straight into a bundled ffmpeg for compositing and encoding | Deterministic, faster than real time, same renderer as preview; going through main would cap export at about real time |
+| Export | Lyrics overlay rendered offscreen at exact frame times; the export window's preload pipes frames straight into a bundled ffmpeg for compositing and encoding. H.264 (x264) or AV1 (SVT-AV1) at a constant quality with a bitrate cap, in three presets | Deterministic, faster than real time at 1080p, same renderer as preview; going through main would cap export at about real time. The cap gives every export a size limit known in advance. AV1 makes smaller files at no cost in speed but needs newer devices to play; H.265 (slower, patent pools, no playback in Firefox or stock Windows) and VP9/WebM (2.5× slower) were left out |
+| Render queue | Every export goes through one queue in main, rendered one at a time from the project as last saved, at a lower process priority; kept in userData | Renders go on while other songs are edited or their projects are closed, and a library can be queued at once |
 | Languages | Western scripts in v1; CJK-ready model | Keeps v1 layout simple without painting the format into a corner |
 | Audio | Web Audio; our own AudioWorklet holds the PCM and drives Rubber Band (`rubberband-wasm`, C API); latency compensation and calibration | Slowed, pitch-preserved playback for accurate tapping, with an exact song-position clock |
 | Project format | Project folder with versioned `project.json` | Human-readable, diffable, robust to crashes; zip it for sharing |
@@ -77,7 +79,7 @@ License: GPL-3.0. Distributed through GitHub Releases.
 
 ```
 ┌──────────────────────── Electron main ────────────────────────┐
-│ windows · project folder I/O · job queue · model downloads    │
+│ windows · project folder I/O · render queue · model downloads │
 │ ffmpeg decode/peaks · export orchestration (progress, cancel) │
 └───────┬──────────────────┬──────────────────┬─────────────────┘
         │ IPC              │ postMessage      │ IPC (control only)
@@ -247,6 +249,18 @@ On macOS the folder is registered as a document package so Finder shows it as a 
 - In production the renderer is served from a privileged `lyra-app://` scheme, because `fetch()` of WASM and AudioWorklet module loading don't work reliably from `file://`. Project media is served through `lyra-media://`, which is restricted to the open project folder; the CSP allows it for images and media only.
 - **Fonts:** six bundled OFL variable fonts (Noto Sans, Inter, Montserrat, Nunito, Oswald, Playfair Display), registered as "Lyra *Name*", plus the fonts installed on the computer (listed with `queryLocalFonts()`). A project whose font isn't installed shows a warning and is drawn in Noto Sans. Both windows load the project's faces before laying out, so text is measured in the right font.
 
+### Render queue (`apps/desktop/src/main/export`)
+
+- **What a render is:** a project folder, the export settings, the output file and the video's length. The renderer refers to renders by id only; projects come from the window's own project or a folder dialog, and outputs from main's save dialog.
+- **One at a time:** the next waiting render starts when one ends, unless the queue is paused ("Pause after this one"). A render reads `project.json` when its turn comes, so edits saved meanwhile are in it. A failure keeps its reason and the queue moves on; failed and cancelled renders can be retried, waiting ones moved up or down.
+- **Lower priority:** the export window's renderer process and ffmpeg run below normal priority, so editing stays smooth; an idle machine still renders at full speed.
+- **Moved projects:** renaming a project folder after its song, or saving it elsewhere, updates its queued renders.
+- **Saved list:** `render-queue.json` in userData, validated on load, with at most 50 finished renders. After a restart, waiting renders come back paused until Start; one cut off by a quit or a crash waits again and starts over, and its unfinished file is removed.
+- **Quitting:** closing the last window (Windows, Linux) or quitting while a render runs asks whether to keep rendering or quit.
+- **Quality presets:** a constant quality (crf) with a bitrate cap at YouTube's recommended upload rates (720p 5, 1080p 8, 1440p 16, 4K 40 Mbit/s at 25 or 30 fps, half as much again at 60 fps). Small halves the cap (AAC 128k), Standard uses it (192k) and High doubles it (256k). Lyrics on a color or a generated background come out far below the cap; a busy video background gets close. The Render tab shows the limit, the finished render its real size.
+- **Codecs:** H.264 (x264 `medium`; CRF 23, 18, 16) plays everywhere and is the default. AV1 (SVT-AV1 preset 8, which encodes about as fast; CRF 40, 33, 29) caps at 60 % of H.264's rates, with `mbr-overshoot-pct=0` because SVT-AV1 otherwise overshoots the cap by up to half on noise. The CRFs were matched to x264's by VMAF on lyrics over a zooming fractal and over film grain; at equal quality AV1 was 30–45 % smaller there and half to two thirds smaller over soft generated light, and at 60 % of the cap it matched x264 at the full cap. Both go into MP4 with AAC, 8-bit 4:2:0 in BT.709.
+- **Settings:** resolution, frame rate and quality are remembered between exports (`settings.json`); the audio is chosen per project, the instrumental when there is one.
+
 ### Audio
 
 - ffmpeg decodes any input to PCM; waveform peaks are computed once and cached.
@@ -283,10 +297,11 @@ The look follows the Nocturne design system (dark, outlined controls, one violet
 - **Start screen:** new or open a project, import a YouTube Movie Maker project, and the recently opened projects with their timing status, length and last edit. Main keeps the list (`recent-projects.json` in userData); the editor can only open a folder that is on it. An import names the new project after the song and opens it with a report of each file found or missing, the changes made to keep the lines in order, and the guessed language to confirm.
 - **New-project wizard:** a card with four steps: the song and optionally its vocal and instrumental stems (each with a small waveform), the lyrics (with a hint for `[Name]` and `(backing)` lines), the suggested syllable splits, then an automatic draft (or tapping in the editor). The wizard asks for every file; it never guesses from the folder contents (a known KaddaOKTools annoyance). Its lyrics step can also take timed lyrics from an `.rzlrc`. "Edit lyrics…" reopens it at the lyrics step, closable.
 - **Where projects go:** New project asks nothing. It starts as `Untitled.lyra` in the folder used last for projects (at first `Documents/Lyra Studio`). The song's tags fill in an empty title and artist, the song step's "Save to" moves the project elsewhere, and leaving a wizard step (or closing the window) renames the folder after the song, `Artist - Title.lyra`, with the characters no platform allows in a file name left out and a number added if the name is taken. Once the editor opens, the folder keeps its name. A new project left untouched (no song, lyrics, title or artist, nothing else in its folder) is deleted again when it is closed.
+- **Render queue:** a top bar button, shown while the queue has renders, with the running render's percentage or the number waiting; it and the menu's "Render queue…" open a dialog with the list and "Add projects…", which queues several project folders with the same video settings, their videos named after them in one folder.
 - **Workspace:** a top bar (save state, undo, edit lyrics, audio files, export) and three tabs (keys 1–3).
   - *Edit*: the lyrics panel (page dividers, a dot in each line's singer color, backing lines indented in italics), the preview with transport, an inspector for the selected lines, and the waveform timeline. The inspector taps, auto-times, clears and finds the next flagged syllable; sets the lines' singer and whether they are backing vocals; and shows one line's time on screen, with a switch to start a new page there. The timeline has a lane for backing lines above the lead lines, blocks in their singer's color, and a Screen lane whose bar ends drag to move when a page shows or clears (double-click resets).
   - *Style*: on the left the preset (built-in or the user's own, "Save preset…"), the font, the singers (name, four colors, remove, add), the wipe and the layout (page swap or rolling, lines on screen, position, singer names). On the right the background (a color, a picture, a video, or a generated pattern with its light colors, speed and "Follow the singing"; and dim), the title card and countdown, and the look of backing vocals. Every change is undoable.
-  - *Render*: export settings on the left and the export's progress or result on the right, and the timed lyrics as an `.rzlrc` for YouTube Movie Maker.
+  - *Render*: on the left the export settings (resolution, frame rate, quality, codec with a note on where it plays, audio), the length, size and size limit, "Export…" ("Add to queue…" while the queue is busy or paused) and the timed lyrics as an `.rzlrc` for YouTube Movie Maker. On the right the render queue: each render's settings and file, the running one's progress, time left and speed, the finished ones' size and time.
 
 ## 4. Milestones
 
@@ -297,23 +312,24 @@ The look follows the Nocturne design system (dark, outlined controls, one violet
 | M2 | Automatic timing | Stem import, ml-worker, model download manager, alignment with anchors and confidence flags, background jobs in the wizard and workspace with progress and cancel. Evaluation on hand-timed songs decides the shipped models. Alignment benchmark in CI (CPU). |
 | M3 | Paging and styling | Page overrides, page-swap and rolling modes, the Style tab with JSON presets and the user's own, fonts, per-singer colors, backing vocals, image/video backgrounds, title card, countdown dots, per-line singer picker. |
 | M4 | YouTube Movie Maker interop | `.rzmmpj` import (song, stems, background, lyrics, colors and font, with moved files found again) and `.rzlrc` import and export. Every hand-timed song of the evaluation library reads, keeps its tracks in order and survives a write and read. |
-| M5 | Release | electron-builder on a GitHub Actions matrix: Windows NSIS + portable zip, macOS dmg (arm64 + x64), Linux AppImage + .deb (+ AUR). Unsigned-install instructions in the README. |
+| M5 | Export options and render queue | 1440p and 4K, Small/Standard/High quality with a size limit shown before export, H.264 or AV1, remembered settings, and a render queue in main: one at a time at a lower priority, several projects at once, pause, cancel, retry and reorder, kept across a restart (paused) with a prompt before quitting while it renders. |
+| M6 | Release | electron-builder on a GitHub Actions matrix: Windows NSIS + portable zip, macOS dmg (arm64 + x64), Linux AppImage + .deb (+ AUR). Unsigned-install instructions in the README. |
 
 ## 5. Testing
 
-- **Unit (Vitest):** timing commands and undo, the v1 → v2 migration, paging and placement in both modes, lyrics with singers and backing lines, singer colors, syllabification, CTC Viterbi and the alignment rules, the ffmpeg arguments for backgrounds, reading `.rzlrc` layers, rests and overlaps, `.rzlrc` write → read round trips, and finding the moved files of a project.
+- **Unit (Vitest):** timing commands and undo, the v1 → v2 migration, paging and placement in both modes, lyrics with singers and backing lines, singer colors, syllabification, CTC Viterbi and the alignment rules, the ffmpeg arguments for backgrounds, each quality preset and both codecs, the bitrate caps and size limits, the render queue's rules (order, pause, cancel, failure, retry, moves, saved list), reading `.rzlrc` layers, rests and overlaps, `.rzlrc` write → read round trips, and finding the moved files of a project.
 - **Golden frames:** render frames at fixed timestamps in headless Electron and pixel-diff against stored baselines (with a small tolerance for font anti-aliasing differences between operating systems): the Classic paged wipe, and each style option (rolling, three lines at the top, word and line wipe, soft edge, title card, countdown, singer names, backing lines with and without glow), and each generated background (with a looser tolerance, as software WebGL may round differently on another CPU).
 - **Alignment benchmark** (`pnpm --filter @lyra/ml bench`): a freely licensed song from JamendoLyrics with annotated word onsets, downloaded pinned by sha256 rather than committed, runs in CI on the CPU with the default model. It fails above a 75 ms median or 200 ms p90 word onset error (the default model measures 41 and 107 ms), or on an unflagged line start more than 1 s off (whole-song alignment can place the first words in an intro, but must flag them). Accuracy on real songs is measured locally against hand-timed projects (`packages/ml/eval`), which stay out of the repository.
 - **ML integration:** a tiny generated ONNX model (a few KB) is served from a local HTTP server in the e2e tests, so they exercise the download, the real worker and the wizard and workspace flows without the network and stay fast.
-- **End-to-end (Playwright for Electron):** the path from the wizard to an exported MP4, plus the workspace flows: tapping, automatic timing, the Style tab and presets, backgrounds (checked in exported frames with ffmpeg), the Edit tab's singer, backing and page controls, and YouTube Movie Maker import and export.
+- **End-to-end (Playwright for Electron):** the path from the wizard to an exported MP4, plus the workspace flows: tapping, automatic timing, the Style tab and presets, backgrounds (checked in exported frames with ffmpeg), the Edit tab's singer, backing and page controls, YouTube Movie Maker import and export, and the render queue (1440p, 4K and AV1 exports, adding project folders, closing while it renders, coming back paused after a restart).
 
 ## 6. Risks and open questions
 
 - **Model licenses.** Meta's MMS alignment weights are CC-BY-NC-4.0, which conflicts with users making commercial karaoke videos, so they are excluded. The shipped models are Apache-2.0 wav2vec2 models: `facebook/wav2vec2-base-960h`, `facebook/wav2vec2-large-960h-lv60-self` and `jonatasgrosman/wav2vec2-large-xlsr-53-german`. Our conversions are hosted with a model card that credits the authors and states the changes (ONNX, int8).
 - **Alignment without a vocal stem.** Allowed, with a warning: on the full mix, 66–72 % of syllables land within 300 ms instead of 81–92 % on the vocal stem.
 - **Interjections and ad-libs** that aren't in the lyrics pull nearby words toward them. Anchors and confidence flags limit the damage; re-tapping a line stays one key away.
-- **Rubber Band wrapper license.** Upstream Rubber Band is GPL-2.0-or-later, but the `rubberband-wasm` wrapper says "GPLv2" without "or later". Clarify with its author, or rebuild the WASM from upstream with our own glue, before M5.
-- **Export frame throughput.** Resolved by design (export window pipes straight to ffmpeg). M1 benchmarks it with a target of at least 2× real time at 1080p30.
+- **Rubber Band wrapper license.** Upstream Rubber Band is GPL-2.0-or-later, but the `rubberband-wasm` wrapper says "GPLv2" without "or later". Clarify with its author, or rebuild the WASM from upstream with our own glue, before M6.
+- **Export frame throughput.** Resolved by design (export window pipes straight to ffmpeg). The bench (`LYRA_BENCH=1`, a 3.5 minute song wiping all the time) holds 1080p30 to at least 2× real time. On a Ryzen 7 5800X: 1080p 2.4×, 1440p 1.6×, 4K 0.6× real time; a picture background costs about as much as a color. At 4K the drawing and readback alone reach 43 fps, and ffmpeg alone (the RGB overlay and x264 `medium`) about 39 fps; together they share the CPU. A faster x264 preset gained only 10–20 % there, so all resolutions keep `medium`.
 - **CPU-only machines and memory.** The int8 large models need about 2 GB and 18 s per song on the CPU, the base model about 1.2 GB and 11 s. The worker releases the model when idle. Shorter windows saved little memory and didn't change accuracy.
 - **WebGPU** in onnxruntime-node is experimental and untested on Windows and macOS. A worker crash falls back to the CPU and is remembered.
 - **Hyphenation is not sung syllabification.** TeX patterns avoid splits a singer would make (e.g. single-letter syllables). The wizard's split review step must make corrections fast.
