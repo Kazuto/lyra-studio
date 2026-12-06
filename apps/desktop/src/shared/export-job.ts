@@ -104,7 +104,6 @@ export interface ExportProgress {
 
 export type ExportOutcome = { ok: true } | { ok: false; cancelled: boolean; error?: string };
 
-export type ExportResult = { ok: true; path: string; seconds: number } | { ok: false; cancelled: boolean; error?: string };
 
 /** `window.lyraExport` in the export window. */
 export interface ExportWindowApi {

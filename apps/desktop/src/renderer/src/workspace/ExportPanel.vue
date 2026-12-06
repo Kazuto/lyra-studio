@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The Render tab's left panel: what to export.
+// The Render tab's left panel: what to export. Exporting adds the project to the render queue (right).
 import { computed, ref } from 'vue';
 import { PhExport, PhFileArrowUp } from '@phosphor-icons/vue';
 import { serializeProject } from '@lyra/core';
@@ -9,10 +9,12 @@ import SegmentedControl from '../components/SegmentedControl.vue';
 import { formatBytes, formatDuration } from '../format';
 import { useExportStore } from '../stores/export';
 import { useProjectStore } from '../stores/project';
+import { useRenderQueueStore } from '../stores/renderQueue';
 import { useUiStore } from '../stores/ui';
 
 const project = useProjectStore();
 const exporter = useExportStore();
+const queue = useRenderQueueStore();
 const ui = useUiStore();
 const audioOptions = computed(() => [
   { value: 'instrumental' as const, label: 'Instrumental', disabled: !exporter.hasInstrumental },
@@ -43,9 +45,9 @@ async function exportRzlrc(): Promise<void> {
       <span class="tag tag-accent">MP4 · H.264</span>
     </header>
     <div class="settings">
-      <ExportSettings :disabled="exporter.running" />
+      <ExportSettings />
       <span>Audio</span>
-      <SegmentedControl v-model="exporter.audio" label="Audio" :options="audioOptions" :disabled="exporter.running" />
+      <SegmentedControl v-model="exporter.audio" label="Audio" :options="audioOptions" />
     </div>
     <p v-if="!exporter.hasInstrumental" class="hint">
       Add an instrumental under Audio files to put the music without the vocals under the video.
@@ -60,7 +62,9 @@ async function exportRzlrc(): Promise<void> {
         close.
       </span>
     </div>
-    <button class="primary" :disabled="exporter.running || !song" @click="exporter.start()"><PhExport />Export…</button>
+    <button class="primary" :disabled="!song" @click="ui.run(exporter.add)">
+      <PhExport />{{ queue.idle ? 'Export…' : 'Add to queue…' }}
+    </button>
     <div class="rzlrc">
       <button :disabled="timedLines === 0" @click="ui.run(exportRzlrc)"><PhFileArrowUp />Export lyrics as .rzlrc…</button>
       <p v-if="savedRzlrc" class="hint" data-testid="rzlrc-saved">

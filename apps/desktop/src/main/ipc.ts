@@ -16,7 +16,7 @@ import {
 import { projectFolderBase, UNTITLED } from '../shared/project-name';
 import { ensureDecoded, overviewOf, type CachedAudio } from './audio/media-cache';
 import { ensurePreviewVideo, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS } from './background';
-import { registerExportIpc } from './export/export-job';
+import { moveQueuedProject, registerQueueIpc } from './export/queue-ipc';
 import { handle, parentWindow } from './ipc-handle';
 import { importBackground, importSong, importStem } from './media-import';
 import { registerMlIpc } from './ml/ml-ipc';
@@ -312,7 +312,7 @@ export function registerIpc(): void {
     return overviewOf(resolveInProject((await settledWindowProject(event.sender.id)).folder, mediaPath));
   });
 
-  registerExportIpc();
+  registerQueueIpc();
   registerMlIpc();
 }
 
@@ -340,7 +340,8 @@ async function moveProject(
     return to;
   });
 
-  if (folder !== before) await renameRecentProject(before, folder);
+  if (folder !== before)
+    await Promise.all([renameRecentProject(before, folder), moveQueuedProject(before, folder)]);
 
   return placeOf(folder);
 }

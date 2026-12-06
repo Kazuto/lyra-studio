@@ -10,29 +10,32 @@ import {
   PhMicrophoneStage,
   PhPalette,
   PhPencilSimple,
+  PhQueue,
   PhTextAa,
   PhWarningCircle,
   PhWaveform,
 } from '@phosphor-icons/vue';
 import { PRODUCT_NAME } from '@lyra/core';
-import AppMenu, { type MenuAction } from './AppMenu.vue';
+import AppMenu, { type MenuAction, type ProjectAction } from './AppMenu.vue';
 import type { SaveState } from './stores/autosave';
 import { useAutoTimingStore } from './stores/autoTiming';
-import { useExportStore } from './stores/export';
 import { useProjectStore } from './stores/project';
+import { useRenderQueueStore } from './stores/renderQueue';
 import { useTappingStore } from './stores/tapping';
 import { useUiStore, type WorkspaceTab } from './stores/ui';
+import RenderQueueDialog from './RenderQueueDialog.vue';
 import AudioFilesDialog from './workspace/AudioFilesDialog.vue';
 
 /** Whether the workspace is showing (its tabs and actions), rather than the start screen or the wizard. */
 defineProps<{ workspace: boolean }>();
-const emit = defineEmits<{ editLyrics: []; menu: [action: MenuAction] }>();
+const emit = defineEmits<{ editLyrics: []; menu: [action: ProjectAction] }>();
 const project = useProjectStore();
 const ui = useUiStore();
-const exporter = useExportStore();
+const queue = useRenderQueueStore();
 const auto = useAutoTimingStore();
 const tapping = useTappingStore();
 const audioFiles = ref<InstanceType<typeof AudioFilesDialog> | null>(null);
+const queueDialog = ref<InstanceType<typeof RenderQueueDialog> | null>(null);
 
 const TABS: { id: WorkspaceTab; label: string; icon: typeof PhTextAa; key: string }[] = [
   { id: 'edit', label: 'Edit', icon: PhTextAa, key: '1' },
@@ -47,13 +50,33 @@ const SAVE_LABELS: Record<SaveState, string> = {
 };
 const title = computed(() => project.doc && (project.doc.meta.title || project.name.replace(/\.lyra$/, '')));
 /** Work that belongs to the open project and has to end before it can be closed. */
-const busy = computed(() => tapping.active || exporter.running || auto.running);
+const busy = computed(() => tapping.active || auto.running);
+/** The queue button: how far it is, or how many wait; hidden while there is nothing to tell. */
+const queueLabel = computed(() => {
+  if (queue.current)
+    return `Rendering ${queue.percent} %${queue.waiting > 0 ? ` · ${queue.waiting} waiting` : ''}`;
+
+  if (queue.waiting > 0) return `${queue.waiting} waiting${queue.paused ? ' · paused' : ''}`;
+
+  return queue.items.length > 0 ? 'Render queue' : null;
+});
+/** The same, short enough for the bar: the percentage, or how many wait. */
+const queueBadge = computed(() => {
+  if (queue.current) return `${queue.percent} %`;
+
+  return queue.waiting > 0 ? String(queue.waiting) : '';
+});
+
+function onMenu(action: MenuAction): void {
+  if (action.kind === 'queue') queueDialog.value?.open();
+  else emit('menu', action);
+}
 </script>
 
 <template>
   <header class="top-bar">
     <div class="brand">
-      <AppMenu :busy="busy" @pick="emit('menu', $event)" />
+      <AppMenu :busy="busy" @pick="onMenu" />
       <span class="mark"><PhMicrophoneStage /></span>
       <span class="product">{{ PRODUCT_NAME }}</span>
       <span v-if="title" class="project">{{ title }}</span>
@@ -74,6 +97,17 @@ const busy = computed(() => tapping.active || exporter.running || auto.running);
       </button>
     </nav>
     <span class="spacer"></span>
+    <button
+      v-if="queueLabel"
+      class="queue"
+      data-testid="queue-button"
+      :title="queueLabel"
+      :aria-label="queueLabel"
+      @click="queueDialog?.open()"
+    >
+      <PhQueue /><span v-if="queueBadge" class="tabular">{{ queueBadge }}</span>
+    </button>
+    <RenderQueueDialog ref="queueDialog" />
     <template v-if="project.doc">
       <span class="save-state-wrap" :data-state="project.saveState" :title="project.saveError ?? undefined">
         <PhWarningCircle v-if="project.saveState === 'error'" />
@@ -106,7 +140,7 @@ const busy = computed(() => tapping.active || exporter.running || auto.running);
       <button :disabled="tapping.active" @click="emit('editLyrics')"><PhPencilSimple />Edit lyrics…</button>
       <button :disabled="tapping.active" @click="audioFiles?.open()"><PhWaveform />Audio files…</button>
       <button class="primary" :disabled="tapping.active" @click="ui.tab = 'render'">
-        <PhExport />{{ exporter.running ? `Exporting ${exporter.percent} %` : 'Export MP4' }}
+        <PhExport />Export MP4
       </button>
       <AudioFilesDialog ref="audioFiles" />
     </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Resolution, frame rate and quality of the exported video. They are remembered between exports.
+// Resolution, frame rate and quality of the exported video: the settings every export shares, in the
+// Render tab and the render queue. They are remembered between exports.
 import {
   EXPORT_FPS,
   EXPORT_QUALITIES,
@@ -10,7 +11,6 @@ import {
 import { useExportStore } from '../stores/export';
 import SegmentedControl from './SegmentedControl.vue';
 
-defineProps<{ disabled?: boolean }>();
 const exporter = useExportStore();
 const RESOLUTIONS = (Object.keys(EXPORT_RESOLUTIONS) as ExportResolution[]).map((r) => ({
   value: r,
@@ -22,19 +22,9 @@ const QUALITIES = EXPORT_QUALITIES.map((q) => ({ value: q, label: QUALITY_NAMES[
 
 <template>
   <span>Resolution</span>
-  <SegmentedControl
-    v-model="exporter.settings.resolution"
-    label="Resolution"
-    :options="RESOLUTIONS"
-    :disabled="disabled"
-  />
+  <SegmentedControl v-model="exporter.settings.resolution" label="Resolution" :options="RESOLUTIONS" />
   <span>Frame rate</span>
-  <SegmentedControl v-model="exporter.settings.fps" label="Frame rate" :options="FPS" :disabled="disabled" />
+  <SegmentedControl v-model="exporter.settings.fps" label="Frame rate" :options="FPS" />
   <span>Quality</span>
-  <SegmentedControl
-    v-model="exporter.settings.quality"
-    label="Quality"
-    :options="QUALITIES"
-    :disabled="disabled"
-  />
+  <SegmentedControl v-model="exporter.settings.quality" label="Quality" :options="QUALITIES" />
 </template>

@@ -5,6 +5,7 @@ import App from './App.vue';
 import './styles.css';
 import { useAutoTimingStore } from './stores/autoTiming';
 import { useProjectStore } from './stores/project';
+import { useRenderQueueStore } from './stores/renderQueue';
 import { useTransportStore } from './stores/transport';
 
 const pinia = createPinia();
@@ -19,5 +20,6 @@ const autoTiming = useAutoTimingStore(pinia);
 window.lyra.onBeforeClose(() => (project.naming && !autoTiming.running ? project.place() : project.flush()));
 
 void useTransportStore(pinia).init();
+useRenderQueueStore(pinia).connect();
 
 if (window.lyra.testMode) void import('./test-hooks').then((m) => m.installTestHooks());

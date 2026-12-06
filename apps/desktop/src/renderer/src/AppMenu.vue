@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The app menu behind the top bar's menu button: projects, in place of the native menu bar.
 import { ref } from 'vue';
-import { PhArrowSquareIn, PhFolderOpen, PhList, PhMusicNotes, PhPlus, PhSignOut } from '@phosphor-icons/vue';
+import { PhArrowSquareIn, PhFolderOpen, PhList, PhMusicNotes, PhPlus, PhQueue, PhSignOut } from '@phosphor-icons/vue';
 import type { RecentProject } from '../../shared/ipc-contract';
 import { MOD } from './platform';
 import { useProjectStore } from './stores/project';
@@ -11,9 +11,12 @@ export type MenuAction =
   | { kind: 'open' }
   | { kind: 'import' }
   | { kind: 'recent'; folder: string }
+  | { kind: 'queue' }
   | { kind: 'close' };
+/** The actions that open, create or leave a project (the top bar handles the rest). */
+export type ProjectAction = Exclude<MenuAction, { kind: 'queue' }>;
 
-/** `busy`: the open project can't be left right now (tapping, exporting, auto-timing). */
+/** `busy`: the open project can't be left right now (tapping, auto-timing). */
 defineProps<{ busy: boolean }>();
 const emit = defineEmits<{ pick: [action: MenuAction] }>();
 const project = useProjectStore();
@@ -71,6 +74,9 @@ const folderName = (folder: string) => folder.split(/[\\/]/).pop()!.replace(/\.l
     </button>
     <button role="menuitem" :disabled="busy" @click="pick({ kind: 'import' })">
       <PhArrowSquareIn /><span class="label">Import YTMM project…</span>
+    </button>
+    <button role="menuitem" @click="pick({ kind: 'queue' })">
+      <PhQueue /><span class="label">Render queue…</span>
     </button>
     <template v-if="recent.length > 0">
       <div class="separator" role="separator"></div>

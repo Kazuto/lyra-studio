@@ -35,10 +35,13 @@ export async function launch(env: Record<string, string> = {}): Promise<Launched
 }
 
 /** Makes the next native save/open dialog return `path` without showing anything (see `dialogDefaults`). */
-/** Answers the next file dialogs: `save`, `open` (files), `folder` (folder pickers; `open` without one). */
+/**
+ * Answers the next file dialogs: `save`, `open` (files), `folder` (folder pickers; `open` without one),
+ * `projects` (pickers that take several folders), and `message` boxes with the button at that index.
+ */
 export async function stubDialogs(
   app: ElectronApplication,
-  paths: { save?: string; open?: string; folder?: string },
+  paths: { save?: string; open?: string; folder?: string; projects?: string[]; message?: number },
 ): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
     const g = globalThis as { dialogDefaults?: (string | undefined)[] };
@@ -51,13 +54,27 @@ export async function stubDialogs(
         { canceled: false, filePath: p.save }
       )) as typeof dialog.showSaveDialog;
 
-    if (p.open || p.folder) {
+    if (p.open || p.folder || p.projects) {
       dialog.showOpenDialog = (async (...args: unknown[]) => {
         record(args);
-        const folders = (args.at(-1) as { properties?: string[] }).properties?.includes('openDirectory');
+        const properties = (args.at(-1) as { properties?: string[] }).properties ?? [];
+
+        if (properties.includes('multiSelections') && p.projects)
+          return { canceled: false, filePaths: p.projects };
+
+        const folders = properties.includes('openDirectory');
 
         return { canceled: false, filePaths: [(folders ? p.folder : undefined) ?? p.open] };
       }) as typeof dialog.showOpenDialog;
+    }
+
+    if (p.message !== undefined) {
+      const response = p.message;
+
+      dialog.showMessageBox = (async () => ({
+        response,
+        checkboxChecked: false,
+      })) as typeof dialog.showMessageBox;
     }
   }, paths);
 }

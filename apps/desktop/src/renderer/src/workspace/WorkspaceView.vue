@@ -8,7 +8,7 @@ import StyleExtras from '../style/StyleExtras.vue';
 import StylePanel from '../style/StylePanel.vue';
 import TimelineCanvas from '../timeline/TimelineCanvas.vue';
 import ExportPanel from './ExportPanel.vue';
-import ExportStatus from './ExportStatus.vue';
+import QueuePanel from './QueuePanel.vue';
 import LineInspector from './LineInspector.vue';
 import LyricsPanel from './LyricsPanel.vue';
 import TransportBar from './TransportBar.vue';
@@ -74,7 +74,7 @@ onBeforeUnmount(() => {
     </div>
     <LineInspector v-if="ui.tab === 'edit'" class="right" />
     <StyleExtras v-else-if="ui.tab === 'style'" class="right" />
-    <ExportStatus v-else class="right" />
+    <QueuePanel v-else class="right" />
     <TimelineCanvas class="bottom" />
   </section>
 </template>

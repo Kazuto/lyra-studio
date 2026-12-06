@@ -1,9 +1,9 @@
-import { app, BrowserWindow } from 'electron';
+import { app } from 'electron';
 import { join } from 'node:path';
 import { PRODUCT_NAME } from '@lyra/core';
 import { registerIpc } from './ipc';
 import { handleProtocols, registerSchemes } from './protocols';
-import { createEditorWindow, initWindowLifecycle, isTrustedOrigin } from './windows';
+import { createEditorWindow, editorWindowCount, initWindowLifecycle, isTrustedOrigin } from './windows';
 
 app.setName(PRODUCT_NAME);
 
@@ -19,7 +19,7 @@ void app.whenReady().then(() => {
   console.log(`[main] ${PRODUCT_NAME} ready`);
   createEditorWindow();
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createEditorWindow();
+    if (editorWindowCount() === 0) createEditorWindow();
   });
 });
 

@@ -10,13 +10,13 @@ import {
 } from '@phosphor-icons/vue';
 import { PRODUCT_NAME } from '@lyra/core';
 import type { RecentProject } from '../../shared/ipc-contract';
-import type { MenuAction } from './AppMenu.vue';
+import type { ProjectAction } from './AppMenu.vue';
 import { formatDuration, formatEdited } from './format';
 import { MOD } from './platform';
 import { useUiStore } from './stores/ui';
 
 // App opens the projects (and handles Ctrl+N and Ctrl+O), like it does for the menu.
-const emit = defineEmits<{ pick: [action: MenuAction] }>();
+const emit = defineEmits<{ pick: [action: ProjectAction] }>();
 const ui = useUiStore();
 const recent = ref<RecentProject[]>([]);
 const query = ref('');

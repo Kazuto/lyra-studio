@@ -24,9 +24,43 @@ export function isTrustedOrigin(origin: string): boolean {
 
 const closeApproved = new WeakSet<BrowserWindow>();
 let quitting = false;
+/** The editor windows; export windows are hidden helpers and don't count. */
+const editors = new Set<BrowserWindow>();
+
+/** Asks before quitting stops something (the render queue): `confirm` resolves true to go on. */
+export interface QuitGuard {
+  busy(): boolean;
+  confirm(parent?: BrowserWindow): Promise<boolean>;
+}
+
+let guard: QuitGuard = { busy: () => false, confirm: async () => true };
+
+export function setQuitGuard(next: QuitGuard): void {
+  guard = next;
+}
+
+export function editorWindowCount(): number {
+  return editors.size;
+}
+
+/** Sends to every editor window. */
+export function broadcast(channel: string, payload: unknown): void {
+  for (const win of editors) if (!win.isDestroyed()) win.webContents.send(channel, payload);
+}
 
 export function initWindowLifecycle(): void {
-  app.on('before-quit', () => (quitting = true));
+  app.on('before-quit', (event) => {
+    if (!guard.busy()) {
+      quitting = true;
+
+      return;
+    }
+
+    event.preventDefault();
+    void guard.confirm(BrowserWindow.getFocusedWindow() ?? [...editors][0]).then((ok) => {
+      if (ok) app.quit();
+    });
+  });
   // The renderer flushed its autosave (see LyraApi.onBeforeClose); now the window may close.
   ipcMain.on(IPC.readyToClose, (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);
@@ -87,17 +121,31 @@ export function createEditorWindow(): BrowserWindow {
   });
   win.webContents.on('will-navigate', (event) => event.preventDefault());
 
-  // Let the renderer save before closing; give up waiting after a few seconds.
+  // Let the renderer save before closing; give up waiting after a few seconds. Closing the last window
+  // quits on Windows and Linux, so a running render asks first.
   win.on('close', (event) => {
     if (closeApproved.has(win) || win.webContents.isCrashed()) return;
 
     event.preventDefault();
-    win.webContents.send(IPC.beforeClose);
-    setTimeout(() => approveClose(win), CLOSE_TIMEOUT_MS);
+    const ask = !IS_MAC && !quitting && editors.size === 1 && guard.busy();
+
+    void (ask ? guard.confirm(win) : Promise.resolve(true)).then((ok) => {
+      if (!ok || win.isDestroyed()) return;
+
+      win.webContents.send(IPC.beforeClose);
+      setTimeout(() => approveClose(win), CLOSE_TIMEOUT_MS);
+    });
   });
   const id = win.webContents.id;
 
-  win.on('closed', () => closeWindowProject(id));
+  editors.add(win);
+  win.on('closed', () => {
+    editors.delete(win);
+    closeWindowProject(id);
+
+    // A hidden export window would keep 'window-all-closed' from firing.
+    if (editors.size === 0 && !IS_MAC) app.quit();
+  });
 
   if (DEV_URL) void win.loadURL(DEV_URL);
   else void win.loadURL(`${APP_ORIGIN}/index.html`);

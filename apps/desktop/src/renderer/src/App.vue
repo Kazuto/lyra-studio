@@ -2,14 +2,13 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { PRODUCT_NAME } from '@lyra/core';
 import type { OpenedProject, YtmmImportReport } from '../../shared/ipc-contract';
-import type { MenuAction } from './AppMenu.vue';
+import type { ProjectAction } from './AppMenu.vue';
 import ImportReportDialog from './ImportReportDialog.vue';
 import StartScreen from './StartScreen.vue';
 import { isFontMissing } from './render/fonts';
 import TopBar from './TopBar.vue';
 import { useAudioStore } from './stores/audio';
 import { useAutoTimingStore } from './stores/autoTiming';
-import { useExportStore } from './stores/export';
 import { useProjectStore } from './stores/project';
 import { useTappingStore } from './stores/tapping';
 import { useTransportStore } from './stores/transport';
@@ -22,7 +21,6 @@ const audio = useAudioStore();
 const ui = useUiStore();
 const transport = useTransportStore();
 const autoTiming = useAutoTimingStore();
-const exporter = useExportStore();
 const tapping = useTappingStore();
 const wizard = ref<InstanceType<typeof WizardView> | null>(null);
 const mode = ref<'wizard' | 'workspace'>('wizard');
@@ -77,8 +75,8 @@ async function show(opened: OpenedProject, created: boolean): Promise<void> {
 async function leaveProject(): Promise<boolean> {
   if (!project.doc) return true;
 
-  if (tapping.active || exporter.running || autoTiming.running) {
-    ui.error = 'Stop tapping, the export or the automatic timing first.';
+  if (tapping.active || autoTiming.running) {
+    ui.error = 'Stop tapping or the automatic timing first.';
 
     return false;
   }
@@ -102,14 +100,13 @@ const OPENERS = {
 };
 
 /** New, open or close a project: from the menu, the start screen or their shortcuts. */
-function onMenu(action: MenuAction): Promise<void> {
+function onMenu(action: ProjectAction): Promise<void> {
   return ui.run(async () => {
     if (!(await leaveProject())) return;
 
     if (action.kind === 'close') {
       project.close();
       audio.clear();
-      exporter.result = null;
       await window.lyra.project.close();
 
       return;
@@ -159,7 +156,7 @@ watch(
   { immediate: true },
 );
 
-const MENU_KEYS: Record<string, MenuAction> = {
+const MENU_KEYS: Record<string, ProjectAction> = {
   n: { kind: 'new' },
   o: { kind: 'open' },
   w: { kind: 'close' },
