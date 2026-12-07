@@ -1,6 +1,7 @@
 import {
   lineTiming,
   placeLines,
+  singerOf,
   type Line,
   type LinePlan,
   type Placement,
@@ -52,12 +53,21 @@ export interface Countdown {
   step: number;
 }
 
+/** A stretch of a line one singer sings, from x0 (relative to the line's x) to the next run's x0. */
+export interface ColorRun {
+  x0: number;
+  colors: WipeColors;
+}
+
 export interface LineLayout extends TextLayout {
   lineId: string;
   track: Track;
   outlinePx: number;
   segments: WipeSegment[];
+  /** The line's singer's colors. */
   colors: WipeColors;
+  /** Where the colors change, when more than one singer sings the line; the first run starts at 0. */
+  runs: ColorRun[] | null;
   /** A glow in the sung color around the sung part. */
   glow: boolean;
   showAt: Ms;
@@ -209,6 +219,30 @@ function segmentsOf(boxes: (WipeSegment & { word: number })[], wipe: Style['wipe
 }
 
 /**
+ * A run per stretch of the line one singer sings, or null when the line's singer sings all of it.
+ * Between words a run ends in the middle of the space, which both words' outlines reach into.
+ */
+function colorRuns(
+  line: Line,
+  boxes: readonly WipeSegment[],
+  colorsOf: (singerId: string) => WipeColors,
+): ColorRun[] | null {
+  const singers = line.words.flatMap((w) => w.syllables.map((s) => singerOf(s, line)));
+
+  if (singers.every((id) => id === line.singerId)) return null;
+
+  const runs: ColorRun[] = [];
+
+  singers.forEach((id, i) => {
+    if (i > 0 && singers[i - 1] === id) return;
+
+    runs.push({ x0: i > 0 ? (boxes[i - 1]!.x1 + boxes[i]!.x0) / 2 : 0, colors: colorsOf(id) });
+  });
+
+  return runs;
+}
+
+/**
  * Positions every line that is on screen at some point in a frame of `size`, following the
  * project's style and paging. Syllable positions come from measuring the line's prefix up to each
  * syllable, so kerning across syllable boundaries is kept. Lines too wide for the frame shrink to fit.
@@ -295,6 +329,7 @@ export function layoutOverlay(
       outlinePx: style.outline * fitted.fontPx,
       segments: segmentsOf(boxes, style.wipe),
       colors,
+      runs: colorRuns(line, boxes, (singerId) => lineColors(style, project, line, singerId)),
       glow: backing && style.backing.glow,
       showAt: placement.showAt,
       clearAt: placement.clearAt,

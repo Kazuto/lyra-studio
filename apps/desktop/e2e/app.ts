@@ -192,6 +192,7 @@ export interface SavedSyllable {
   text: string;
   start: number | null;
   end: number | null;
+  singerId?: string;
 }
 type SavedDoc = {
   lines: { words: { syllables: SavedSyllable[] }[] }[];

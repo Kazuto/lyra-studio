@@ -306,6 +306,26 @@ describe('singer names', () => {
   });
 });
 
+describe('a line two singers sing', () => {
+  // Theo sings "lo dear" in Mira's line.
+  const p = project('[Mira]\nhel/lo dear world\n[Theo]\nfive six', (d) => {
+    d.style.singerNames = true;
+    d.lines[0]!.words[0]!.syllables[1]!.singerId = d.singers[1]!.id;
+    d.lines[0]!.words[1]!.syllables[0]!.singerId = d.singers[1]!.id;
+  });
+
+  test("each stretch in its singer's colors, changing within a word or mid-space; the name stays the line's", () => {
+    const [mixed, theo] = layoutOf(p).lines;
+    const ch = mixed!.fontPx / 2;
+
+    // "hel" | "lo dear" | " world": the last change is in the middle of the space before "world".
+    expect(mixed!.runs!.map((r) => r.x0 / ch)).toEqual([0, 3, 10.5]);
+    expect(mixed!.runs!.map((r) => r.colors)).toEqual([mixed!.colors, theo!.colors, mixed!.colors]);
+    expect(mixed!.label!.text).toBe('MIRA');
+    expect(theo!.runs).toBeNull();
+  });
+});
+
 describe('countdown', () => {
   const countdown = (on: boolean) =>
     layoutOf(
