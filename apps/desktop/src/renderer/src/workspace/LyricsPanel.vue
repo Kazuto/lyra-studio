@@ -65,6 +65,7 @@ const SHORTCUTS = [
   ['→ ↓', 'While tapping: next syllable / end it'],
   ['Del', 'Clear the selection’s timing'],
   ['⇧ click', 'Select a range'],
+  ['2× click', 'Select the word (3×: the line)'],
   ['Ctrl wheel', 'Zoom the timeline'],
 ] as const;
 
@@ -106,13 +107,29 @@ function sylClass(s: Syllable, joined: boolean): string {
   );
 }
 
+/** Another singer than the line's, for syllables they sing in it. */
+function otherSinger(line: Line, s: Syllable): { name: string; color: string } | null {
+  if (s.singerId === undefined || s.singerId === line.singerId) return null;
+
+  return singerDots.value?.get(s.singerId) ?? null;
+}
+
 const isActive = (line: Line) =>
   syllables(line).some((s) => tapping.selectedIds.has(s.id) || s.id === tapping.currentId);
 
-/** Click: select (Shift extends the range) and seek there. While tapping: continue tapping from here. */
+/**
+ * Click: select (Shift extends the range) and seek there; double-click selects the word, triple-click
+ * the line. While tapping: continue tapping from here.
+ */
 function onClick(e: MouseEvent, id: string, start: number | null): void {
   if (tapping.active) {
     void tapping.start(id);
+
+    return;
+  }
+
+  if (e.detail >= 2) {
+    tapping.selectAround(id, e.detail === 2 ? 'word' : 'line');
 
     return;
   }
@@ -187,12 +204,15 @@ watch(
               <span
                 v-for="(s, i) in word.syllables"
                 :key="s.id"
-                :class="sylClass(s, i < word.syllables.length - 1)"
+                :class="cn(sylClass(s, i < word.syllables.length - 1), otherSinger(line, s) && 'underline decoration-2')"
+                :style="{ textDecorationColor: otherSinger(line, s)?.color }"
                 :data-syllable-id="s.id"
+                :data-singer="otherSinger(line, s)?.name"
                 :title="
-                  s.start === null
+                  (s.start === null
                     ? 'not timed'
-                    : `${(s.start / 1000).toFixed(2)} s${auto.flaggedSet.has(s.id) ? ' · automatic timing is unsure here' : ''}`
+                    : `${(s.start / 1000).toFixed(2)} s${auto.flaggedSet.has(s.id) ? ' · automatic timing is unsure here' : ''}`) +
+                  (otherSinger(line, s) ? ` · ${otherSinger(line, s)!.name}` : '')
                 "
                 @click="onClick($event, s.id, s.start)"
                 >{{ s.text }}</span
