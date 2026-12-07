@@ -17,6 +17,8 @@ import {
   setPageTime,
   setSingerColors,
   setStyle,
+  setSyllablesSinger,
+  singerOf,
 } from '../src';
 import { makeProject } from './helpers';
 
@@ -109,6 +111,41 @@ describe('singers', () => {
     expect(h.doc.singers).toHaveLength(1);
     h.execute(setSingerColors('theo', {}));
     expect(h.doc.singers[0]!.colors).toBeUndefined();
+  });
+
+  test('syllables go to another singer; a line all one singer sings becomes theirs', () => {
+    const h = new History(makeProject());
+
+    h.execute(addSinger({ id: 'theo', name: 'Theo' }));
+    // "Hel/lo dar/ling": Theo sings "lo dar".
+    const [hel, lo, dar, ling] = h.doc.lines[0]!.words.flatMap((w) => w.syllables);
+
+    const singers = () => {
+      const line = h.doc.lines[0]!;
+
+      return [line.singerId, ...line.words.flatMap((w) => w.syllables.map((s) => s.singerId ?? '-'))];
+    };
+
+    h.execute(setSyllablesSinger([lo!.id, dar!.id], 'theo'));
+    expect(singers()).toEqual(['singer-1', '-', 'theo', 'theo', '-']);
+    expect(singerOf(h.doc.lines[0]!.words[0]!.syllables[1]!, h.doc.lines[0]!)).toBe('theo');
+
+    // Once Theo sings all of it, it is Theo's line, and giving a syllable back marks just that one.
+    h.execute(setSyllablesSinger([hel!.id, ling!.id], 'theo'));
+    expect(singers()).toEqual(['theo', '-', '-', '-', '-']);
+    h.execute(setSyllablesSinger([hel!.id], 'singer-1'));
+    expect(singers()).toEqual(['theo', 'singer-1', '-', '-', '-']);
+
+    // Nothing to change, or an unknown singer: no undo step.
+    expect(h.execute(setSyllablesSinger([lo!.id], 'theo'))).toBe(false);
+    expect(h.execute(setSyllablesSinger([lo!.id], 'nobody'))).toBe(false);
+
+    // Giving the whole line to a singer includes the syllables someone else sang in it.
+    h.execute(setLinesSinger([h.doc.lines[0]!.id], 'theo'));
+    expect(singers()).toEqual(['theo', '-', '-', '-', '-']);
+    h.undo();
+    h.execute(removeSinger('singer-1'));
+    expect(singers()).toEqual(['theo', '-', '-', '-', '-']);
   });
 });
 

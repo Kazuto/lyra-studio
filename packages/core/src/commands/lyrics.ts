@@ -47,9 +47,10 @@ const wordKey = (w: Word) => textKey(w.syllables.map((s) => s.text).join(''));
 const lineKey = (l: Line) => l.words.map(wordKey).join(' ');
 
 /**
- * New syllable texts for a word, keeping IDs by position. When only case or punctuation changed,
- * each syllable keeps its times; otherwise, if the word was fully timed, the new syllables share
- * its span in proportion to their character counts, and are untimed if it wasn't.
+ * New syllable texts for a word, keeping IDs and singers by position (syllables added at the end
+ * take the last one's singer). When only case or punctuation changed, each syllable keeps its
+ * times; otherwise, if the word was fully timed, the new syllables share its span in proportion to
+ * their character counts, and are untimed if it wasn't.
  */
 export function resplitSyllables(old: readonly Syllable[], texts: readonly string[], idGen: IdGen): Syllable[] {
   if (old.length === texts.length && old.every((s, i) => textKey(s.text) === textKey(texts[i]!))) {
@@ -64,11 +65,13 @@ export function resplitSyllables(old: readonly Syllable[], texts: readonly strin
 
   return texts.map((text, i) => {
     const at = (n: number) => Math.round(start! + ((end! - start!) * n) / total);
+    const { singerId } = old[Math.min(i, old.length - 1)]!;
     const syllable = {
       id: old[i]?.id ?? idGen(),
       text,
       start: timed ? at(chars) : null,
       end: timed ? at(chars + text.length) : null,
+      ...(singerId ? { singerId } : {}),
     };
 
     chars += text.length;

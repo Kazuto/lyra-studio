@@ -92,6 +92,11 @@ export function findWord(lines: readonly Line[], id: string): { word: Word; line
   return undefined;
 }
 
+/** Who sings a syllable: its own singer, or else its line's. */
+export function singerOf(syllable: Syllable, line: Line): string {
+  return syllable.singerId ?? line.singerId;
+}
+
 export function wordText(word: Word): string {
   return word.syllables.map((s) => s.text).join('');
 }

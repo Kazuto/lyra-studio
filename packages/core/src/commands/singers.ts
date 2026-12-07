@@ -1,4 +1,5 @@
 import type { Command } from '../history/command';
+import { singerOf } from '../model/queries';
 import type { Singer, WipeColors } from '../model/schema';
 import { clearLineTiming, fitsInTrack } from '../timing/tracks';
 
@@ -62,6 +63,7 @@ export function removeSinger(id: string): Command {
   };
 }
 
+/** Gives whole lines to a singer, including syllables another singer sang in them. */
 export function setLinesSinger(lineIds: readonly string[], singerId: string): Command {
   return {
     type: 'setLinesSinger',
@@ -71,7 +73,43 @@ export function setLinesSinger(lineIds: readonly string[], singerId: string): Co
 
       const ids = new Set(lineIds);
 
-      for (const line of d.lines) if (ids.has(line.id)) line.singerId = singerId;
+      for (const line of d.lines) {
+        if (!ids.has(line.id)) continue;
+
+        line.singerId = singerId;
+
+        for (const word of line.words) for (const s of word.syllables) delete s.singerId;
+      }
+    },
+  };
+}
+
+/**
+ * Gives syllables to a singer. A line whose syllables all end up with one singer becomes that
+ * singer's line; otherwise the syllables sung by someone other than the line's singer name their own.
+ */
+export function setSyllablesSinger(syllableIds: readonly string[], singerId: string): Command {
+  return {
+    type: 'setSyllablesSinger',
+    label: 'Change singer',
+    recipe: (d) => {
+      if (!d.singers.some((s) => s.id === singerId)) return;
+
+      const ids = new Set(syllableIds);
+
+      for (const line of d.lines) {
+        const syllables = line.words.flatMap((w) => w.syllables);
+
+        if (!syllables.some((s) => ids.has(s.id))) continue;
+
+        for (const s of syllables) if (ids.has(s.id) && singerOf(s, line) !== singerId) s.singerId = singerId;
+
+        const singers = new Set(syllables.map((s) => singerOf(s, line)));
+
+        if (singers.size === 1 && line.singerId !== singerId) line.singerId = singerId;
+
+        for (const s of syllables) if (s.singerId === line.singerId) delete s.singerId;
+      }
     },
   };
 }
