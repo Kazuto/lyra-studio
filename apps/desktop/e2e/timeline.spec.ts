@@ -24,6 +24,16 @@ async function dragLane(page: Page, x: number, dx: number, modifiers: string[] =
   for (const m of modifiers) await page.keyboard.up(m);
 }
 
+/** Drags on the timeline from (x, y) by (dx, dy), in CSS px relative to the canvas. */
+async function dragBy(page: Page, x: number, y: number, dx: number, dy: number): Promise<void> {
+  const box = (await page.getByTestId('timeline').boundingBox())!;
+
+  await page.mouse.move(box.x + x, box.y + y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + x + dx, box.y + y + dy, { steps: 10 });
+  await page.mouse.up();
+}
+
 test('timeline: drag a linked edge, undo restores it; dragging a block snaps to the playhead', async () => {
   const dir = await tempDir();
   const first = await launch();
@@ -46,6 +56,57 @@ test('timeline: drag a linked edge, undo restores it; dragging a block snaps to 
   syl = await saved(page, folder);
   expect(syl[3]!.start).toBe(3480);
   expect(syl[3]!.end).toBe(3980);
+
+  await app.close();
+  await rm(dir, { recursive: true, force: true });
+});
+
+test('timeline: a lane per singer; syllables, a word or a line dragged to the other singer', async () => {
+  const dir = await tempDir();
+  const first = await launch();
+  const folder = await setupProject(first, { dir, lyrics: '[Mira]\nhel/lo world\n[Theo]\nsing a/long' });
+  const { app, page } = await retimeAndReopen(first, folder, 500);
+  const timeline = page.getByTestId('timeline');
+  const theo = page.locator('[data-singer="Theo"]');
+  const singing = page.locator('.line', { has: page.locator('.syl', { hasText: 'sing' }) }).locator('.singer-dot');
+
+  // The view starts at −500 ms with 10 ms/px: "hel" spans x 150–200, "lo" 200–250, "world" 250–300,
+  // "sing" 300–350, "a" 350–400, "long" 400–450. Mira's lane is at y 94–142, Theo's at 142–190.
+  await expect(page.locator('.singer-lane')).toHaveText(['Mira', 'Theo']);
+
+  // Straight down, "lo" goes to Theo and keeps its time.
+  await dragBy(page, 225, 118, 0, 48);
+  await expect(theo).toHaveText(['lo']);
+  let syl = await saved(page, folder);
+
+  expect(syl[1]).toMatchObject({ start: 1500, end: 2000, singerId: expect.any(String) });
+  await page.keyboard.press('Control+z');
+  await expect(theo).toHaveCount(0);
+
+  // A double-click picks up the word.
+  await timeline.dblclick({ position: { x: 175, y: 118 } });
+  await dragBy(page, 175, 118, 2, 48);
+  await expect(theo).toHaveText(['hel', 'lo']);
+
+  // Sideways moves the time, not the singer: "long" goes 300 ms later.
+  await dragBy(page, 425, 166, 30, 3);
+  syl = await saved(page, folder);
+  expect(syl[5]).toMatchObject({ start: 3800, end: 4300 });
+  expect(syl[5]!.singerId).toBeUndefined();
+
+  // A triple-click picks up Theo's line, and on Mira's lane it is all hers.
+  await timeline.click({ position: { x: 325, y: 166 }, clickCount: 3 });
+  await dragBy(page, 325, 166, 0, -48);
+  await expect(singing).toHaveAttribute('title', 'Mira');
+  await expect(theo).toHaveText(['hel', 'lo']);
+  await page.keyboard.press('Control+z');
+  await expect(singing).toHaveAttribute('title', 'Theo');
+
+  // The lyrics list picks up words and lines the same way.
+  await page.locator('.syl', { hasText: 'world' }).dblclick();
+  await expect(page.locator('.syl.selected')).toHaveText(['world']);
+  await page.locator('.syl', { hasText: 'sing' }).click({ clickCount: 3 });
+  await expect(page.locator('.syl.selected')).toHaveText(['sing', 'a', 'long']);
 
   await app.close();
   await rm(dir, { recursive: true, force: true });

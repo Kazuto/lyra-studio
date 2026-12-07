@@ -77,6 +77,18 @@ describe('mergeLyrics with singers and backing vocals', () => {
     expect(timing(merged.lines)).toEqual(timing(p.lines));
   });
 
+  test('syllables another singer sings keep their singer, also where a word is split anew', () => {
+    const p = produce(timed(makeProject('first line here')), (d) => {
+      for (const s of d.lines[0]!.words[1]!.syllables) s.singerId = 'theo';
+    });
+    const merged = mergeLyrics(draft(p), parseWith('first li/ne here'), counterIdGen('x'));
+
+    expect(merged.lines[0]!.words[1]!.syllables.map((s) => [s.text, s.singerId])).toEqual([
+      ['li', 'theo'],
+      ['ne', 'theo'],
+    ]);
+  });
+
   test('a line marked as backing keeps its timing where it fits its new track, and loses it where not', () => {
     const p = timed(makeProject('first line here\nsecond line here\nthird line here'));
     const marked = mergeLyrics(draft(p), parseWith('first line here\n(second line here)\nthird line here'), counterIdGen('x'));

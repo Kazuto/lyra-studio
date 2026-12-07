@@ -65,6 +65,18 @@ export const useTappingStore = defineStore('tapping', () => {
     focusId.value = id;
   }
 
+  /** Selects the word or the line a syllable is in. */
+  function selectAround(id: string, unit: 'word' | 'line'): void {
+    const ref = project.doc && findSyllable(project.doc.lines, id);
+
+    if (!ref) return;
+
+    const syllables = unit === 'word' ? ref.word.syllables : ref.line.words.flatMap((w) => w.syllables);
+
+    select(syllables[0]!.id);
+    select(syllables.at(-1)!.id, true);
+  }
+
   /** Where playback starts so the singer's entry can be anticipated. */
   function preRollFrom(id: string): number {
     const ref = findSyllable(project.doc!.lines, id);
@@ -150,5 +162,5 @@ export const useTappingStore = defineStore('tapping', () => {
     if (ids.length > 0) project.execute(clearTiming(ids));
   }
 
-  return { selectedId, selectedIds, session, active, currentId, select, start, stop, key, clearSelected };
+  return { selectedId, selectedIds, session, active, currentId, select, selectAround, start, stop, key, clearSelected };
 });

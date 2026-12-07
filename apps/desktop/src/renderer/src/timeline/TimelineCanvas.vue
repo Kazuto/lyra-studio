@@ -6,13 +6,16 @@ import {
   moveSyllableEdge,
   placeLines,
   setPageTime,
+  setSyllablesSinger,
   shiftSyllables,
+  singerOf,
   trackSequence,
+  type Line,
   type Ms,
   type SyllableRef,
   type Track,
 } from '@lyra/core';
-import { lineColors } from '@lyra/render';
+import { lineColors, singerColors } from '@lyra/render';
 import { Button } from '../components/ui/button';
 import { formatDuration } from '../format';
 import { useAudioStore } from '../stores/audio';
@@ -20,16 +23,12 @@ import { useAutoTimingStore } from '../stores/autoTiming';
 import { useProjectStore } from '../stores/project';
 import { useTappingStore } from '../stores/tapping';
 import { useTransportStore } from '../stores/transport';
+import { BACKING_HEIGHT, laneAt, laneLayout, leadLaneAt, RULER, SCREEN_HEIGHT, splitLanes, WAVE_HEIGHT } from './lanes';
 import { PeakPyramid } from './peaks';
 import { hitSpan, screenSpans, type ScreenSpan, type SpanHit } from './screen';
 import { timelineStats } from './stats';
 import { firstVisible, hitTest, snap, timeToX, xToTime, zoomAt, type Hit, type TimelineView } from './view';
 
-const RULER = 22;
-const WAVE_HEIGHT = 72;
-const LANE_HEIGHT = 48;
-const BACKING_HEIGHT = 36;
-const SCREEN_HEIGHT = 30;
 /** Space between a lane's edges and its blocks. */
 const BLOCK_INSET = 8;
 const SCREEN_INSET = 4;
@@ -37,6 +36,8 @@ const SCREEN_INSET = 4;
 const BAR_STEP = 3;
 /** The shortest time a page or line can be on screen when its ends are dragged. */
 const MIN_ON_SCREEN_MS = 100;
+/** How far the pointer goes before pressing a syllable becomes dragging it, so clicks don't nudge it. */
+const DRAG_START_PX = 4;
 
 const project = useProjectStore();
 const transport = useTransportStore();
@@ -61,6 +62,14 @@ interface Drag {
   gestureId: string;
   /** Pointer time minus the grabbed edge (or, for bodies, the start) at grab time, so nothing jumps. */
   grabOffsetMs: number;
+  /** Where the pointer went down. */
+  from: { x: number; y: number };
+  started: boolean;
+  /**
+   * A drag across the singer lanes (it set off more up or down than sideways): the lead syllables
+   * it gives to the singer whose lane the pointer is over, on release.
+   */
+  across: { ids: ReadonlySet<string>; singerId: string } | null;
 }
 /** Dragging when a page (or a line, rolling) appears or clears. */
 interface SpanDrag {
@@ -82,27 +91,22 @@ const screen = computed(() =>
   project.doc ? screenSpans(placeLines(project.doc.lines, project.doc.paging), project.doc.paging) : null,
 );
 
-/** Where each lane is: backing vocals (only if there are any) above the lead lines, the screen below. */
-const lanes = computed(() => {
-  const backingTop = RULER + WAVE_HEIGHT;
-  const leadTop = backingTop + (hasBacking.value ? BACKING_HEIGHT : 0);
-  const screenTop = leadTop + LANE_HEIGHT;
+/** A lead lane per singer once there are several, in their order. */
+const singerLanes = computed(() => {
+  const doc = project.doc;
 
-  return { backingTop, leadTop, screenTop, height: screenTop + SCREEN_HEIGHT };
+  if (!doc || doc.singers.length < 2) return null;
+
+  return doc.singers.map((s) => ({ id: s.id, name: s.name, color: singerColors(doc.style, doc, s.id).sungFill }));
 });
+const lanes = computed(() => laneLayout(hasBacking.value, singerLanes.value?.length ?? 1));
+/** The timed lead syllables of each lead lane. */
+const leadLanes = computed(() => leadLanesBy((ref) => singerOf(ref.syllable, ref.line)));
 
-type Lane = 'backing' | 'lead' | 'screen';
+function leadLanesBy(singerFor: (ref: SyllableRef) => string): readonly (readonly SyllableRef[])[] {
+  const singers = singerLanes.value;
 
-function laneAt(y: number): Lane | null {
-  const l = lanes.value;
-
-  if (y >= l.screenTop) return 'screen';
-
-  if (y >= l.leadTop - (hasBacking.value ? 0 : 6)) return 'lead';
-
-  if (hasBacking.value && y >= l.backingTop - 6) return 'backing';
-
-  return null;
+  return singers ? splitLanes(lead.value, singers.map((s) => s.id), singerFor) : [lead.value];
 }
 
 function screenRow(y: number): number {
@@ -123,13 +127,25 @@ const selectedLines = computed(() => {
   );
 });
 
-/** Blocks take their singer's sung color once there is more than one singer. */
+/** Blocks take their singer's sung color once there is more than one singer (backing vocals, its backing color). */
 const tints = computed(() => {
   const doc = project.doc;
 
   if (!doc || doc.singers.length < 2) return null;
 
-  return new Map(doc.lines.map((line) => [line.id, lineColors(doc.style, doc, line).sungFill]));
+  const cache = new Map<string, string>();
+
+  return (line: Line, singerId: string): string => {
+    const key = `${line.backing ? 'backing' : 'lead'} ${singerId}`;
+    let tint = cache.get(key);
+
+    if (tint === undefined) {
+      tint = lineColors(doc.style, doc, line, singerId).sungFill;
+      cache.set(key, tint);
+    }
+
+    return tint;
+  };
 });
 
 watch(
@@ -174,7 +190,9 @@ function draw(): void {
   const v = view.value;
   const css = getComputedStyle(el);
   const color: Colors = (name) => css.getPropertyValue(name).trim();
-  const { backingTop, leadTop, screenTop, height: HEIGHT } = lanes.value;
+  const l = lanes.value;
+  const HEIGHT = l.height;
+  const leadTops = Array.from({ length: l.leadCount }, (_, i) => l.leadTop + i * l.leadHeight);
 
   ctx.fillStyle = color('--background');
   ctx.fillRect(0, 0, width, HEIGHT);
@@ -204,7 +222,7 @@ function draw(): void {
   ctx.fillStyle = color('--border');
   ctx.fillRect(0, RULER - 1, width, 1);
 
-  for (const y of hasBacking.value ? [backingTop, leadTop, screenTop] : [leadTop, screenTop]) ctx.fillRect(0, y, width, 1);
+  for (const y of [...(l.hasBacking ? [l.backingTop] : []), ...leadTops, l.screenTop]) ctx.fillRect(0, y, width, 1);
 
   // Waveform, played part in the primary.
   const p = peaks.value;
@@ -229,10 +247,27 @@ function draw(): void {
 
   stripes ??= stripePattern(ctx, color('--primary-fill'), color('--primary-soft'));
 
-  if (hasBacking.value) drawBlocks(ctx, color, backing.value, backingTop + 6, BACKING_HEIGHT - 12);
+  const tint = tints.value;
 
-  drawBlocks(ctx, color, lead.value, leadTop + BLOCK_INSET, LANE_HEIGHT - 2 * BLOCK_INSET);
-  drawScreen(ctx, color, screenTop);
+  if (l.hasBacking) {
+    const tintOf = tint && ((r: SyllableRef) => tint(r.line, singerOf(r.syllable, r.line)));
+
+    drawBlocks(ctx, color, backing.value, l.backingTop + 6, BACKING_HEIGHT - 12, tintOf);
+  }
+
+  // Lead lanes take their singer's tint; syllables dragged across them show in the lane they'd go to.
+  const across = drag?.across;
+  const leadLists = across
+    ? leadLanesBy((r) => (across.ids.has(r.syllable.id) ? across.singerId : singerOf(r.syllable, r.line)))
+    : leadLanes.value;
+
+  leadLists.forEach((list, i) => {
+    const singerId = singerLanes.value?.[i]?.id;
+    const tintOf = tint && singerId ? (r: SyllableRef) => tint(r.line, singerId) : null;
+
+    drawBlocks(ctx, color, list, leadTops[i]! + BLOCK_INSET, l.leadHeight - 2 * BLOCK_INSET, tintOf);
+  });
+  drawScreen(ctx, color, l.screenTop);
 
   // Drag guide and playhead.
   if (dragGuideMs !== null) {
@@ -270,19 +305,25 @@ function draw(): void {
   timelineStats.maxMs = Math.max(timelineStats.maxMs, ms);
 }
 
-/** The syllables of one track, in its lane. */
-function drawBlocks(ctx: CanvasRenderingContext2D, color: Colors, list: readonly SyllableRef[], top: number, height: number): void {
+/** The syllables of one lane. */
+function drawBlocks(
+  ctx: CanvasRenderingContext2D,
+  color: Colors,
+  list: readonly SyllableRef[],
+  top: number,
+  height: number,
+  tintOf: ((ref: SyllableRef) => string) | null,
+): void {
   const v = view.value;
   const fill = color('--primary-fill');
   const edge = color('--primary');
   const bright = color('--primary-text');
-  const tinted = tints.value;
 
   ctx.font = '11px "Geist Variable", system-ui, sans-serif';
   ctx.textBaseline = 'middle';
 
   for (let i = firstVisible(list, v.startMs); i < list.length; i++) {
-    const { syllable: s, line } = list[i]!;
+    const s = list[i]!.syllable;
     const x0 = timeToX(v, s.start!);
 
     if (x0 > width) break;
@@ -292,7 +333,7 @@ function drawBlocks(ctx: CanvasRenderingContext2D, color: Colors, list: readonly
     const selected = tapping.selectedIds.has(s.id);
     const current = s.id === tapping.currentId;
     const flagged = auto.flaggedSet.has(s.id);
-    const tint = tinted?.get(line.id);
+    const tint = tintOf?.(list[i]!);
 
     const glow = selected || current;
     const dashed = flagged && !current;
@@ -463,17 +504,18 @@ function pointerAt(e: PointerEvent | WheelEvent | MouseEvent): { x: number; y: n
   return { x: e.clientX - box.left, y: e.clientY - box.top };
 }
 
-/** What is under the pointer: a syllable of the lead or backing lane, or a bar on the Screen lane. */
+/** What is under the pointer: a syllable of a lead or the backing lane, or a bar on the Screen lane. */
 function hitAt(x: number, y: number): { syllable: Hit } | { span: SpanHit } | null {
-  const lane = laneAt(y);
+  const lane = laneAt(lanes.value, y);
 
-  if (lane === 'screen') {
+  if (lane?.kind === 'screen') {
     const span = screen.value ? hitSpan(view.value, screen.value.spans, screenRow(y), x) : null;
 
     return span && { span };
   }
 
-  const syllable = lane ? hitTest(view.value, lane === 'lead' ? lead.value : backing.value, x) : null;
+  const list = lane?.kind === 'lead' ? leadLanes.value[lane.index] : lane?.kind === 'backing' ? backing.value : null;
+  const syllable = list ? hitTest(view.value, list, x) : null;
 
   return syllable && { syllable };
 }
@@ -537,7 +579,15 @@ function onPointerDown(e: PointerEvent): void {
   const s = findSyllable(project.doc!.lines, hit.id)!.syllable;
   const grabbed = hit.part === 'end' ? s.end! : s.start!;
 
-  drag = { hit, ids, gestureId: `drag-${Date.now()}`, grabOffsetMs: xToTime(view.value, x) - grabbed };
+  drag = {
+    hit,
+    ids,
+    gestureId: `drag-${Date.now()}`,
+    grabOffsetMs: xToTime(view.value, x) - grabbed,
+    from: { x, y },
+    started: false,
+    across: null,
+  };
 
   if (hit.part === 'body') cursor.value = 'grabbing';
 
@@ -586,6 +636,24 @@ function onPointerMove(e: PointerEvent): void {
     return;
   }
 
+  if (!drag.started) {
+    const dx = x - drag.from.x;
+    const dy = y - drag.from.y;
+
+    if (Math.hypot(dx, dy) < DRAG_START_PX) return;
+
+    drag.started = true;
+
+    if (drag.hit.part === 'body' && Math.abs(dy) > Math.abs(dx)) drag.across = acrossLanes(drag.hit, drag.ids);
+  }
+
+  if (drag.across) {
+    drag.across.singerId = singerLanes.value![leadLaneAt(lanes.value, y)]!.id;
+    dirty = true;
+
+    return;
+  }
+
   const { hit, ids, gestureId, grabOffsetMs } = drag;
   let t = xToTime(view.value, x) - grabOffsetMs;
   const lines = project.doc!.lines;
@@ -624,6 +692,21 @@ function onPointerMove(e: PointerEvent): void {
   dirty = true;
 }
 
+/**
+ * A drag across the singer lanes, when there is a lane per singer and the grabbed syllable is in
+ * one: it moves the lead syllables among the dragged ones.
+ */
+function acrossLanes(hit: Hit, ids: readonly string[]): Drag['across'] {
+  const lines = project.doc!.lines;
+  const grabbed = findSyllable(lines, hit.id)!;
+
+  if (!singerLanes.value || grabbed.track !== 'lead') return null;
+
+  const lead = ids.filter((id) => findSyllable(lines, id)?.track === 'lead');
+
+  return { ids: new Set(lead), singerId: singerOf(grabbed.syllable, grabbed.line) };
+}
+
 /** Moves when a page or line appears or clears, keeping it on screen a moment at least. */
 function moveSpanEdge({ span, part, gestureId }: SpanDrag, to: Ms, free: boolean): void {
   let t = free ? to : snap(view.value, to, snapCandidates(new Set(), []));
@@ -642,15 +725,29 @@ function onPointerUp(): void {
   if (spanDrag) project.endGesture(spanDrag.gestureId);
 
   if (drag) {
+    const { across, gestureId } = drag;
+
+    if (across) project.execute(setSyllablesSinger([...across.ids], across.singerId), { gestureId });
+
     if (cursor.value === 'grabbing') cursor.value = 'grab';
 
-    project.endGesture(drag.gestureId);
+    project.endGesture(gestureId);
   }
 
   drag = null;
   spanDrag = null;
   dragGuideMs = null;
   dirty = true;
+}
+
+/** Double-clicking a syllable selects its word, triple-clicking its line. */
+function onClick(e: MouseEvent): void {
+  if (e.detail < 2 || tapping.active) return;
+
+  const { x, y } = pointerAt(e);
+  const target = hitAt(x, y);
+
+  if (target && 'syllable' in target) tapping.selectAround(target.syllable.id, e.detail === 2 ? 'word' : 'line');
 }
 
 /** Double-clicking a bar on the Screen lane gives it back its automatic times (one undo step). */
@@ -728,7 +825,19 @@ onBeforeUnmount(() => {
       >
         <span :style="{ height: `${WAVE_HEIGHT}px` }"><AudioWaveform />Audio</span>
         <span v-if="hasBacking" class="border-t" :style="{ height: `${BACKING_HEIGHT}px` }"><Mic />Backing</span>
-        <span class="border-t" :style="{ height: `${LANE_HEIGHT}px` }">
+        <template v-if="singerLanes">
+          <span
+            v-for="singer in singerLanes"
+            :key="singer.id"
+            class="singer-lane border-t pr-2"
+            :style="{ height: `${lanes.leadHeight}px` }"
+            :title="`Drag syllables here to give them to ${singer.name}`"
+          >
+            <span class="size-2 flex-none rounded-full" :style="{ background: singer.color }"></span>
+            <span class="text-foreground truncate">{{ singer.name }}</span>
+          </span>
+        </template>
+        <span v-else class="border-t" :style="{ height: `${lanes.leadHeight}px` }">
           <PenLine />{{ hasBacking ? 'Lead' : 'Lyrics' }}
         </span>
         <span
@@ -748,6 +857,7 @@ onBeforeUnmount(() => {
         @pointermove="onPointerMove"
         @pointerup="onPointerUp"
         @pointercancel="onPointerUp"
+        @click="onClick"
         @dblclick="onDoubleClick"
         @wheel="onWheel"
       ></canvas>

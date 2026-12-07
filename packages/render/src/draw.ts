@@ -1,4 +1,4 @@
-import type { Ms } from '@lyra/core';
+import type { Ms, WipeColors } from '@lyra/core';
 import { frameState, type VisibleLine } from './frame';
 import type { LineLayout, OverlayLayout, TextLayout, TextMeasurer, TitleCardLayout } from './layout';
 
@@ -10,7 +10,8 @@ const GLOW_EM = 0.35;
 /**
  * Draws the lyrics overlay at time t onto a transparent context sized like `layout.size` (apply a
  * transform first to draw at another size). Per line: the singer's name and countdown, the unsung
- * text, then the sung colors up to the wipe position.
+ * text, then the sung colors up to the wipe position; a line more than one singer sings, a stretch
+ * at a time in each singer's colors.
  */
 export function drawOverlay(ctx: Context2D, layout: OverlayLayout, t: Ms): void {
   const state = frameState(layout, t);
@@ -49,10 +50,36 @@ function drawLine(ctx: Context2D, v: VisibleLine): void {
 
   if (v.dots > 0) drawDots(ctx, line, v.dots);
 
-  drawText(ctx, line, line.colors.unsungFill, line.colors.unsungOutline, line.outlinePx);
+  if (!line.runs) {
+    drawLyric(ctx, v, line.colors);
+
+    return;
+  }
+
+  const pad = line.outlinePx + line.fontPx; // room for outlines and ascenders/descenders
+
+  line.runs.forEach((run, i) => {
+    const next = line.runs![i + 1];
+    const left = i > 0 ? line.x + run.x0 : line.x - pad;
+    const right = next ? line.x + next.x0 : line.x + line.width + pad;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, line.baseline - 2 * pad, right - left, 4 * pad);
+    ctx.clip();
+    drawLyric(ctx, v, run.colors);
+    ctx.restore();
+  });
+}
+
+/** The line's text in the unsung colors, then the sung colors up to the wipe. */
+function drawLyric(ctx: Context2D, v: VisibleLine, colors: WipeColors): void {
+  const { line } = v;
+
+  drawText(ctx, line, colors.unsungFill, colors.unsungOutline, line.outlinePx);
 
   if (v.edge > 0) {
-    drawSoftWipe(ctx, v);
+    drawSoftWipe(ctx, v, colors);
 
     return;
   }
@@ -60,33 +87,33 @@ function drawLine(ctx: Context2D, v: VisibleLine): void {
   if (v.reach <= 0) return;
 
   if (v.reach === Infinity) {
-    drawSung(ctx, line);
+    drawSung(ctx, line, colors);
 
     return;
   }
 
   ctx.save();
   ctx.beginPath();
-  const pad = line.outlinePx + line.fontPx; // room for outlines and ascenders/descenders
+  const pad = line.outlinePx + line.fontPx;
 
   ctx.rect(line.x - pad, line.baseline - 2 * pad, v.reach + pad, 4 * pad);
   ctx.clip();
-  drawSung(ctx, line);
+  drawSung(ctx, line, colors);
   ctx.restore();
 }
 
-function drawSung(ctx: Context2D, line: LineLayout): void {
+function drawSung(ctx: Context2D, line: LineLayout, colors: WipeColors): void {
   if (!line.glow) {
-    drawText(ctx, line, line.colors.sungFill, line.colors.sungOutline, line.outlinePx);
+    drawText(ctx, line, colors.sungFill, colors.sungOutline, line.outlinePx);
 
     return;
   }
 
   ctx.save();
-  ctx.shadowColor = line.colors.sungFill;
+  ctx.shadowColor = colors.sungFill;
   // Shadows ignore the transform, so scale the blur to match the text.
   ctx.shadowBlur = GLOW_EM * line.fontPx * Math.abs(ctx.getTransform().a);
-  drawText(ctx, line, line.colors.sungFill, line.colors.sungOutline, line.outlinePx);
+  drawText(ctx, line, colors.sungFill, colors.sungOutline, line.outlinePx);
   ctx.restore();
 }
 
@@ -96,7 +123,7 @@ let scratch: OffscreenCanvas | null = null;
  * The sung part with a soft edge: drawn on a scratch canvas covering just this line, faded out
  * across the edge with a gradient, then copied over the unsung text.
  */
-function drawSoftWipe(ctx: Context2D, v: VisibleLine): void {
+function drawSoftWipe(ctx: Context2D, v: VisibleLine, colors: WipeColors): void {
   const { line } = v;
   const pad = line.outlinePx + line.fontPx;
   const left = line.x - pad;
@@ -130,7 +157,7 @@ function drawSoftWipe(ctx: Context2D, v: VisibleLine): void {
   s.beginPath();
   s.rect(left, top, right - left, bottom - top);
   s.clip();
-  drawSung(s, line);
+  drawSung(s, line, colors);
   s.restore();
 
   const fade = s.createLinearGradient(line.x + v.wipe - v.edge / 2, 0, right, 0);

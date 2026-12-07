@@ -96,11 +96,14 @@ export function singerColors(style: Style, project: Project, singerId: string): 
   return { ...turnColors(style.colors, turnOf(style, project, singerId)), ...own };
 }
 
-/** A line's colors: its singer's, and for backing vocals the backing colors in the singer's hue over them. */
-export function lineColors(style: Style, project: Project, line: Line): WipeColors {
-  const colors = singerColors(style, project, line.singerId);
+/**
+ * A line's colors: its singer's (or another singer's, for syllables they sing in it), and for backing
+ * vocals the backing colors in the singer's hue over them.
+ */
+export function lineColors(style: Style, project: Project, line: Line, singerId = line.singerId): WipeColors {
+  const colors = singerColors(style, project, singerId);
 
   if (!line.backing) return colors;
 
-  return { ...colors, ...turnColors(style.backing.colors, turnOf(style, project, line.singerId)) };
+  return { ...colors, ...turnColors(style.backing.colors, turnOf(style, project, singerId)) };
 }
