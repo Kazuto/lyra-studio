@@ -17,7 +17,7 @@ import { drawExportFrame, generatedLayer, renderFrames } from './export/render-f
 import { installedFontFamilies, loadProjectFonts } from './render/fonts';
 import { layoutFor } from './render/overlay';
 import { useProjectStore } from './stores/project';
-import { useTransportStore } from './stores/transport';
+import { audioEngine, useTransportStore } from './stores/transport';
 import { resetTimelineStats, timelineStats } from './timeline/stats';
 
 export interface StretchCheck {
@@ -182,6 +182,7 @@ export function installTestHooks(): void {
     __lyraTest: {
       stretchCheck,
       audioState,
+      outputGain: async () => (await audioEngine()).gain,
       timelineStats: () => ({ ...timelineStats }),
       resetTimelineStats,
       renderBench,

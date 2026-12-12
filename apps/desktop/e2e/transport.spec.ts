@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { rm } from 'node:fs/promises';
-import { launch, setupProject, tempDir } from './app';
+import { readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { launch, setSlider, setupProject, stubDialogs, tempDir } from './app';
+import './test-api';
 
 async function positionMs(page: Page): Promise<number> {
   const text = (await page.getByTestId('position').textContent()) ?? '';
@@ -50,4 +52,50 @@ test('realtime playback: play/pause with Space, half speed advances at half rate
 
   await app.close();
   await rm(dir, { recursive: true, force: true });
+});
+
+test('volume and mute set the output gain and are remembered on this machine', async () => {
+  const dir = await tempDir();
+  const userData = await tempDir();
+  const launched = await launch({ LYRA_USER_DATA: userData });
+  const { page } = launched;
+  const folder = await setupProject(launched, { dir, name: 'Volume', seconds: 20, lyrics: 'la la la' });
+  const volume = page.getByRole('slider', { name: 'Volume' });
+  const outputGain = () => page.evaluate(() => window.__lyraTest.outputGain());
+  const saved = async () => JSON.parse(await readFile(join(userData, 'settings.json'), 'utf8')) as Record<string, unknown>;
+
+  await expect(volume).toHaveAttribute('aria-valuenow', '100');
+  await page.getByRole('button', { name: 'Play' }).click();
+  await setSlider(volume, 50);
+  // Squared, so half way on the slider is a quarter of the gain.
+  await expect.poll(outputGain).toBeCloseTo(0.25, 2);
+
+  await page.getByRole('button', { name: 'Mute' }).click();
+  await expect(volume).toHaveAttribute('aria-valuenow', '0');
+  await expect.poll(outputGain).toBeCloseTo(0, 3);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await expect.poll(saved).toMatchObject({ volume: 0.5, muted: true });
+
+  await launched.app.close();
+  const again = await launch({ LYRA_USER_DATA: userData });
+
+  await stubDialogs(again.app, { open: folder });
+  await again.page.getByRole('button', { name: 'Open project…' }).click();
+  const volumeAgain = again.page.getByRole('slider', { name: 'Volume' });
+
+  await expect(volumeAgain).toHaveAttribute('aria-valuenow', '0');
+  await again.page.getByRole('button', { name: 'Unmute' }).click();
+  await expect(volumeAgain).toHaveAttribute('aria-valuenow', '50');
+  await expect(again.page.getByRole('button', { name: 'Play' })).toBeEnabled();
+  await again.page.getByRole('button', { name: 'Play' }).click();
+  await expect.poll(() => again.page.evaluate(() => window.__lyraTest.outputGain())).toBeCloseTo(0.25, 2);
+
+  // At volume 0 there is nothing to unmute to, so the button turns it all the way up.
+  await setSlider(volumeAgain, 0);
+  await again.page.getByRole('button', { name: 'Unmute' }).click();
+  await expect(volumeAgain).toHaveAttribute('aria-valuenow', '100');
+
+  await again.app.close();
+  await rm(dir, { recursive: true, force: true });
+  await rm(userData, { recursive: true, force: true });
 });

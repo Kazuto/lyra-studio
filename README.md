@@ -29,7 +29,8 @@ Lyra Studio is in early development. Next up are installers.
   pitch and press → as each syllable starts and ↓ where one ends before a pause.
   Tapping starts at the selected syllable with a 2 s lead-in; click a syllable
   while tapping to start over there. Tap calibration measures how late your taps
-  land and corrects for it.
+  land and corrects for it. The playback volume and mute are remembered on your
+  computer and don't change the exported video.
 - **Timeline:** the waveform with every timed syllable. Drag an edge, or a whole
   syllable to slide it between its neighbours (Alt keeps the neighbours in place,
   Shift turns off snapping). Shift+click selects a range; Delete clears its timing.

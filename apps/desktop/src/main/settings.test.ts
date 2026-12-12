@@ -7,14 +7,26 @@ const { DEFAULT_SETTINGS } = await import('../shared/ipc-contract');
 test('sanitize keeps valid fields and falls back for the rest', () => {
   const video = { resolution: '2160p', fps: 60, quality: 'high', codec: 'av1' } as const;
 
-  expect(sanitize({ calibrationMs: 42.4, stretchEngine: 'faster', mlProvider: 'cpu', export: video }, DEFAULT_SETTINGS)).toEqual({
+  expect(
+    sanitize(
+      { calibrationMs: 42.4, stretchEngine: 'faster', mlProvider: 'cpu', export: video, volume: 0.333, muted: true },
+      DEFAULT_SETTINGS,
+    ),
+  ).toEqual({
     calibrationMs: 42,
     stretchEngine: 'faster',
     mlProvider: 'cpu',
     export: video,
+    volume: 0.33,
+    muted: true,
   });
-  expect(sanitize({ calibrationMs: 'x', stretchEngine: 'turbo', mlProvider: 'cuda', extra: 1 }, DEFAULT_SETTINGS)).toEqual(DEFAULT_SETTINGS);
+  expect(
+    sanitize({ calibrationMs: 'x', stretchEngine: 'turbo', mlProvider: 'cuda', volume: '1', muted: 1, extra: 1 }, DEFAULT_SETTINGS),
+  ).toEqual(DEFAULT_SETTINGS);
   expect(sanitize({ calibrationMs: 5000 }, { ...DEFAULT_SETTINGS, calibrationMs: 30 }).calibrationMs).toBe(30);
+  expect(sanitize({ volume: 1.5 }, { ...DEFAULT_SETTINGS, volume: 0.4 }).volume).toBe(0.4);
+  expect(sanitize({ volume: -0.1 }, DEFAULT_SETTINGS).volume).toBe(1);
+  expect(sanitize({ volume: 0 }, DEFAULT_SETTINGS).volume).toBe(0);
   expect(sanitize({ export: { ...video, fps: 50 } }, DEFAULT_SETTINGS).export).toEqual(DEFAULT_SETTINGS.export);
   expect(sanitize({ export: { ...video, quality: 'lossless' } }, DEFAULT_SETTINGS).export).toEqual(DEFAULT_SETTINGS.export);
   expect(sanitize(null, DEFAULT_SETTINGS)).toEqual(DEFAULT_SETTINGS);

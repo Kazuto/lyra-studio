@@ -1,5 +1,5 @@
 // Per-machine preferences (not per project): tap calibration, the time-stretch engine, where automatic timing
-// runs, the video settings used last.
+// runs, the video settings used last, the playback volume.
 import { app } from 'electron';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -47,6 +47,8 @@ export function sanitize(input: unknown, base: AppSettings): AppSettings {
   const calibrationMs = o['calibrationMs'];
   const stretchEngine = o['stretchEngine'];
   const mlProvider = o['mlProvider'];
+  const volume = o['volume'];
+  const muted = o['muted'];
 
   return {
     calibrationMs:
@@ -56,5 +58,10 @@ export function sanitize(input: unknown, base: AppSettings): AppSettings {
     stretchEngine: stretchEngine === 'finer' || stretchEngine === 'faster' ? stretchEngine : base.stretchEngine,
     mlProvider: mlProvider === 'auto' || mlProvider === 'cpu' ? mlProvider : base.mlProvider,
     export: parseVideoSettings(o['export']) ?? base.export,
+    volume:
+      typeof volume === 'number' && Number.isFinite(volume) && volume >= 0 && volume <= 1
+        ? Math.round(volume * 100) / 100
+        : base.volume,
+    muted: typeof muted === 'boolean' ? muted : base.muted,
   };
 }

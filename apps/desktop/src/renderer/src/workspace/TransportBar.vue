@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Pause, Play, SkipBack, SkipForward, Timer } from '@lucide/vue';
+import { Pause, Play, SkipBack, SkipForward, Timer, Volume1, Volume2, VolumeX } from '@lucide/vue';
 import SegmentedControl from '../components/SegmentedControl.vue';
 import { Button } from '../components/ui/button';
 import { Slider } from '../components/ui/slider';
@@ -16,6 +16,8 @@ const calibration = ref<InstanceType<typeof CalibrationDialog> | null>(null);
 const RATES = [...PLAYBACK_RATES].sort((a, b) => a - b).map((r) => ({ value: r, label: `${r}×` }));
 const rate = computed({ get: () => transport.rate, set: (r: number) => transport.setRate(r) });
 const percent = (ms: number) => (transport.durationMs > 0 ? (ms / transport.durationMs) * 100 : 0);
+/** What the volume slider shows: 0 while muted, as the sound is. */
+const volumePercent = computed(() => (transport.muted ? 0 : Math.round(transport.volume * 100)));
 
 /** Each timed line's span, as marks under the seek bar. */
 const marks = computed(() =>
@@ -103,6 +105,29 @@ function jump(direction: -1 | 1): void {
       </span>
       <span class="flex-1"></span>
       <span v-if="transport.loading" class="text-muted-foreground text-xs">Loading audio…</span>
+      <div class="flex items-center gap-1">
+        <Button
+          variant="ghost"
+          size="icon"
+          class="text-muted-foreground"
+          :aria-label="volumePercent === 0 ? 'Unmute' : 'Mute'"
+          :title="volumePercent === 0 ? 'Unmute' : 'Mute'"
+          @click="transport.toggleMute()"
+        >
+          <VolumeX v-if="volumePercent === 0" />
+          <Volume1 v-else-if="volumePercent < 50" />
+          <Volume2 v-else />
+        </Button>
+        <Slider
+          class="w-20"
+          :model-value="[volumePercent]"
+          :min="0"
+          :max="100"
+          :step="1"
+          thumb-label="Volume"
+          @update:model-value="(v) => v && transport.setVolume(v[0]! / 100)"
+        />
+      </div>
       <SegmentedControl v-model="rate" label="Speed" :options="RATES" />
       <Button
         variant="ghost"
