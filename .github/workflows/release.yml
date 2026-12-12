@@ -9,6 +9,8 @@ permissions:
   contents: write
 
 jobs:
-  # No build-workflow yet: building installers on the new tag comes with packaging (M5).
+  # Creates the release and tag, then starts build.yml on the tag for the installers.
   release:
     uses: Kazuto/actions/.github/workflows/release.yml@v1
+    with:
+      build-workflow: build.yml

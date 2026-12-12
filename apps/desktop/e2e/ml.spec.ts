@@ -1,71 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AlignRequest } from '../src/shared/ipc-contract';
-import { choose, ffmpegBin, launch, newProject, savedSyllables, setupProject, tempDir } from './app';
-
-const TINY = join(__dirname, '../../../packages/ml/test/fixtures/tiny-ctc');
-const MODEL_URL = 'https://huggingface.co/lyra-test/tiny-ctc/resolve/main';
-
-/** Serves the tiny test model (its letters follow loudness) and writes a registry entry for it. */
-async function serveTinyModel(dir: string): Promise<{ server: Server; env: Record<string, string> }> {
-  const files = await Promise.all(['model.onnx', 'vocab.json'].map(async (name) => ({ name, bytes: await readFile(join(TINY, name)) })));
-  const server = createServer((req, res) => {
-    const file = files.find((f) => req.url === `/lyra-test/tiny-ctc/resolve/main/${f.name}`);
-
-    if (file) res.writeHead(200, { 'content-length': file.bytes.byteLength }).end(file.bytes);
-    else res.writeHead(404).end();
-  });
-
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const registry = join(dir, 'models.json');
-
-  await writeFile(
-    registry,
-    JSON.stringify([
-      {
-        id: 'tiny-test',
-        name: 'Tiny test model',
-        languages: ['en'],
-        license: 'GPL-3.0-or-later',
-        source: 'packages/ml/test/fixtures/tiny-ctc',
-        files: files.map((f) => ({
-          name: f.name,
-          url: `${MODEL_URL}/${f.name}`,
-          sha256: createHash('sha256').update(f.bytes).digest('hex'),
-          bytes: f.bytes.byteLength,
-        })),
-        onsetOffsetMs: 0,
-        lineTailMs: 200,
-      },
-    ]),
-  );
-
-  return {
-    server,
-    env: {
-      LYRA_TEST_MODELS: registry,
-      LYRA_MODELS_BASE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-      LYRA_MODELS_DIR: join(dir, 'models'),
-      LYRA_ML_PROVIDER: 'cpu',
-    },
-  };
-}
-
-/** Silence with 0.6 s tone bursts starting at each of `starts` (seconds). */
-function makeBursts(path: string, starts: number[], seconds: number): void {
-  const loud = starts.map((t) => `between(t,${t},${t + 0.6})`).join('+');
-
-  execFileSync(ffmpegBin('ffmpeg'), [
-    '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
-    '-f', 'lavfi', '-i', `aevalsrc='(${loud})*0.5*sin(2*PI*700*t)':s=44100:d=${seconds}`,
-    '-ac', '2', '-c:a', 'pcm_s16le', path,
-  ]);
-}
+import { choose, launch, newProject, savedSyllables, setupProject, tempDir } from './app';
+import { makeBursts, serveTinyModel } from './models';
 
 test('ml: the worker starts and loads onnxruntime', async () => {
   const { app, page } = await launch();
@@ -101,10 +39,14 @@ test('ml: downloads a model, times syllables to the audio, reuses the emissions,
       },
     ],
   };
-  const tiny = () => page.evaluate(async () => (await window.lyra.ml.models()).find((m) => m.id === 'tiny-test'));
+  const tiny = () =>
+    page.evaluate(async () => (await window.lyra.ml.models()).find((m) => m.id === 'tiny-test'));
 
   expect(await tiny()).toMatchObject({ installed: false });
-  const notDownloaded = await page.evaluate((r) => window.lyra.ml.align(r).catch((e: Error) => e.message), request);
+  const notDownloaded = await page.evaluate(
+    (r) => window.lyra.ml.align(r).catch((e: Error) => e.message),
+    request,
+  );
 
   expect(notDownloaded).toContain('is not downloaded');
 
@@ -130,8 +72,12 @@ test('ml: downloads a model, times syllables to the audio, reuses the emissions,
   expect(Math.abs(a.timings[0]!.start - 1000)).toBeLessThanOrEqual(40);
   expect(Math.abs(a.timings[1]!.start - 2000)).toBeLessThanOrEqual(40);
   expect(a.timings[0]!.end).toBe(a.timings[1]!.start);
-  expect(first.phases).toEqual(expect.arrayContaining(['decoding', 'loading-model', 'emissions', 'aligning']));
-  expect((await readdir(join(folder, 'cache/align'))).filter((n) => /\.(f32|em|em\.json)$/.test(n))).toHaveLength(3);
+  expect(first.phases).toEqual(
+    expect.arrayContaining(['decoding', 'loading-model', 'emissions', 'aligning']),
+  );
+  expect(
+    (await readdir(join(folder, 'cache/align'))).filter((n) => /\.(f32|em|em\.json)$/.test(n)),
+  ).toHaveLength(3);
 
   const second = await align();
 
@@ -182,7 +128,8 @@ test('ml: the wizard times the song; the workspace re-times a line between its n
 
   const starts = async () => (await savedSyllables(folder)).map((s) => s.start);
   const near = (expected: (number | null)[]) => (actual: (number | null)[]) =>
-    actual.length === expected.length && actual.every((t, i) => (t === null ? expected[i] === null : Math.abs(t - expected[i]!) <= 40));
+    actual.length === expected.length &&
+    actual.every((t, i) => (t === null ? expected[i] === null : Math.abs(t - expected[i]!) <= 40));
 
   await expect.poll(async () => near([1000, 2000, 3000, 4000])(await starts())).toBe(true);
   const timed = await savedSyllables(folder);
@@ -194,7 +141,9 @@ test('ml: the wizard times the song; the workspace re-times a line between its n
   await page.getByRole('button', { name: 'Auto-time lines…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Automatic timing' });
 
-  await expect(dialog.getByTestId('auto-time-range')).toContainText(`Times 2 syllables between 0:0${(timed[1]!.end! / 1000).toFixed(3)}`);
+  await expect(dialog.getByTestId('auto-time-range')).toContainText(
+    `Times 2 syllables between 0:0${(timed[1]!.end! / 1000).toFixed(3)}`,
+  );
   await dialog.getByRole('button', { name: 'Time automatically' }).click();
   await expect(dialog.getByTestId('auto-time-summary')).toContainText('2 syllables timed');
   await dialog.getByRole('button', { name: 'Close' }).click();
@@ -204,7 +153,10 @@ test('ml: the wizard times the song; the workspace re-times a line between its n
   await expect(page.getByRole('button', { name: 'Undo' })).toHaveAttribute('title', 'Undo Automatic timing');
   await page.keyboard.press('Control+z');
   await expect.poll(starts).toEqual([timed[0]!.start, timed[1]!.start, null, timed[3]!.start]);
-  await expect(page.getByRole('button', { name: 'Undo' })).not.toHaveAttribute('title', 'Undo Automatic timing');
+  await expect(page.getByRole('button', { name: 'Undo' })).not.toHaveAttribute(
+    'title',
+    'Undo Automatic timing',
+  );
 
   await app.close();
   server.close();

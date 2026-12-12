@@ -5,10 +5,16 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  workflow_dispatch:
 
 jobs:
+  # Typecheck and unit tests on every OS, since paths differ.
   check:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -17,10 +23,12 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
+      - if: runner.os == 'Linux'
+        run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm build
+      - if: runner.os == 'Linux'
+        run: pnpm build
 
   e2e:
     needs: check
@@ -36,7 +44,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: apps/desktop/resources/bin
-          key: ffmpeg-${{ runner.os }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs') }}
+          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs', 'scripts/ffmpeg-builds.mjs') }}
       - run: node scripts/fetch-ffmpeg.mjs
       - run: pnpm build
       - run: xvfb-run -a pnpm test:e2e
@@ -62,7 +70,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: apps/desktop/resources/bin
-          key: ffmpeg-${{ runner.os }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs') }}
+          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs', 'scripts/ffmpeg-builds.mjs') }}
       - run: node scripts/fetch-ffmpeg.mjs
       # The model and the benchmark song (downloads pinned by sha256).
       - uses: actions/cache@v6
@@ -70,3 +78,47 @@ jobs:
           path: .cache
           key: ml-bench-${{ hashFiles('packages/ml/src/models.ts', 'packages/ml/bench/bench.ts') }}
       - run: pnpm --filter @lyra/ml bench
+
+  # The unpacked app of each OS, smoke-tested (e2e/smoke.spec.ts).
+  package:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            app: dist/linux-unpacked/lyra-studio
+          - os: windows-latest
+            app: dist/win-unpacked/Lyra Studio.exe
+          - os: macos-latest
+            app: dist/mac-arm64/Lyra Studio.app/Contents/MacOS/Lyra Studio
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v6
+        with:
+          path: apps/desktop/resources/bin
+          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs', 'scripts/ffmpeg-builds.mjs') }}
+      - run: node scripts/fetch-ffmpeg.mjs
+      - run: pnpm package:dir
+      - name: Smoke test
+        working-directory: apps/desktop
+        shell: bash
+        env:
+          LYRA_APP_EXECUTABLE: ${{ github.workspace }}/apps/desktop/${{ matrix.app }}
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then xvfb-run -a npx playwright test e2e/smoke.spec.ts
+          else npx playwright test e2e/smoke.spec.ts; fi
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-${{ runner.os }}
+          path: |
+            apps/desktop/test-results/
+            apps/desktop/playwright-report/
