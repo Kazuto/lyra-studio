@@ -1,6 +1,6 @@
 import { mkdtemp, readFile, rm, writeFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { counterIdGen, createProject, History, parseLyrics, serializeProject, setMeta } from '@lyra/core';
 import {
@@ -104,7 +104,9 @@ describe('media and paths', () => {
   });
 
   test('project-relative paths cannot escape the folder', () => {
-    expect(resolveInProject('/p/Song.lyra', 'media/a.mp3')).toBe('/p/Song.lyra/media/a.mp3');
+    expect(resolveInProject(resolve('/p/Song.lyra'), 'media/a.mp3')).toBe(
+      resolve('/p/Song.lyra/media/a.mp3'),
+    );
     expect(() => resolveInProject('/p/Song.lyra', '../other/project.json')).toThrow(/escapes/);
     expect(() => resolveInProject('/p/Song.lyra', '')).toThrow(/escapes/);
   });
