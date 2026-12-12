@@ -55,8 +55,8 @@ jobs:
           LYRA_APP_EXECUTABLE: ${{ github.workspace }}/apps/desktop/${{ matrix.app }}
           LYRA_EXPECT_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          if [[ "$RUNNER_OS" == Linux ]]; then xvfb-run -a npx playwright test e2e/smoke.spec.ts
-          else npx playwright test e2e/smoke.spec.ts; fi
+          if [[ "$RUNNER_OS" == Linux ]]; then xvfb-run -a pnpm exec playwright test e2e/smoke.spec.ts
+          else pnpm exec playwright test e2e/smoke.spec.ts; fi
       - name: Checksums
         working-directory: apps/desktop/dist
         shell: bash
