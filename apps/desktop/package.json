@@ -16,7 +16,8 @@
     "package:dir": "electron-vite build && node ../../scripts/third-party-notices.mjs && electron-builder --dir",
     "start": "electron-vite preview",
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.e2e.json && vue-tsc -p tsconfig.web.json",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "screenshots": "playwright test -c playwright.screenshots.config.ts"
   },
   "dependencies": {
     "onnxruntime-node": "1.31.1"
