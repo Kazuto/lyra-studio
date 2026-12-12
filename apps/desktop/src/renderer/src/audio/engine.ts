@@ -30,10 +30,16 @@ export async function fetchPcm(url: string): Promise<StereoPcm> {
 
 /** One AudioContext (realtime, or offline for tests) with the player worklet loaded. */
 export class AudioEngine {
+  /** Every player plays through this, so one volume sets them all. */
+  private readonly output: GainNode;
+
   private constructor(
     readonly ctx: BaseAudioContext,
     private readonly wasm: ArrayBuffer,
-  ) {}
+  ) {
+    this.output = ctx.createGain();
+    this.output.connect(ctx.destination);
+  }
 
   static async create(ctx: BaseAudioContext = new AudioContext({ sampleRate: AUDIO_SAMPLE_RATE, latencyHint: 'interactive' })) {
     const [wasm] = await Promise.all([
@@ -52,9 +58,26 @@ export class AudioEngine {
       processorOptions: { wasm: this.wasm, engine },
     });
 
-    node.connect(this.ctx.destination);
+    node.connect(this.output);
 
     return new Player(this.ctx, node);
+  }
+
+  /** The output gain (0–1) the players are heard at. */
+  get gain(): number {
+    return this.output.gain.value;
+  }
+
+  setGain(gain: number): void {
+    const param = this.output.gain;
+    const now = this.ctx.currentTime;
+
+    param.cancelScheduledValues(now);
+
+    // Eased in while the context runs, so a change during playback doesn't click; set at once while it is
+    // suspended, so the first sound after it starts is already at the new level.
+    if (this.ctx.state === 'running') param.setTargetAtTime(gain, now, 0.01);
+    else param.setValueAtTime(gain, now);
   }
 }
 

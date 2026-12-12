@@ -113,6 +113,10 @@ export interface AppSettings {
   mlProvider: 'auto' | 'cpu';
   /** The video settings used last. */
   export: VideoSettings;
+  /** Playback volume in the editor, 0–1 as the slider shows it (exports aren't affected). */
+  volume: number;
+  /** Playback muted, keeping `volume` for when it's unmuted. */
+  muted: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -120,6 +124,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   stretchEngine: 'finer',
   mlProvider: 'auto',
   export: DEFAULT_VIDEO_SETTINGS,
+  volume: 1,
+  muted: false,
 };
 
 /** An alignment model of the registry, and whether it is downloaded. */
