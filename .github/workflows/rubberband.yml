@@ -1,0 +1,17 @@
+name: Rubber Band
+
+# Rebuilds rubberband.wasm from upstream and checks it matches the committed file byte for byte.
+on:
+  push:
+    branches: [main, develop]
+    paths: ['packages/rubberband/**', '.github/workflows/rubberband.yml']
+  pull_request:
+    branches: [main, develop]
+    paths: ['packages/rubberband/**', '.github/workflows/rubberband.yml']
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash packages/rubberband/build/build.sh --check

@@ -83,6 +83,7 @@ pnpm dev                        # the app with hot reload
 | `packages/core`         | Project model, undo, timing, tapping, paging, syllables; no UI       |
 | `packages/render`       | Layout and drawing of the video frames, shared by preview and export |
 | `packages/ml`           | Alignment of the lyrics to the vocals with a speech model            |
+| `packages/rubberband`   | Rubber Band built to WebAssembly, for slowed playback                |
 | `spikes/ml-feasibility` | The stem separation and alignment spike, its own workspace           |
 | `docs/design.md`        | Scope, architecture and decisions                                    |
 
@@ -100,6 +101,10 @@ an intended visual change, update them with
 `pnpm --filter @lyra/desktop test:e2e golden --update-snapshots`.
 `LYRA_BENCH=1 pnpm test:e2e export-bench` measures export speed.
 
+`packages/rubberband/rubberband.wasm` is committed. `pnpm --filter @lyra/rubberband build:wasm`
+rebuilds it from upstream Rubber Band in a pinned Emscripten Docker image, and `check:wasm`
+confirms the committed file matches that build byte for byte.
+
 ### Branches and releases
 
 Work happens on feature branches, merged into `develop` through pull requests with
@@ -111,6 +116,6 @@ the release.
 
 ## License
 
-GPL-3.0-or-later. The app bundles ffmpeg (GPL build), Rubber Band (GPL) and the
-fonts Noto Sans, Inter, Montserrat, Nunito, Oswald, Playfair Display and, for the
-editor, Geist (SIL Open Font License).
+GPL-3.0-or-later. The app bundles ffmpeg (GPL build), Rubber Band (GPL-2.0-or-later,
+built from upstream) and the fonts Noto Sans, Inter, Montserrat, Nunito, Oswald,
+Playfair Display and, for the editor, Geist (SIL Open Font License).

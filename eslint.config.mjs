@@ -20,8 +20,9 @@ export default tseslint.config(
     },
   },
   // Architecture boundaries (docs/design.md §3): core is pure; render draws but knows no UI framework;
-  // ml depends on no workspace package, and only its node/ entry may touch Node and onnxruntime. In the
-  // app only the ML worker loads onnxruntime, so a crash in it (or a GPU driver) can't take main down.
+  // ml depends on no workspace package, and only its node/ entry may touch Node and onnxruntime; rubberband
+  // runs in the AudioWorklet and depends on nothing. In the app only the ML worker loads onnxruntime, so a
+  // crash in it (or a GPU driver) can't take main down.
   {
     files: ['packages/core/**/*.ts'],
     rules: {
@@ -31,6 +32,10 @@ export default tseslint.config(
   {
     files: ['packages/render/**/*.ts'],
     rules: { 'no-restricted-imports': ['error', { patterns: [...nodeAndElectron, ...vue] }] },
+  },
+  {
+    files: ['packages/rubberband/src/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [...nodeAndElectron, ...vue, '@lyra/*'] }] },
   },
   {
     files: ['packages/ml/src/**/*.ts'],

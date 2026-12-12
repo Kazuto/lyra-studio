@@ -1,4 +1,4 @@
-import wasmUrl from 'rubberband-wasm/dist/rubberband.wasm?url';
+import wasmUrl from '@lyra/rubberband/rubberband.wasm?url';
 import { AUDIO_SAMPLE_RATE } from '../../../shared/audio-format';
 import { PLAYER_PROCESSOR, type PlayerCommand, type PlayerReport, type StretchEngine } from './player-protocol';
 import { SongClock } from './song-clock';

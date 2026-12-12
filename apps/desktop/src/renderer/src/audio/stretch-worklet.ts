@@ -1,6 +1,6 @@
 // The player: holds the song PCM and renders it, time-stretched by Rubber Band below rate 1. It
 // knows exactly which song frame each output quantum came from and reports that to SongClock.
-import { RubberBandInterface, RubberBandOption as O } from 'rubberband-wasm';
+import { RubberBand, RubberBandOption as O } from '@lyra/rubberband';
 import { PLAYER_PROCESSOR, type PlayerCommand, type PlayerOptions, type PlayerReport, type StretchEngine } from './player-protocol';
 
 // AudioWorkletGlobalScope; TypeScript ships no lib for it.
@@ -20,7 +20,7 @@ const MAX_BLOCK = 1024; // most frames fed to Rubber Band per call
 
 /** Rubber Band in real-time mode, aligned so output frame k comes from input frame k·rate. */
 class Stretcher {
-  readonly #rb: RubberBandInterface;
+  readonly #rb: RubberBand;
   readonly #state: number;
   readonly #inPtrs: number;
   readonly #outPtrs: number;
@@ -29,34 +29,39 @@ class Stretcher {
   #padLeft = 0;
   #discardLeft = 0;
 
-  constructor(rb: RubberBandInterface, sampleRate: number, engine: StretchEngine) {
+  constructor(rb: RubberBand, sampleRate: number, engine: StretchEngine) {
     this.#rb = rb;
     const options =
-      O.RubberBandOptionProcessRealTime |
-      O.RubberBandOptionThreadingNever |
-      O.RubberBandOptionChannelsTogether |
-      (engine === 'finer' ? O.RubberBandOptionEngineFiner : O.RubberBandOptionEngineFaster);
+      O.ProcessRealTime | O.ThreadingNever | O.ChannelsTogether | (engine === 'finer' ? O.EngineFiner : O.EngineFaster);
 
-    this.#state = rb.rubberband_new(sampleRate, 2, options, 1, 1);
-    rb.rubberband_set_max_process_size(this.#state, MAX_BLOCK);
+    this.#state = rb.c.rubberband_new(sampleRate, 2, options, 1, 1);
+    rb.c.rubberband_set_max_process_size(this.#state, MAX_BLOCK);
     const alloc = () => rb.malloc(MAX_BLOCK * 4);
 
     this.#inBufs = [alloc(), alloc()];
     this.#outBufs = [alloc(), alloc()];
     this.#inPtrs = rb.malloc(8);
     this.#outPtrs = rb.malloc(8);
-    this.#inBufs.forEach((p, i) => rb.memWritePtr(this.#inPtrs + 4 * i, p));
-    this.#outBufs.forEach((p, i) => rb.memWritePtr(this.#outPtrs + 4 * i, p));
+    rb.writePointers(this.#inPtrs, this.#inBufs);
+    rb.writePointers(this.#outPtrs, this.#outBufs);
+  }
+
+  /** Frees the stretcher and its buffers in the module's memory. */
+  dispose(): void {
+    const rb = this.#rb;
+
+    rb.c.rubberband_delete(this.#state);
+    [...this.#inBufs, ...this.#outBufs, this.#inPtrs, this.#outPtrs].forEach((p) => rb.free(p));
   }
 
   /** Starts a new stream at `rate` (0 < rate < 1). */
   reset(rate: number): void {
     const rb = this.#rb;
 
-    rb.rubberband_reset(this.#state);
-    rb.rubberband_set_time_ratio(this.#state, 1 / rate);
-    this.#padLeft = rb.rubberband_get_preferred_start_pad(this.#state);
-    this.#discardLeft = rb.rubberband_get_start_delay(this.#state);
+    rb.c.rubberband_reset(this.#state);
+    rb.c.rubberband_set_time_ratio(this.#state, 1 / rate);
+    this.#padLeft = rb.c.rubberband_get_preferred_start_pad(this.#state);
+    this.#discardLeft = rb.c.rubberband_get_start_delay(this.#state);
   }
 
   /** Fills `out` with exactly `n` frames, pulling input from `read(frames, left, right)`. */
@@ -66,7 +71,7 @@ class Stretcher {
     let starved = 0;
 
     while (written < n) {
-      const available = rb.rubberband_available(this.#state);
+      const available = rb.c.rubberband_available(this.#state);
 
       if (available <= 0) {
         // Never block the audio thread: give up on this quantum (silence) if no output comes.
@@ -77,22 +82,22 @@ class Stretcher {
       }
 
       const want = Math.min(available, MAX_BLOCK, this.#discardLeft > 0 ? this.#discardLeft : n - written);
-      const got = rb.rubberband_retrieve(this.#state, this.#outPtrs, want);
+      const got = rb.c.rubberband_retrieve(this.#state, this.#outPtrs, want);
 
       if (this.#discardLeft > 0) {
         this.#discardLeft -= got;
         continue;
       }
 
-      outL.set(rb.memReadF32(this.#outBufs[0], got), written);
-      outR.set(rb.memReadF32(this.#outBufs[1], got), written);
+      outL.set(rb.readFloats(this.#outBufs[0], got), written);
+      outR.set(rb.readFloats(this.#outBufs[1], got), written);
       written += got;
     }
   }
 
   #feed(read: (l: Float32Array, r: Float32Array) => void): void {
     const rb = this.#rb;
-    const required = rb.rubberband_get_samples_required(this.#state);
+    const required = rb.c.rubberband_get_samples_required(this.#state);
     const frames = Math.min(MAX_BLOCK, Math.max(required, QUANTUM));
     const l = new Float32Array(frames);
     const r = new Float32Array(frames);
@@ -102,9 +107,9 @@ class Stretcher {
 
     if (pad < frames) read(l.subarray(pad), r.subarray(pad));
 
-    rb.memWrite(this.#inBufs[0], l);
-    rb.memWrite(this.#inBufs[1], r);
-    rb.rubberband_process(this.#state, this.#inPtrs, frames, 0);
+    rb.writeFloats(this.#inBufs[0], l);
+    rb.writeFloats(this.#inBufs[1], r);
+    rb.c.rubberband_process(this.#state, this.#inPtrs, frames, 0);
   }
 }
 
@@ -120,7 +125,7 @@ class Player extends AudioWorkletProcessor {
   #feedFrame = 0;
   #quanta = 0;
   #reportNow = true;
-  #rb: RubberBandInterface | null = null;
+  #rb: RubberBand | null = null;
   #engine: StretchEngine;
   #stretcher: Stretcher | null = null;
 
@@ -129,7 +134,7 @@ class Player extends AudioWorkletProcessor {
     this.#engine = options.processorOptions.engine;
     this.port.onmessage = (e: MessageEvent<PlayerCommand>) => this.#command(e.data);
     WebAssembly.compile(options.processorOptions.wasm)
-      .then((module) => RubberBandInterface.initialize(module))
+      .then((module) => RubberBand.instantiate(module))
       .then((rb) => {
         this.#rb = rb;
 
@@ -170,6 +175,7 @@ class Player extends AudioWorkletProcessor {
         break;
       case 'engine':
         this.#engine = c.engine;
+        this.#stretcher?.dispose();
         this.#stretcher = null;
         this.#restart(this.#songFrame);
         break;
