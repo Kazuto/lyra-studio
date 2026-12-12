@@ -1,15 +1,69 @@
 # Lyra Studio
 
 Lyra Studio is a karaoke video editor for Windows, macOS and Linux. Load a song,
-paste its lyrics, time every syllable by tapping along, and export a karaoke video
-with the classic color wipe.
+paste its lyrics, time every syllable by tapping along or from an automatic draft,
+and export a karaoke video with the classic color wipe.
+
+![A line being sung: the color wipes across it syllable by syllable](docs/images/wipe.gif)
 
 It is inspired by Karafun Studio and KaddaOKTools. KaddaOKTools times the lyrics and
 leaves the rendering to Windows-only programs; Lyra Studio renders the video itself,
 so it runs on every platform.
 
-Lyra Studio is in early development. Next up are installers.
-[docs/design.md](docs/design.md) describes the plan and the architecture.
+![The editor: the lyrics on the left, the preview, and the timeline below](docs/images/editor.png)
+
+> [!NOTE]
+> Lyra Studio is in beta. It works, but expect rough edges, and please
+> [report what you run into](#reporting-problems).
+
+## Download
+
+Get the file for your system from the
+[latest release](https://github.com/Kazuto/lyra-studio/releases/latest):
+
+| System                             | File                                                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------- |
+| Windows 10 or 11, 64-bit           | `Lyra-Studio-…-win-x64-setup.exe`, or `Lyra-Studio-…-win-x64.zip` to run without installing |
+| macOS 14 or later on Apple Silicon | `Lyra-Studio-…-mac-arm64.dmg`                                                               |
+| Linux, 64-bit                      | `Lyra-Studio-…-linux-x86_64.AppImage` or `Lyra-Studio-…-linux-amd64.deb`                    |
+| Arch Linux                         | `lyra-studio-bin` from the AUR                                                              |
+
+Lyra Studio tells you when a new version is out; install it the same way, over the old one.
+
+## Installing
+
+The installers aren't signed yet, so Windows and macOS ask you once before the first start.
+
+**Windows:** run the setup. When SmartScreen says "Windows protected your PC", click
+**More info**, then **Run anyway**. Lyra Studio installs for your user account, without
+administrator rights. The `.zip` needs no installing: extract it and start `Lyra Studio.exe`.
+
+**macOS:** open the `.dmg` and drag Lyra Studio into Applications. The first time you open
+it, macOS says it can't verify the app. Close that message, open **System Settings →
+Privacy & Security**, scroll down to "Lyra Studio was blocked", click **Open Anyway** and
+confirm. Or, in Terminal: `xattr -dr com.apple.quarantine "/Applications/Lyra Studio.app"`.
+
+**Linux:**
+
+- **.deb** (Debian, Ubuntu, Mint): `sudo apt install ./Lyra-Studio-…-linux-amd64.deb`.
+  It sets up Chromium's sandbox, with an AppArmor profile on Ubuntu 24.04 and later.
+- **AppImage:** make it executable (`chmod +x Lyra-Studio-…-linux-x86_64.AppImage`) and
+  start it. If it complains about FUSE, install `libfuse2` (`libfuse2t64` on Ubuntu 24.04).
+  Ubuntu 24.04 and later block the sandbox for AppImages: use the `.deb` there.
+- **Arch Linux:** `yay -S lyra-studio-bin`, or with any other AUR helper.
+
+## System requirements
+
+- 64-bit Windows 10 or later, macOS 14 or later on Apple Silicon, or a recent 64-bit Linux.
+- 8 GB of memory and 4 CPU cores.
+- About 2 GB of disk space for the timing models and caches, besides your projects.
+- No graphics card needed: automatic timing uses the GPU when it can and the CPU
+  otherwise. 4K exports render slower than real time on most computers.
+
+## Getting started
+
+[The guide](docs/guide.md) takes a song from start to finish: stems and lyrics, the new
+project wizard, automatic and tap timing, fixing the timing, style, and the export.
 
 ## Features
 
@@ -34,8 +88,9 @@ Lyra Studio is in early development. Next up are installers.
 - **Timeline:** the waveform with every timed syllable. Drag an edge, or a whole
   syllable to slide it between its neighbours (Alt keeps the neighbours in place,
   Shift turns off snapping). Shift+click selects a range; Delete clears its timing.
-  Backing vocals have a lane of their own, and the Screen lane shows when each page
-  is on screen: drag its ends to show or clear a page earlier or later.
+  Each singer has a lane: drag syllables into another singer's lane to give them to
+  them. Backing vocals have a lane of their own, and the Screen lane shows when each
+  page is on screen: drag its ends to show or clear a page earlier or later.
 - **Singers and backing vocals:** each singer gets colors of their own, and their
   name can show above their lines. Backing vocals are timed on their own, as they are
   sung over the lead, and show at the top or just above the lead lines, smaller and
@@ -65,13 +120,33 @@ Lyra Studio is in early development. Next up are installers.
   once, pause, cancel, retry or reorder; the queue comes back after a restart,
   paused until you start it.
 
+## Privacy
+
+Lyra Studio goes online for two things only:
+
+- **The update check:** on start, at most once a day, it asks GitHub for the latest
+  release. Turn it off in the menu: **Check for updates on start**.
+- **Timing models:** automatic timing downloads its model from Hugging Face when you click
+  **Download model**. Tap timing needs no model.
+
+Nothing else leaves your computer: no account, no analytics.
+
+## Reporting problems
+
+Menu → **Report a problem…** gathers the version, your system and the end of the log, and
+opens a GitHub issue with them filled in, for you to look over and send. Issues are public,
+so check the log for anything you'd rather not share; you need a GitHub account to send it. Ideas are welcome as
+[feature requests](https://github.com/Kazuto/lyra-studio/issues/new?template=feature.yml).
+
 ## Development
+
+[docs/design.md](docs/design.md) describes the architecture and the decisions behind it.
 
 You need Node 24 and pnpm 12 (`corepack enable`).
 
 ```bash
 pnpm install
-node scripts/fetch-ffmpeg.mjs   # pinned, checksummed ffmpeg (Linux and Windows x64)
+node scripts/fetch-ffmpeg.mjs   # pinned, checksummed ffmpeg for your platform
 pnpm dev                        # the app with hot reload
 ```
 
@@ -85,6 +160,8 @@ pnpm dev                        # the app with hot reload
 | `packages/ml`           | Alignment of the lyrics to the vocals with a speech model            |
 | `packages/rubberband`   | Rubber Band built to WebAssembly, for slowed playback                |
 | `spikes/ml-feasibility` | The stem separation and alignment spike, its own workspace           |
+| `packaging/aur`         | The `lyra-studio-bin` package for Arch Linux                         |
+| `docs/guide.md`         | How to use Lyra Studio; its pictures are in `docs/images`            |
 | `docs/design.md`        | Scope, architecture and decisions                                    |
 
 ### Checks
@@ -105,6 +182,18 @@ an intended visual change, update them with
 rebuilds it from upstream Rubber Band in a pinned Emscripten Docker image, and `check:wasm`
 confirms the committed file matches that build byte for byte.
 
+### Packaging
+
+`pnpm package` builds the installers for the system you're on into `apps/desktop/dist/`
+(`pnpm package:dir` only the unpacked app, which is quicker).
+`LYRA_APP_EXECUTABLE=<the unpacked app's executable> pnpm --filter @lyra/desktop test:e2e smoke`
+runs the smoke test against it.
+
+The pictures in this README and the guide come from `pnpm --filter @lyra/desktop screenshots`
+(after `pnpm build`), which makes a demo project from a CC BY song (see [License](#license)).
+It opens windows; on Linux, `xvfb-run -a -s "-screen 0 1920x1080x24"` in front of it keeps
+them off your screen.
+
 ### Branches and releases
 
 Work happens on feature branches, merged into `develop` through pull requests with
@@ -112,10 +201,20 @@ Work happens on feature branches, merged into `develop` through pull requests wi
 `feat(Timeline): Snap to beats`. Every push to `develop` keeps a release pull request
 into `main` up to date, titled with the next version (from `feat`, `fix` and breaking
 changes) and listing the changes. Merging it, with a merge commit, tags and publishes
-the release.
+the release: CI then builds the installers on Windows, macOS and Linux, smoke-tests
+each one, attaches them to the release with their checksums, and updates the AUR
+package.
 
 ## License
 
 GPL-3.0-or-later. The app bundles ffmpeg (GPL build), Rubber Band (GPL-2.0-or-later,
 built from upstream) and the fonts Noto Sans, Inter, Montserrat, Nunito, Oswald,
-Playfair Display and, for the editor, Geist (SIL Open Font License).
+Playfair Display and, for the editor, Geist (SIL Open Font License). Each install
+has the full list of third-party software and its licenses in
+`resources/THIRD_PARTY_NOTICES.txt` (inside the app bundle on macOS).
+
+The screenshots and the animation show an excerpt (0:18 to 0:51) of
+[Feel (Stripped)](https://www.jamendo.com/track/1481500/feel-stripped) by Cortez,
+licensed CC BY, with its lyrics and word timing from the
+[JamendoLyrics](https://huggingface.co/datasets/jamendolyrics/jamendolyrics) dataset;
+the lyrics are capitalized.
