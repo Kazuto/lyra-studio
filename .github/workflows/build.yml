@@ -1,0 +1,184 @@
+name: Build
+
+# The installers of a release. The release workflow starts this on the new tag (vX.Y.Z) once the release
+# exists; each OS builds, smoke-tests and uploads its installers, then the checksums and an install section
+# join the release notes, and the AUR package follows. Started by hand on a branch, it is a dry run: the
+# installers are kept as workflow artifacts and nothing is published.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
+
+jobs:
+  installers:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            app: dist/linux-unpacked/lyra-studio
+          - os: windows-latest
+            app: dist/win-unpacked/Lyra Studio.exe
+          - os: macos-latest
+            app: dist/mac-arm64/Lyra Studio.app/Contents/MacOS/Lyra Studio
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Version
+        id: version
+        shell: bash
+        run: |
+          # The tag's, or the package's with the run number on a dry run.
+          if [[ "$IS_RELEASE" == true ]]; then version="${GITHUB_REF_NAME#v}"
+          else version="$(node -p "require('./apps/desktop/package.json').version")-dev.$GITHUB_RUN_NUMBER"; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: node scripts/fetch-ffmpeg.mjs
+      - run: pnpm build
+      - run: node scripts/third-party-notices.mjs
+      - name: Package
+        working-directory: apps/desktop
+        run: pnpm exec electron-builder --publish never -c.extraMetadata.version=${{ steps.version.outputs.version }}
+      - name: Smoke test
+        working-directory: apps/desktop
+        shell: bash
+        env:
+          LYRA_APP_EXECUTABLE: ${{ github.workspace }}/apps/desktop/${{ matrix.app }}
+          LYRA_EXPECT_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then xvfb-run -a pnpm exec playwright test e2e/smoke.spec.ts
+          else pnpm exec playwright test e2e/smoke.spec.ts; fi
+      - name: Checksums
+        working-directory: apps/desktop/dist
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=(Lyra-Studio-*.{exe,zip,dmg,AppImage,deb})
+          if [[ "$RUNNER_OS" == macOS ]]; then shasum -a 256 "${files[@]}" > "sums-$RUNNER_OS.txt"
+          else sha256sum "${files[@]}" > "sums-$RUNNER_OS.txt"; fi
+          cat "sums-$RUNNER_OS.txt"
+      - name: Upload to the release
+        if: env.IS_RELEASE == 'true'
+        working-directory: apps/desktop/dist
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          gh release upload "$GITHUB_REF_NAME" Lyra-Studio-*.{exe,zip,dmg,AppImage,deb} --clobber
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sums-${{ runner.os }}
+          path: apps/desktop/dist/sums-*.txt
+      - name: Keep the installers (dry run)
+        if: env.IS_RELEASE != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ runner.os }}
+          path: |
+            apps/desktop/dist/Lyra-Studio-*.exe
+            apps/desktop/dist/Lyra-Studio-*.zip
+            apps/desktop/dist/Lyra-Studio-*.dmg
+            apps/desktop/dist/Lyra-Studio-*.AppImage
+            apps/desktop/dist/Lyra-Studio-*.deb
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-${{ runner.os }}
+          path: |
+            apps/desktop/test-results/
+            apps/desktop/playwright-report/
+
+  # SHA256SUMS.txt and the install section of the release notes.
+  release-notes:
+    needs: installers
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: sums-*
+          merge-multiple: true
+      - name: Checksums and install notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat sums-*.txt | sort -k 2 > SHA256SUMS.txt
+          gh release upload "$GITHUB_REF_NAME" SHA256SUMS.txt --clobber
+
+          v="${GITHUB_REF_NAME#v}"
+          gh release view "$GITHUB_REF_NAME" --json body --jq .body > notes.md
+          cat >> notes.md <<EOF
+
+          ## Install
+
+          | System | Download |
+          | --- | --- |
+          | Windows 10 or 11 (x64) | \`Lyra-Studio-$v-win-x64-setup.exe\`, or \`Lyra-Studio-$v-win-x64.zip\` to run without installing |
+          | macOS 14 or later, Apple Silicon | \`Lyra-Studio-$v-mac-arm64.dmg\` |
+          | Linux (x64) | \`Lyra-Studio-$v-linux-x86_64.AppImage\` or \`Lyra-Studio-$v-linux-amd64.deb\`; on Arch, \`lyra-studio-bin\` from the AUR |
+
+          This is a beta. The installers aren't signed, so Windows and macOS ask once before the first start: see [Installing](https://github.com/$GITHUB_REPOSITORY#installing). \`SHA256SUMS.txt\` has the checksums.
+
+          YouTube Movie Maker export: not yet checked in YouTube Movie Maker itself.
+          EOF
+          gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
+
+  # lyra-studio-bin on the AUR, from the release's .deb. Skipped until the AUR_SSH_KEY secret exists.
+  aur:
+    needs: installers
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    env:
+      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+    steps:
+      - if: env.AUR_SSH_KEY == ''
+        run: echo "::notice::No AUR_SSH_KEY secret, so the AUR package isn't updated"
+      - if: env.AUR_SSH_KEY != ''
+        uses: actions/checkout@v7
+      - if: env.AUR_SSH_KEY != ''
+        uses: actions/download-artifact@v7
+        with:
+          name: sums-Linux
+      - name: Update and push the package
+        if: env.AUR_SSH_KEY != ''
+        run: |
+          pacman -Syu --noconfirm --needed git openssh
+          v="${GITHUB_REF_NAME#v}"
+          sum="$(awk -v f="Lyra-Studio-$v-linux-amd64.deb" '$2 == f { print $1 }' sums-Linux.txt)"
+          test -n "$sum"
+
+          install -dm700 ~/.ssh
+          printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur
+          chmod 600 ~/.ssh/aur
+          ssh-keyscan -t ed25519 aur.archlinux.org >> ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur"
+
+          git clone ssh://aur@aur.archlinux.org/lyra-studio-bin.git aur
+          cp packaging/aur/PKGBUILD aur/
+          sed -i -e "s/^pkgver=.*/pkgver=$v/" -e "s/^pkgrel=.*/pkgrel=1/" -e "s/^sha256sums=.*/sha256sums=('$sum')/" aur/PKGBUILD
+
+          # makepkg refuses to run as root.
+          useradd -m builder
+          chown -R builder aur
+          su builder -c 'cd aur && makepkg --printsrcinfo > .SRCINFO'
+
+          cd aur
+          # The clone belongs to builder now.
+          git config --global --add safe.directory "$PWD"
+          git config user.name "${{ github.actor }}"
+          git config user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
+          git add PKGBUILD .SRCINFO
+          git commit -m "Update to $v"
+          git push origin HEAD:master

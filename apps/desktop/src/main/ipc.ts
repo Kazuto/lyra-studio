@@ -17,6 +17,8 @@ import { projectFolderBase, UNTITLED } from '../shared/project-name';
 import { ensureDecoded, overviewOf, type CachedAudio } from './audio/media-cache';
 import { ensurePreviewVideo, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS } from './background';
 import { moveQueuedProject, registerQueueIpc } from './export/queue-ipc';
+import { registerHelpIpc } from './help';
+import { registerUpdateIpc } from './update-check';
 import { handle, parentWindow } from './ipc-handle';
 import { importBackground, importSong, importStem } from './media-import';
 import { registerMlIpc } from './ml/ml-ipc';
@@ -314,6 +316,8 @@ export function registerIpc(): void {
 
   registerQueueIpc();
   registerMlIpc();
+  registerHelpIpc();
+  registerUpdateIpc();
 }
 
 async function openFolder(sender: WebContents, folder: string, created = false): Promise<OpenedProject> {

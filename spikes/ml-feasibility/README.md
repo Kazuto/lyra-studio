@@ -27,13 +27,17 @@ cd python && python3 -m venv .bootstrap && .bootstrap/bin/pip install uv && .boo
 .bootstrap/bin/uv run --no-project --with onnxruntime==1.23.2 --with onnx python quantize_w2v2.py <model.onnx> <out.onnx>
 ```
 
-Songs come from JamendoLyrics, which has hand-annotated word onsets:
+Songs come from [JamendoLyrics](https://huggingface.co/datasets/jamendolyrics/jamendolyrics), which has hand-annotated word onsets:
 
 | Song | Language | License | Length |
 |---|---|---|---|
-| Cortez – Feel (Stripped) | English | CC BY | 4:01 |
-| Rxbyn – Bad Side | English | CC BY | 3:37 |
-| Freifliegen – durch.dick.und.duenn | German | CC BY-SA | 4:10 |
+| [Cortez – Feel (Stripped)](https://www.jamendo.com/track/1481500/feel-stripped) | English | CC BY | 4:01 |
+| [Rxbyn – Bad Side](https://www.jamendo.com/track/1556580/bad-side) | English | CC BY | 3:37 |
+| [Durch Dick und Dünn – Freifliegen](https://www.jamendo.com/track/34276/freifliegen)¹ | German | CC BY-SA | 4:10 |
+
+The audio isn't in this repository: `scripts/fetch-assets.sh` downloads it. The JSON files in `results/` are derived from these songs and their annotations, so the songs' licenses apply to them.
+
+¹ Artist and title as the dataset lists them; its file is named `Freifliegen_-_durch.dick.und.duenn.mp3`, hence `results/freifliegen-dick-duenn/`.
 
 ## Results
 

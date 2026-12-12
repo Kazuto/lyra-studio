@@ -19,6 +19,9 @@ test('sanitize keeps valid fields and falls back for the rest', () => {
     export: video,
     volume: 0.33,
     muted: true,
+    checkForUpdates: true,
+    updateCheck: null,
+    dismissedUpdate: null,
   });
   expect(
     sanitize({ calibrationMs: 'x', stretchEngine: 'turbo', mlProvider: 'cuda', volume: '1', muted: 1, extra: 1 }, DEFAULT_SETTINGS),
@@ -30,4 +33,12 @@ test('sanitize keeps valid fields and falls back for the rest', () => {
   expect(sanitize({ export: { ...video, fps: 50 } }, DEFAULT_SETTINGS).export).toEqual(DEFAULT_SETTINGS.export);
   expect(sanitize({ export: { ...video, quality: 'lossless' } }, DEFAULT_SETTINGS).export).toEqual(DEFAULT_SETTINGS.export);
   expect(sanitize(null, DEFAULT_SETTINGS)).toEqual(DEFAULT_SETTINGS);
+});
+
+test('sanitize keeps the update check’s fields only when they’re readable', () => {
+  const updateCheck = { at: 1, latest: { version: '0.4.0', url: 'https://github.com/Kazuto/lyra-studio/releases/tag/v0.4.0' } };
+  const valid = sanitize({ checkForUpdates: false, updateCheck, dismissedUpdate: '0.4.0' }, DEFAULT_SETTINGS);
+
+  expect(valid).toMatchObject({ checkForUpdates: false, updateCheck, dismissedUpdate: '0.4.0' });
+  expect(sanitize({ checkForUpdates: 'no', updateCheck: { at: 'now' }, dismissedUpdate: 'all' }, valid)).toEqual(valid);
 });

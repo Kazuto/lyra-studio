@@ -25,6 +25,12 @@ interface Running {
 
 let running: Running | null = null;
 let gpuCrashed = false;
+/** Where the last alignment ran, for problem reports. */
+let lastProvider: string | null = null;
+
+export function lastAlignProvider(): string | null {
+  return lastProvider;
+}
 
 export interface AlignJobContext {
   folder: string;
@@ -127,9 +133,17 @@ export async function runAlignJob(
       outcome = await attempt(['cpu']);
     }
 
-    if (outcome.ok) return { ok: true, segments: outcome.segments };
+    if (outcome.ok) {
+      lastProvider = outcome.provider;
 
-    return { ok: false, cancelled: outcome.cancelled || job.cancelled, error: outcome.message };
+      return { ok: true, segments: outcome.segments };
+    }
+
+    const cancelled = outcome.cancelled || job.cancelled;
+
+    if (!cancelled) console.error(`[ml] automatic timing failed: ${outcome.message}`);
+
+    return { ok: false, cancelled, error: outcome.message };
   } finally {
     editor.removeListener('destroyed', onDestroyed);
     running = null;

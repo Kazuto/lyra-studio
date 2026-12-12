@@ -9,6 +9,7 @@ import ImportReportDialog from './ImportReportDialog.vue';
 import StartScreen from './StartScreen.vue';
 import { isFontMissing } from './render/fonts';
 import TopBar from './TopBar.vue';
+import UpdateBanner from './UpdateBanner.vue';
 import { useAudioStore } from './stores/audio';
 import { useAutoTimingStore } from './stores/autoTiming';
 import { useProjectStore } from './stores/project';
@@ -198,12 +199,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 </script>
 
 <template>
-  <div class="grid h-screen grid-rows-[auto_minmax(0,1fr)]">
+  <div class="grid h-screen grid-rows-[auto_auto_minmax(0,1fr)]">
     <TopBar
       :workspace="project.doc !== null && mode === 'workspace'"
       @edit-lyrics="editLyrics"
       @menu="onMenu"
     />
+    <UpdateBanner />
     <StartScreen v-if="!project.doc" @pick="onMenu" />
     <WizardView
       v-else-if="mode === 'wizard'"

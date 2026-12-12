@@ -13,12 +13,20 @@ export interface LaunchedApp {
   projects: string;
 }
 
+/**
+ * Starts the built app (out/main/index.js), or the packaged one LYRA_APP_EXECUTABLE names (the smoke test in
+ * CI), with its own settings and projects folder.
+ */
 export async function launch(env: Record<string, string> = {}): Promise<LaunchedApp> {
   const projects = env['LYRA_PROJECTS_DIR'] ?? (await tempDir());
+  const executable = process.env['LYRA_APP_EXECUTABLE'];
+  // Ubuntu 24.04 runners restrict unprivileged user namespaces, which the Chromium sandbox needs.
+  const sandbox = process.env['CI'] && process.platform === 'linux' ? ['--no-sandbox'] : [];
   const app = await electron.launch({
     cwd: appDir,
-    // Ubuntu 24.04 runners restrict unprivileged user namespaces, which the Chromium sandbox needs.
-    args: [...(process.env['CI'] ? ['--no-sandbox'] : []), join(appDir, 'out/main/index.js')],
+    ...(executable
+      ? { executablePath: executable, args: sandbox }
+      : { args: [...sandbox, join(appDir, 'out/main/index.js')] }),
     env: {
       ...process.env,
       LYRA_TEST: '1',
@@ -80,6 +88,21 @@ export async function stubDialogs(
 }
 
 /** Where each stubbed dialog would have opened, in order (`defaultPath`). */
+/** Records what main hands the system to open (links, folders) instead of opening it; see `opened`. */
+export async function stubShell(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ shell }) => {
+    const g = globalThis as { opened?: string[] };
+    const record = async (target: string) => void (g.opened ??= []).push(target);
+
+    shell.openExternal = record as typeof shell.openExternal;
+    shell.openPath = (async (target: string) => (await record(target), '')) as typeof shell.openPath;
+  });
+}
+
+export function opened(app: ElectronApplication): Promise<string[]> {
+  return app.evaluate(() => (globalThis as { opened?: string[] }).opened ?? []);
+}
+
 export function dialogDefaults(app: ElectronApplication): Promise<(string | undefined)[]> {
   return app.evaluate(() => (globalThis as { dialogDefaults?: (string | undefined)[] }).dialogDefaults ?? []);
 }

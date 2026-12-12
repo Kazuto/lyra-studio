@@ -16,6 +16,7 @@ import {
   Undo2,
 } from '@lucide/vue';
 import { PRODUCT_NAME } from '@lyra/core';
+import AboutDialog from './AboutDialog.vue';
 import AppMenu, { type MenuAction, type ProjectAction } from './AppMenu.vue';
 import { Button } from './components/ui/button';
 import { Kbd } from './components/ui/kbd';
@@ -26,6 +27,7 @@ import { useRenderQueueStore } from './stores/renderQueue';
 import { useTappingStore } from './stores/tapping';
 import { useUiStore, type WorkspaceTab } from './stores/ui';
 import RenderQueueDialog from './RenderQueueDialog.vue';
+import ReportDialog from './ReportDialog.vue';
 import AudioFilesDialog from './workspace/AudioFilesDialog.vue';
 
 /** Whether the workspace is showing (its tabs and actions), rather than the start screen or the wizard. */
@@ -38,6 +40,8 @@ const auto = useAutoTimingStore();
 const tapping = useTappingStore();
 const audioFiles = ref<InstanceType<typeof AudioFilesDialog> | null>(null);
 const queueDialog = ref<InstanceType<typeof RenderQueueDialog> | null>(null);
+const reportDialog = ref<InstanceType<typeof ReportDialog> | null>(null);
+const aboutDialog = ref<InstanceType<typeof AboutDialog> | null>(null);
 
 const TABS: { id: WorkspaceTab; label: string; icon: typeof PenLine; key: string }[] = [
   { id: 'edit', label: 'Edit', icon: PenLine, key: '1' },
@@ -71,8 +75,16 @@ const queueBadge = computed(() => {
 
 function onMenu(action: MenuAction): void {
   if (action.kind === 'queue') queueDialog.value?.open();
+  else if (action.kind === 'report') void reportDialog.value?.open();
+  else if (action.kind === 'about') void aboutDialog.value?.open();
+  else if (action.kind === 'logs') void ui.run(() => window.lyra.help.openLogFolder());
   else emit('menu', action);
 }
+
+// The macOS menu bar's Help menu.
+window.lyra.help.onShow((dialog) => {
+  if (dialog === 'report') void reportDialog.value?.open();
+});
 </script>
 
 <template>
@@ -121,6 +133,8 @@ function onMenu(action: MenuAction): void {
       <ListVideo /><span v-if="queueBadge" class="font-mono tabular-nums">{{ queueBadge }}</span>
     </Button>
     <RenderQueueDialog ref="queueDialog" />
+    <ReportDialog ref="reportDialog" />
+    <AboutDialog ref="aboutDialog" />
     <template v-if="project.doc">
       <span
         class="text-muted-foreground flex items-center gap-1.5 text-xs whitespace-nowrap [-webkit-app-region:no-drag] data-[state=error]:text-red-400"

@@ -79,6 +79,13 @@ function approveClose(win: BrowserWindow): void {
   if (quitting) app.quit();
 }
 
+/** The app icon: next to the resources when packaged, build/ in development (out/main → apps/desktop). */
+function windowIcon(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, 'icon.png')
+    : join(__dirname, '..', '..', 'build', 'icon.png');
+}
+
 export function createEditorWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1400,
@@ -91,6 +98,8 @@ export function createEditorWindow(): BrowserWindow {
     titleBarStyle: 'hidden',
     titleBarOverlay: IS_MAC ? { height: TITLE_BAR.height } : TITLE_BAR,
     ...(IS_MAC ? { trafficLightPosition: { x: 14, y: 16 } } : {}),
+    // Windows and macOS take the icon from the executable; an AppImage has no desktop file to name it.
+    ...(process.platform === 'linux' ? { icon: windowIcon() } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: true,

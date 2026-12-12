@@ -1,6 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { PRODUCT_NAME } from '@lyra/core';
-import { IPC, type AlignProgress, type DownloadProgress, type LyraApi } from '../shared/ipc-contract';
+import {
+  IPC,
+  type AlignProgress,
+  type DownloadProgress,
+  type HelpDialog,
+  type LyraApi,
+  type UpdateNotice,
+} from '../shared/ipc-contract';
 import type { QueueProgress, QueueState } from '../shared/render-queue';
 
 let flushBeforeClose: (() => Promise<void>) | null = null;
@@ -8,11 +15,15 @@ let queueChanged: ((state: QueueState) => void) | null = null;
 let queueProgress: ((progress: QueueProgress) => void) | null = null;
 let downloadProgress: ((progress: DownloadProgress) => void) | null = null;
 let alignProgress: ((progress: AlignProgress) => void) | null = null;
+let helpShow: ((dialog: HelpDialog) => void) | null = null;
+let updateChanged: ((notice: UpdateNotice | null) => void) | null = null;
 
 ipcRenderer.on(IPC.queueChanged, (_event, state: QueueState) => queueChanged?.(state));
 ipcRenderer.on(IPC.queueProgress, (_event, progress: QueueProgress) => queueProgress?.(progress));
 ipcRenderer.on(IPC.mlDownloadProgress, (_event, progress: DownloadProgress) => downloadProgress?.(progress));
 ipcRenderer.on(IPC.mlAlignProgress, (_event, progress: AlignProgress) => alignProgress?.(progress));
+ipcRenderer.on(IPC.helpShow, (_event, dialog: HelpDialog) => helpShow?.(dialog));
+ipcRenderer.on(IPC.updateChanged, (_event, notice: UpdateNotice | null) => updateChanged?.(notice));
 
 ipcRenderer.on(IPC.beforeClose, () => {
   void Promise.resolve()
@@ -95,6 +106,25 @@ const api: LyraApi = {
     },
     onProgress(listener) {
       queueProgress = listener;
+    },
+  },
+  log: {
+    error: (message) => ipcRenderer.invoke(IPC.logError, message),
+  },
+  help: {
+    info: () => ipcRenderer.invoke(IPC.helpInfo),
+    report: () => ipcRenderer.invoke(IPC.helpReport),
+    openLogFolder: () => ipcRenderer.invoke(IPC.helpOpenLogFolder),
+    onShow(listener) {
+      helpShow = listener;
+    },
+  },
+  update: {
+    notice: () => ipcRenderer.invoke(IPC.updateNotice),
+    dismiss: (version) => ipcRenderer.invoke(IPC.updateDismiss, version),
+    setEnabled: (on) => ipcRenderer.invoke(IPC.updateSetEnabled, on),
+    onChange(listener) {
+      updateChanged = listener;
     },
   },
   testMode: process.env['LYRA_TEST'] === '1',

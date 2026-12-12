@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import type { ExportProgress } from '../../shared/export-job';
 import type { QueueItem, QueueProgress } from '../../shared/render-queue';
@@ -295,9 +296,13 @@ describe('loadQueueItems', () => {
 
 describe('freeOutputName', () => {
   test('adds a number while the name is taken', async () => {
-    const taken = new Set(['/videos/Mira.mp4', '/videos/Mira 2.mp4']);
+    const taken = new Set([join('/videos', 'Mira.mp4'), join('/videos', 'Mira 2.mp4')]);
 
-    expect(await freeOutputName('/videos', 'Theo', (path) => taken.has(path))).toBe('/videos/Theo.mp4');
-    expect(await freeOutputName('/videos', 'Mira', (path) => taken.has(path))).toBe('/videos/Mira 3.mp4');
+    expect(await freeOutputName('/videos', 'Theo', (path) => taken.has(path))).toBe(
+      join('/videos', 'Theo.mp4'),
+    );
+    expect(await freeOutputName('/videos', 'Mira', (path) => taken.has(path))).toBe(
+      join('/videos', 'Mira 3.mp4'),
+    );
   });
 });

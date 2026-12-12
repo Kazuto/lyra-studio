@@ -1,0 +1,26 @@
+# Maintainer: Kazuto <mail@kazuto.de>
+# The release workflow (.github/workflows/build.yml) sets pkgver and sha256sums and pushes this to the AUR:
+# change it here, not there.
+pkgname=lyra-studio-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Karaoke video editor: sync lyrics to a song syllable by syllable, style them and render the video'
+arch=('x86_64')
+url='https://github.com/Kazuto/lyra-studio'
+license=('GPL-3.0-or-later')
+depends=('alsa-lib' 'at-spi2-core' 'gtk3' 'libnotify' 'libsecret' 'libxss' 'libxtst' 'nss' 'util-linux-libs' 'xdg-utils')
+provides=('lyra-studio')
+conflicts=('lyra-studio')
+# Electron and the static ffmpeg ship as they are.
+options=('!strip' '!debug')
+source=("$url/releases/download/v$pkgver/Lyra-Studio-$pkgver-linux-amd64.deb")
+sha256sums=('SKIP')
+
+package() {
+  bsdtar -xf data.tar.xz -C "$pkgdir"
+
+  # Arch has unprivileged user namespaces: Chromium's sandbox needs no SUID helper, so none is set.
+  install -dm755 "$pkgdir/usr/bin" "$pkgdir/usr/share/licenses/$pkgname"
+  ln -s '/opt/Lyra Studio/lyra-studio' "$pkgdir/usr/bin/lyra-studio"
+  ln -s '/opt/Lyra Studio/resources/THIRD_PARTY_NOTICES.txt' "$pkgdir/usr/share/licenses/$pkgname/"
+}

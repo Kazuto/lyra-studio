@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
+import { logError } from '../log';
 
 /** The workspace's tabs: timing the lyrics, styling them, and exporting the video. */
 export type WorkspaceTab = 'edit' | 'style' | 'render';
@@ -21,6 +22,7 @@ export const useUiStore = defineStore('ui', () => {
       await action();
     } catch (e) {
       error.value = errorText(e);
+      logError(`[ui] ${error.value}`);
     }
   }
 

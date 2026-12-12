@@ -64,6 +64,17 @@ export const IPC = {
   exportSpawned: 'lyra:export:spawned',
   exportFinished: 'lyra:export:finished',
   exportAbort: 'lyra:export:abort',
+  logError: 'lyra:log:error',
+  helpInfo: 'lyra:help:info',
+  helpReport: 'lyra:help:report',
+  helpOpenLogFolder: 'lyra:help:open-log-folder',
+  /** Main → editor: the macOS Help menu asks for a dialog. */
+  helpShow: 'lyra:help:show',
+  updateNotice: 'lyra:update:notice',
+  updateDismiss: 'lyra:update:dismiss',
+  updateSetEnabled: 'lyra:update:set-enabled',
+  /** Main → editors: the notice to show changed (a check found a release, or it was dismissed). */
+  updateChanged: 'lyra:update:changed',
 } as const;
 
 /** Where a project is. */
@@ -117,6 +128,19 @@ export interface AppSettings {
   volume: number;
   /** Playback muted, keeping `volume` for when it's unmuted. */
   muted: boolean;
+  /** Look for a newer release on GitHub when the app starts, at most once a day. */
+  checkForUpdates: boolean;
+  /** The last check that got an answer: when (ms since 1970), and the newest release then, if there was one. */
+  updateCheck: { at: number; latest: UpdateNotice | null } | null;
+  /** The version whose notice the user dismissed. */
+  dismissedUpdate: string | null;
+}
+
+/** A release newer than this copy of the app. */
+export interface UpdateNotice {
+  version: string;
+  /** Its page on GitHub, with the downloads. */
+  url: string;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -126,6 +150,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   export: DEFAULT_VIDEO_SETTINGS,
   volume: 1,
   muted: false,
+  checkForUpdates: true,
+  updateCheck: null,
+  dismissedUpdate: null,
 };
 
 /** An alignment model of the registry, and whether it is downloaded. */
@@ -213,6 +240,26 @@ export interface RzlrcFile {
 }
 
 export type RzlrcExportResult = { ok: true; path: string; skipped: number } | { ok: false; cancelled: true };
+
+/** This copy of the app and the computer it runs on, as About and problem reports show them. */
+export interface AppInfo {
+  version: string;
+  /** E.g. "Windows 11 Pro (10.0.22631) x64", "macOS 15.1.0 arm64". */
+  os: string;
+}
+
+/** What "Report a problem…" puts into a new GitHub issue, shown before the browser opens it. */
+export interface ProblemReport extends AppInfo {
+  /** Where automatic timing ran last ("webgpu", "cpu"), or that it hasn't run since the app started. */
+  provider: string;
+  /** The log's last lines, the home folder written as ~, as many as fit into the URL. */
+  logs: string;
+  /** The new-issue page with the bug form filled in. */
+  url: string;
+}
+
+/** The dialogs the macOS Help menu opens. */
+export type HelpDialog = 'report';
 
 export interface LyraApi {
   readonly productName: string;
@@ -333,6 +380,27 @@ export interface LyraApi {
     onChanged(listener: (state: QueueState) => void): void;
     /** Sets the progress listener, replacing the previous one. */
     onProgress(listener: (progress: QueueProgress) => void): void;
+  };
+  readonly log: {
+    /** Adds a renderer error to the log file (capped in length and rate). */
+    error(message: string): Promise<void>;
+  };
+  readonly help: {
+    info(): Promise<AppInfo>;
+    report(): Promise<ProblemReport>;
+    openLogFolder(): Promise<void>;
+    /** Sets the listener for the macOS Help menu's dialogs, replacing the previous one. */
+    onShow(listener: (dialog: HelpDialog) => void): void;
+  };
+  readonly update: {
+    /** The newer release to tell the user about, if any. */
+    notice(): Promise<UpdateNotice | null>;
+    /** Hides the notice for that version, in every window and for good. */
+    dismiss(version: string): Promise<void>;
+    /** Turns the check on start on or off; turning it on checks right away (at most once a day). */
+    setEnabled(on: boolean): Promise<void>;
+    /** Sets the listener for notice changes, replacing the previous one. */
+    onChange(listener: (notice: UpdateNotice | null) => void): void;
   };
   /** True when launched by the e2e tests (LYRA_TEST=1). */
   readonly testMode: boolean;

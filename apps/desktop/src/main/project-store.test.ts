@@ -1,6 +1,6 @@
 import { mkdtemp, readFile, rm, writeFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { counterIdGen, createProject, History, parseLyrics, serializeProject, setMeta } from '@lyra/core';
 import {
@@ -12,6 +12,7 @@ import {
   moveProjectFolder,
   readProjectFile,
   resolveInProject,
+  retryWhileBusy,
   writeProjectFile,
 } from './project-store';
 
@@ -104,7 +105,9 @@ describe('media and paths', () => {
   });
 
   test('project-relative paths cannot escape the folder', () => {
-    expect(resolveInProject('/p/Song.lyra', 'media/a.mp3')).toBe('/p/Song.lyra/media/a.mp3');
+    expect(resolveInProject(resolve('/p/Song.lyra'), 'media/a.mp3')).toBe(
+      resolve('/p/Song.lyra/media/a.mp3'),
+    );
     expect(() => resolveInProject('/p/Song.lyra', '../other/project.json')).toThrow(/escapes/);
     expect(() => resolveInProject('/p/Song.lyra', '')).toThrow(/escapes/);
   });
@@ -146,5 +149,46 @@ describe('media and paths', () => {
     for (const folder of [titled, withLyrics, withMedia, withOwnFile]) expect(discardIfUntouched(folder)).toBe(false);
 
     expect(await readdir(parent)).toHaveLength(4);
+  });
+});
+
+describe('retryWhileBusy', () => {
+  const busy = () => Object.assign(new Error('EPERM: operation not permitted, rename'), { code: 'EPERM' });
+
+  /** Fails with `error` the first `times` times. */
+  const failing = (times: number, error: () => Error) => {
+    let calls = 0;
+
+    const attempt = async () => {
+      calls++;
+
+      if (calls <= times) throw error();
+    };
+
+    return { attempt, calls: () => calls };
+  };
+
+  test('on Windows, a folder in use is tried again until it is free', async () => {
+    const rename = failing(2, busy);
+
+    await retryWhileBusy(rename.attempt, 5000, 'win32');
+    expect(rename.calls()).toBe(3);
+  });
+
+  test('gives up after the timeout, and at once on other errors or systems', async () => {
+    const stuck = failing(Infinity, busy);
+
+    await expect(retryWhileBusy(stuck.attempt, 200, 'win32')).rejects.toThrow(/EPERM/);
+    expect(stuck.calls()).toBeGreaterThan(1);
+
+    const missing = failing(1, () => Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
+
+    await expect(retryWhileBusy(missing.attempt, 5000, 'win32')).rejects.toThrow(/ENOENT/);
+    expect(missing.calls()).toBe(1);
+
+    const elsewhere = failing(1, busy);
+
+    await expect(retryWhileBusy(elsewhere.attempt, 5000, 'linux')).rejects.toThrow(/EPERM/);
+    expect(elsewhere.calls()).toBe(1);
   });
 });
