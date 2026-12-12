@@ -1,6 +1,6 @@
 # Lyra Studio — Design
 
-Status: draft v0.7 · 2026-12-07 · decisions from the initial planning interview, corrected after tooling research and the M0 spike (no built-in stem separation), updated for M3 (paging, styles, backing vocals), M4 (YouTube Movie Maker files instead of `.kbp`), M5 (export options and the render queue) and singer lanes (per-syllable singers)
+Status: draft v0.8 · 2026-12-12 · decisions from the initial planning interview, corrected after tooling research and the M0 spike (no built-in stem separation), updated for M3 (paging, styles, backing vocals), M4 (YouTube Movie Maker files instead of `.kbp`), M5 (export options and the render queue), singer lanes (per-syllable singers) and the M6 plan (a public beta before more features)
 
 ## 1. Product scope
 
@@ -12,7 +12,7 @@ audio (+ your own stems) + lyrics → syllable splits → AI draft alignment →
 
 It is inspired by Karafun Studio and KaddaOKTools. KaddaOKTools only times lyrics and hands them to YouTube Movie Maker (YTMM), a Windows-only app, for rendering. Lyra Studio owns its renderer, which is what makes it multi-platform.
 
-License: GPL-3.0. Distributed through GitHub Releases.
+License: GPL-3.0. Distributed through GitHub Releases and the AUR, first as a public beta (v0.x) shared with a few people; their reports decide which features come next.
 
 ### In scope for v1
 
@@ -27,6 +27,8 @@ License: GPL-3.0. Distributed through GitHub Releases.
 - MP4 export in H.264, H.265 or AV1 at 720p, 1080p, 1440p or 4K and 25, 30 or 60 fps, in three quality presets with a known size limit, through a render queue that runs in the background and outlives a restart
 - YouTube Movie Maker files, as KaddaOKTools makes them: projects (`.rzmmpj`) come in with their song, stems, background and timed lyrics; timed lyrics (`.rzlrc`) come in and go back out
 - Western scripts (Latin, Cyrillic, Greek) with per-language auto-hyphenation
+- Windows x64, macOS on Apple Silicon (14 or later) and Linux x64, as unsigned installers
+- A log file, "Report a problem…" (a prefilled GitHub issue the user reviews before sending) and a notice when a newer version is out
 
 ### Deferred (the model is ready, the feature is not in v1)
 
@@ -36,21 +38,23 @@ License: GPL-3.0. Distributed through GitHub Releases.
 - `.ass`, enhanced LRC, UltraStar, MP3+G (CDG) export
 - Karaoke Builder Studio `.kbp` import and export, if its users ask for it
 - Per-line style overrides
-- Code signing, notarization, auto-update
+- Code signing, notarization, auto-update (the beta only tells users that a new version is out)
+- Intel Macs: onnxruntime-node ships no darwin-x64 binary
+- Editor additions from the mockups, until beta users ask for them: playing the vocal and instrumental stems with a balance (guide vocal), looping a line, the syllable fine-tune view, per-line play buttons
 - Lyric transcription for songs without lyrics
 
 ### Non-goals
 
 - A free-form motion-graphics compositor
 - Web or mobile builds
-- Any cloud service
+- Any cloud service (the update check reads GitHub's public releases API, sends nothing and can be turned off), and any telemetry
 
 ## 2. Decisions
 
 | Area | Decision | Why |
 |---|---|---|
 | Scope | Full pipeline including the video renderer | The existing renderers are Windows-only; owning the renderer is the cross-platform story |
-| Platforms | Desktop: Windows, macOS, Linux | Alignment, rendering and low-latency audio need native resources |
+| Platforms | Desktop: Windows x64, macOS arm64 (14 or later), Linux x64 | Alignment, rendering and low-latency audio need native resources. onnxruntime-node ships macOS binaries only for Apple Silicon, built for macOS 14, which every Apple Silicon Mac can run |
 | App stack | Electron + TypeScript | Chromium on every OS gives one pixel-identical renderer for preview and export |
 | UI | Vue 3 + Pinia, scaffolded with electron-vite | Strongest framework for the maintainer |
 | State and undo | Framework-free core package; edits are commands run through Immer `produceWithPatches` | Export renderer and tests use the model without Vue; undo/redo for free |
@@ -64,13 +68,14 @@ License: GPL-3.0. Distributed through GitHub Releases.
 | Export | Lyrics overlay rendered offscreen at exact frame times; the export window's preload pipes frames straight into a bundled ffmpeg for compositing and encoding. H.264 (x264), H.265 (x265) or AV1 (SVT-AV1) at a constant quality with a bitrate cap, in three presets | Deterministic, faster than real time at 1080p, same renderer as preview; going through main would cap export at about real time. The cap gives every export a size limit known in advance. Over a video background H.265 makes files about 40 % smaller and plays on most TVs since about 2016 and on Apple devices; AV1 makes them about a quarter smaller and needs newer devices to play. Both export slower than H.264. VP9/WebM (2.5× slower than x264, uneven support on TVs and in video editors) was left out |
 | Render queue | Every export goes through one queue in main, rendered one at a time from the project as last saved, at a lower process priority; kept in userData | Renders go on while other songs are edited or their projects are closed, and a library can be queued at once |
 | Languages | Western scripts in v1; CJK-ready model | Keeps v1 layout simple without painting the format into a corner |
-| Audio | Web Audio; our own AudioWorklet holds the PCM and drives Rubber Band (`rubberband-wasm`, C API); latency compensation and calibration | Slowed, pitch-preserved playback for accurate tapping, with an exact song-position clock |
+| Audio | Web Audio; our own AudioWorklet holds the PCM and drives Rubber Band (built from upstream to WASM, C API); latency compensation and calibration | Slowed, pitch-preserved playback for accurate tapping, with an exact song-position clock. Upstream is GPL-2.0-or-later; the `rubberband-wasm` wrapper used before said GPLv2 only, which a GPL-3.0 app can't ship |
 | Project format | Project folder with versioned `project.json` | Human-readable, diffable, robust to crashes; zip it for sharing |
 | Interchange | YouTube Movie Maker: `.rzmmpj` import, `.rzlrc` import + export | The files KaddaOKTools hands its songs over in, so those songs move over, and timing can go back |
 | Paging | Auto paging with overrides that survive re-alignment | Works out of the box, fixable when the algorithm is wrong |
 | Styling | The project keeps its own copy of the style, made from a JSON preset; singer colors derive from it; no per-line styles in v1 | A project renders the same on any machine and after presets change; presets stay shareable files without style-inheritance complexity |
 | UX flow | New-project wizard, then one main workspace | Guided setup; no tab-hopping while fixing timing |
-| Release | GitHub Actions + electron-builder, unsigned in v1 | No cost or secrets before there is an audience |
+| Release | GitHub Actions + electron-builder, unsigned (ad-hoc signed on macOS); a quiet public beta (v0.x) before 1.0; GitHub Releases and an AUR `-bin` package; the app only tells users about new versions | No cost or secrets before there is an audience. Outside users' reports decide what comes after the beta; 1.0 waits until they have run it on Windows and macOS and the project format has stayed stable |
+| Feedback | A rotating log file; "Report a problem…" shows what it will send, then opens a prefilled GitHub issue; issue forms; no telemetry | Problems on machines we can't reproduce on need their context, and nothing leaves the machine without the user seeing it |
 | Testing | Layered: core unit tests, golden frames, alignment benchmark, one e2e path | Timing math, the `.rzlrc` reader and wipe rendering are where silent bugs hide |
 
 ## 3. Architecture
@@ -104,6 +109,8 @@ apps/desktop/      electron-vite app: main/, preload/, renderer/ (Vue 3 + Pinia)
 packages/core/     model, commands + undo, paging, syllabification, timing ops (no Vue, no DOM)
 packages/render/   layout and Canvas/WebGL drawing of the lyrics overlay (no Vue)
 packages/ml/       CTC alignment, tokenizer, model registry (the worker entry is apps/desktop/src/ml-worker)
+packages/rubberband/  upstream Rubber Band built to WASM (committed, with its build script) and our loader
+packaging/aur/     the lyra-studio-bin PKGBUILD
 fixtures/          short freely licensed songs, golden frames
 ```
 
@@ -270,7 +277,8 @@ On macOS the folder is registered as a document package so Finder shows it as a 
 ### Audio
 
 - ffmpeg decodes any input to PCM; waveform peaks are computed once and cached.
-- Playback uses Web Audio. Our own AudioWorklet holds the decoded PCM and drives Rubber Band through its C API (`rubberband-wasm`) for 25–100% speed with pitch preserved. Because the worklet knows exactly which input frames it has consumed, it can report the song position precisely; a pass-through stretcher node could not.
+- Playback uses Web Audio. Our own AudioWorklet holds the decoded PCM and drives Rubber Band through its C API for 25–100% speed with pitch preserved. Because the worklet knows exactly which input frames it has consumed, it can report the song position precisely; a pass-through stretcher node could not.
+- Rubber Band comes from upstream (GPL-2.0-or-later), compiled to WASM by `packages/rubberband/build/build.sh` in a pinned Emscripten image. The `.wasm` is committed with its sha256, and CI rebuilds it to check that it matches.
 - A gain node after every player sets the playback volume and mute, remembered per machine (`settings.json`). Exports aren't affected.
 - Tap time = `AudioContext.currentTime − outputLatency − calibrationOffset`, mapped back through the playback rate to song time. A one-time "tap to the beat" calibration is stored per machine.
 - Default keys match KaddaOKTools: `→` starts the next syllable, `↓` ends the current one without starting the next.
@@ -305,6 +313,7 @@ The look is shadcn's, dark only (zinc neutrals, one violet primary): Tailwind CS
 - **New-project wizard:** a card with four steps: the song and optionally its vocal and instrumental stems (each with a small waveform), the lyrics (with a hint for `[Name]` and `(backing)` lines), the suggested syllable splits, then an automatic draft (or tapping in the editor). The wizard asks for every file; it never guesses from the folder contents (a known KaddaOKTools annoyance). Its lyrics step can also take timed lyrics from an `.rzlrc`. "Edit lyrics…" reopens it at the lyrics step, closable.
 - **Where projects go:** New project asks nothing. It starts as `Untitled.lyra` in the folder used last for projects (at first `Documents/Lyra Studio`). The song's tags fill in an empty title and artist, the song step's "Save to" moves the project elsewhere, and leaving a wizard step (or closing the window) renames the folder after the song, `Artist - Title.lyra`, with the characters no platform allows in a file name left out and a number added if the name is taken. Once the editor opens, the folder keeps its name. A new project left untouched (no song, lyrics, title or artist, nothing else in its folder) is deleted again when it is closed.
 - **Render queue:** a top bar button, shown while the queue has renders, with the running render's percentage or the number waiting; it and the menu's "Render queue…" open a dialog with the list and "Add projects…", which queues several project folders with the same video settings, their videos named after them in one folder.
+- **Help and updates:** the menu's Help group has "Report a problem…" (a dialog shows the version, system, execution provider and the last log lines, with the home folder as `~`, then opens a prefilled GitHub issue to review), "Open log folder", "About Lyra Studio" (versions, license, third-party licenses) and "Check for updates on start". macOS gets a real app menu with the same Help items. When a newer release is out, a slim banner offers "Download" (the release page) and "Dismiss" (for that version).
 - **Workspace:** a top bar (save state, undo, edit lyrics, audio files, export) and three tabs (keys 1–3).
   - *Edit*: the lyrics panel (page dividers, a dot in each line's singer color, syllables another singer sings underlined in theirs, backing lines indented in italics), the preview with transport (position, mute and volume, speed), an inspector for the selected lines, and the waveform timeline. The inspector taps, auto-times, clears and finds the next flagged syllable; sets the lines' singer and whether they are backing vocals; and shows one line's time on screen, with a switch to start a new page there. The timeline has a lane for backing lines above the lead lines, which get a lane per singer once there are several, blocks in their singer's color, and a Screen lane whose bar ends drag to move when a page shows or clears (double-click resets). Double-clicking a syllable (on the timeline or in the lyrics) selects its word, triple-clicking its line. A press becomes a drag after 4 px: mostly sideways moves the timing, mostly up or down moves the lead syllables to the singer whose lane it is dropped on, keeping their timing (the dragged blocks show in that lane until then).
   - *Style*: on the left the preset (built-in or the user's own, "Save preset…"), the font, the singers (name, four colors, remove, add), the wipe and the layout (page swap or rolling, lines on screen, position, singer names). On the right the background (a color, a picture, a video, or a generated pattern with its light colors, speed and "Follow the singing"; and dim), the title card and countdown, and the look of backing vocals. Every change is undoable.
@@ -320,22 +329,27 @@ The look is shadcn's, dark only (zinc neutrals, one violet primary): Tailwind CS
 | M3 | Paging and styling | Page overrides, page-swap and rolling modes, the Style tab with JSON presets and the user's own, fonts, per-singer colors, backing vocals, image/video backgrounds, title card, countdown dots, per-line singer picker. |
 | M4 | YouTube Movie Maker interop | `.rzmmpj` import (song, stems, background, lyrics, colors and font, with moved files found again) and `.rzlrc` import and export. Every hand-timed song of the evaluation library reads, keeps its tracks in order and survives a write and read. |
 | M5 | Export options and render queue | 1440p and 4K, Small/Standard/High quality with a size limit shown before export, H.264, H.265 or AV1, remembered settings, and a render queue in main: one at a time at a lower priority, several projects at once, pause, cancel, retry and reorder, kept across a restart (paused) with a prompt before quitting while it renders. |
-| M6 | Release | electron-builder on a GitHub Actions matrix: Windows NSIS + portable zip, macOS dmg (arm64 + x64), Linux AppImage + .deb (+ AUR). Unsigned-install instructions in the README. |
+| M6 | Public beta | Rubber Band built from upstream. Log file, "Report a problem…", About, the macOS app menu and the update notice. electron-builder on a GitHub Actions matrix, started by the release workflow on the new tag: Windows NSIS + portable zip, macOS arm64 dmg (ad-hoc signed), Linux AppImage + .deb, checksums, and the AUR `lyra-studio-bin` bumped by CI. Every build passes a packaged smoke test on its OS and is tried by hand on Windows, an Apple Silicon Mac and Linux. README with unsigned-install steps and system requirements, `docs/guide.md`, issue forms. The repo goes public with the first public release (v0.x, beta). |
 
 ## 5. Testing
 
-- **Unit (Vitest):** timing commands and undo, the v1 → v2 migration, paging and placement in both modes, lyrics with singers and backing lines, singers per syllable, singer colors, syllabification, CTC Viterbi and the alignment rules, the ffmpeg arguments for backgrounds, each quality preset and each codec, the bitrate caps and size limits, the render queue's rules (order, pause, cancel, failure, retry, moves, saved list), reading `.rzlrc` layers, rests and overlaps, `.rzlrc` write → read round trips, and finding the moved files of a project.
+- **Unit (Vitest):** timing commands and undo, the v1 → v2 migration, paging and placement in both modes, lyrics with singers and backing lines, singers per syllable, singer colors, syllabification, CTC Viterbi and the alignment rules, the ffmpeg arguments for backgrounds, each quality preset and each codec, the bitrate caps and size limits, the render queue's rules (order, pause, cancel, failure, retry, moves, saved list), reading `.rzlrc` layers, rests and overlaps, `.rzlrc` write → read round trips, finding the moved files of a project, the Rubber Band WASM (stretching a sine to twice its length at the same pitch), log rotation and the problem report's URL, and the update check's version compare. Unit tests run on Linux, Windows and macOS; the rest runs on Linux.
 - **Golden frames:** render frames at fixed timestamps in headless Electron and pixel-diff against stored baselines (with a small tolerance for font anti-aliasing differences between operating systems): the Classic paged wipe, and each style option (rolling, three lines at the top, word and line wipe, soft edge, title card, countdown, singer names, backing lines with and without glow, a line two singers sing, with and without the soft edge), and each generated background (with a looser tolerance, as software WebGL may round differently on another CPU).
 - **Alignment benchmark** (`pnpm --filter @lyra/ml bench`): a freely licensed song from JamendoLyrics with annotated word onsets, downloaded pinned by sha256 rather than committed, runs in CI on the CPU with the default model. It fails above a 75 ms median or 200 ms p90 word onset error (the default model measures 41 and 107 ms), or on an unflagged line start more than 1 s off (whole-song alignment can place the first words in an intro, but must flag them). Accuracy on real songs is measured locally against hand-timed projects (`packages/ml/eval`), which stay out of the repository.
 - **ML integration:** a tiny generated ONNX model (a few KB) is served from a local HTTP server in the e2e tests, so they exercise the download, the real worker and the wizard and workspace flows without the network and stay fast.
-- **End-to-end (Playwright for Electron):** the path from the wizard to an exported MP4, plus the workspace flows: tapping, automatic timing, the Style tab and presets, backgrounds (checked in exported frames with ffmpeg), the Edit tab's singer, backing and page controls, dragging syllables, words and lines between singer lanes, YouTube Movie Maker import and export, and the render queue (1440p, 4K, H.265 and AV1 exports, adding project folders, closing while it renders, coming back paused after a restart), and the playback volume and mute (the output gain, and remembered after a restart).
+- **End-to-end (Playwright for Electron):** the path from the wizard to an exported MP4, plus the workspace flows: tapping, automatic timing, the Style tab and presets, backgrounds (checked in exported frames with ffmpeg), the Edit tab's singer, backing and page controls, dragging syllables, words and lines between singer lanes, YouTube Movie Maker import and export, and the render queue (1440p, 4K, H.265 and AV1 exports, adding project folders, closing while it renders, coming back paused after a restart), the playback volume and mute (the output gain, and remembered after a restart), the problem report, About and the update banner.
+- **Packaged smoke test** (`e2e/smoke.spec.ts`, on each OS against the unpacked build): the version shows, a fixture project opens, slowed playback runs (the Rubber Band WASM loads from the asar), the tiny model times it (onnxruntime from `app.asar.unpacked`), and a 5 s export through the bundled ffmpeg passes ffprobe. The packaged app keeps Electron's Node inspector fuse on so Playwright can drive it.
 
 ## 6. Risks and open questions
 
 - **Model licenses.** Meta's MMS alignment weights are CC-BY-NC-4.0, which conflicts with users making commercial karaoke videos, so they are excluded. The shipped models are Apache-2.0 wav2vec2 models: `facebook/wav2vec2-base-960h`, `facebook/wav2vec2-large-960h-lv60-self` and `jonatasgrosman/wav2vec2-large-xlsr-53-german`. Our conversions are hosted with a model card that credits the authors and states the changes (ONNX, int8).
 - **Alignment without a vocal stem.** Allowed, with a warning: on the full mix, 66–72 % of syllables land within 300 ms instead of 81–92 % on the vocal stem.
 - **Interjections and ad-libs** that aren't in the lyrics pull nearby words toward them. Anchors and confidence flags limit the damage; re-tapping a line stays one key away.
-- **Rubber Band wrapper license.** Upstream Rubber Band is GPL-2.0-or-later, but the `rubberband-wasm` wrapper says "GPLv2" without "or later". Clarify with its author, or rebuild the WASM from upstream with our own glue, before M6.
+- **Rubber Band wrapper license.** Upstream Rubber Band is GPL-2.0-or-later, but the `rubberband-wasm` wrapper says "GPLv2" without "or later". Resolved in M6 by building upstream Rubber Band 4.0.0 to WASM with our own loader (`packages/rubberband`), taking nothing from the wrapper. 4.0.0 keeps 3.3.0's start pad and delay: the player clock's measured errors didn't change (−6 to 0 ms with the finer engine, −7 to −5 ms with the faster one).
+- **Unsigned installers.** Windows SmartScreen asks for "More info → Run anyway". On macOS the app is only ad-hoc signed: users allow it under Privacy & Security ("Open Anyway"), since macOS 15 no longer offers a right-click bypass. The README walks through both.
+- **Linux sandbox.** Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor, which Chromium's sandbox needs; the AppImage may need `--no-sandbox` or an AppArmor profile there, while the .deb sets up `chrome-sandbox`. To check before the beta.
+- **ffmpeg source offer.** The bundled ffmpeg is a GPL build (BtbN on Windows and Linux, a pinned static build on macOS). The third-party notices name each build and the FFmpeg commit and where their sources are.
+- **Versions in 0.x.** Kazuto/actions computes the next version from commit types, so a breaking (`!`) commit would jump to 1.0.0. Avoid `!` until 1.0.
 - **Export frame throughput.** Resolved by design (export window pipes straight to ffmpeg). The bench (`LYRA_BENCH=1`, a 3.5 minute song wiping all the time) holds 1080p30 to at least 2× real time. On a Ryzen 7 5800X: 1080p 2.4×, 1440p 1.6×, 4K 0.6× real time; a picture background costs about as much as a color. At 4K the drawing and readback alone reach 43 fps, and ffmpeg alone (the RGB overlay and x264 `medium`) about 39 fps; together they share the CPU. A faster x264 preset gained only 10–20 % there, so all resolutions keep `medium`. On a 60 s song, H.264 exported at 2.5× real time at 1080p and 0.60× at 4K, H.265 at 2.0–2.4× and 0.55–0.60×, AV1 at 1.9× and 0.52× (two runs each). Over a busy 1080p video background at 4K, H.265 was clearly the slowest (0.39×, H.264 0.65×).
 - **CPU-only machines and memory.** The int8 large models need about 2 GB and 18 s per song on the CPU, the base model about 1.2 GB and 11 s. The worker releases the model when idle. Shorter windows saved little memory and didn't change accuracy.
 - **WebGPU** in onnxruntime-node is experimental and untested on Windows and macOS. A worker crash falls back to the CPU and is remembered.
@@ -344,12 +358,14 @@ The look is shadcn's, dark only (zinc neutrals, one violet primary): Tailwind CS
 - **Installed fonts** make a project depend on the computer: on one without the font it is drawn in Noto Sans, with a warning. Bundling the font into the project folder would fix that, where the font's license allows.
 - **Long video backgrounds** take a while to convert into their preview copy the first time (it is cached afterwards).
 - **Generated backgrounds without a GPU.** With software WebGL (SwiftShader), a 1080p30 export draws 25–55 frames a second depending on the pattern, about real time; with a GPU the shaders cost little and reading the frames back dominates.
-- **Still open:** Vue component library (Reka UI, PrimeVue or Naive UI); minimum supported hardware.
+- **Minimum hardware** (stated in the README): 64-bit Windows 10 or later, macOS 14 or later on Apple Silicon, or a recent Linux; 8 GB RAM, 4 cores, about 2 GB of disk for models and caches; no GPU needed. 4K exports run slower than real time on most machines.
 
 ## 7. Tooling notes
 
 - **TypeScript is pinned to 6.0.x.** TypeScript 7 lacks the classic compiler API that vue-tsc and typescript-eslint need. Don't use `baseUrl` (deprecated in 6.0).
 - **pnpm** uses the `allowBuilds` map in `pnpm-workspace.yaml` to approve install scripts.
 - **`apps/desktop`'s only runtime dependency is onnxruntime-node** (M2), kept external because it loads a native binding. Everything else is bundled, so electron-builder deals with pnpm's node_modules layout for that one package.
-- **ffmpeg** comes from pinned, checksummed static GPL builds placed in `extraResources`: BtbN for Windows and Linux, evermeet.cx and osxexperts.net for macOS. Not `ffmpeg-static`, which is stuck on ffmpeg 6.1.
-- **onnxruntime-node** (M2): skip its install-time CUDA download unless needed, `asarUnpack` its `bin/` folder, and prune other platforms' binaries from the package.
+- **ffmpeg** comes from pinned, checksummed static GPL builds placed in `extraResources`: BtbN for Windows and Linux, and for macOS arm64 a static build that has libx264, libx265 and libsvtav1 (first candidate: Martin Riedl's builds). `scripts/fetch-ffmpeg.mjs` checks the encoders are there. Not `ffmpeg-static`, which is stuck on ffmpeg 6.1.
+- **onnxruntime-node** (M2): skip its install-time CUDA download unless needed, `asarUnpack` its `bin/` folder, and prune other platforms' binaries from the package. 1.31.1 has no darwin-x64 binary, and its darwin-arm64 one is built for macOS 14.0, which sets the app's minimum.
+- **Electron fuses** (M6): runAsNode, NODE_OPTIONS and loading the app from outside the asar are turned off; the Node inspector flags stay on for the packaged smoke test.
+- **Version** comes from the release tag (`-c.extraMetadata.version`), not from `apps/desktop/package.json`.
