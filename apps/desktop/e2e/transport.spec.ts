@@ -54,6 +54,40 @@ test('realtime playback: play/pause with Space, half speed advances at half rate
   await rm(dir, { recursive: true, force: true });
 });
 
+test('changing the speed while playing carries on from where the song is', async () => {
+  const dir = await tempDir();
+  const launched = await launch();
+  const { app, page } = launched;
+  const speed = (name: string) => page.getByRole('radiogroup', { name: 'Speed' }).getByRole('radio', { name, exact: true });
+
+  await setupProject(launched, { dir, name: 'Speed', seconds: 20, lyrics: 'la la la' });
+  await page.locator('body').press('Space');
+  await expect.poll(() => positionMs(page), { timeout: 10_000, intervals: [50] }).toBeGreaterThan(3000);
+
+  // Each change must neither jump back to where the speed was last set nor skip ahead.
+  const atFull = await positionMs(page);
+
+  await speed('0.5×').check();
+  await page.waitForTimeout(200);
+  const slowed = (await positionMs(page)) - atFull;
+
+  await page.waitForTimeout(2000);
+  const atHalf = await positionMs(page);
+
+  await speed('1×').check();
+  await page.waitForTimeout(200);
+  const sped = (await positionMs(page)) - atHalf;
+
+  console.log(`after a speed change: ${slowed} ms (to 50 %), ${sped} ms (to 100 %)`);
+  expect(slowed).toBeGreaterThanOrEqual(0);
+  expect(slowed).toBeLessThan(500);
+  expect(sped).toBeGreaterThanOrEqual(0);
+  expect(sped).toBeLessThan(500);
+
+  await app.close();
+  await rm(dir, { recursive: true, force: true });
+});
+
 test('volume and mute set the output gain and are remembered on this machine', async () => {
   const dir = await tempDir();
   const userData = await tempDir();

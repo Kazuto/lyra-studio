@@ -170,8 +170,7 @@ class Player extends AudioWorkletProcessor {
         this.#restart(c.frame);
         break;
       case 'rate':
-        this.#rate = Math.min(1, Math.max(0.1, c.rate));
-        this.#restart(this.#songFrame);
+        this.#setRate(c.rate);
         break;
       case 'engine':
         this.#engine = c.engine;
@@ -183,6 +182,14 @@ class Player extends AudioWorkletProcessor {
 
     this.#reportNow = true;
     this.#post({ type: 'ack', command: c.type });
+  }
+
+  /** Carries on from where the song is, which depends on the rate it was played at so far. */
+  #setRate(rate: number): void {
+    const frame = this.#songFrame;
+
+    this.#rate = Math.min(1, Math.max(0.1, rate));
+    this.#restart(frame);
   }
 
   #restart(frame: number): void {
