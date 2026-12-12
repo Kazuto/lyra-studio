@@ -3,6 +3,7 @@
 import { constants, readdirSync, readFileSync, rmSync, type BigIntStats } from 'node:fs';
 import { copyFile, cp, mkdir, open, readdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { CURRENT_SCHEMA_VERSION, parseProjectJson, serializeProject, type Project } from '@lyra/core';
 import { PROJECT_EXTENSION } from '../shared/project-name';
 
@@ -173,12 +174,42 @@ export function discardIfUntouched(folder: string): boolean {
 /** Moves a project folder to `to` (which must not exist): a rename, or a copy and delete across drives. */
 export async function moveProjectFolder(from: string, to: string): Promise<void> {
   try {
-    await rename(from, to);
+    await retryWhileBusy(() => rename(from, to));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
 
     await cp(from, to, { recursive: true, errorOnExist: true, force: false });
     await rm(from, { recursive: true, force: true });
+  }
+}
+
+/** What Windows answers when a file in the folder is open. */
+const BUSY = new Set(['EPERM', 'EBUSY', 'EACCES']);
+
+/**
+ * Windows won't rename a folder while a file in it is open: ffmpeg still drawing the waveform of a
+ * song just imported, or a virus scan of a file just copied in. Both end soon, so a rename that
+ * fails for that is tried again for a while.
+ */
+export async function retryWhileBusy(
+  attempt: () => Promise<void>,
+  timeoutMs = 10_000,
+  platform: NodeJS.Platform = process.platform,
+): Promise<void> {
+  const until = Date.now() + timeoutMs;
+
+  for (let wait = 50; ; wait = Math.min(wait * 2, 1000)) {
+    try {
+      await attempt();
+
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code ?? '';
+
+      if (platform !== 'win32' || !BUSY.has(code) || Date.now() + wait > until) throw error;
+
+      await sleep(wait);
+    }
   }
 }
 
