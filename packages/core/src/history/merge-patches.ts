@@ -18,7 +18,9 @@ function isPrefix(a: Patch['path'], b: Patch['path']): boolean {
 /** Replace-only patches on paths that don't nest can be collapsed to one patch per path. */
 function collapsible(patches: readonly Patch[]): boolean {
   if (!patches.every((p) => p.op === 'replace')) return false;
+
   const paths = patches.map((p) => p.path);
+
   return !paths.some((a) => paths.some((b) => isPrefix(a, b)));
 }
 
@@ -30,10 +32,15 @@ export function mergeEntry(prev: HistoryEntry, patches: readonly Patch[], invers
   if (collapsible([...prev.patches, ...patches]) && collapsible([...prev.inverse, ...inverse])) {
     // Forward: the latest value per path wins. Inverse: the oldest (original) value per path wins.
     const forward = new Map(prev.patches.map((p) => [key(p), p]));
+
     for (const p of patches) forward.set(key(p), p);
+
     const backward = new Map(inverse.map((p) => [key(p), p]));
+
     for (const p of prev.inverse) backward.set(key(p), p);
+
     return { ...prev, patches: [...forward.values()], inverse: [...backward.values()] };
   }
+
   return { ...prev, patches: [...prev.patches, ...patches], inverse: [...inverse, ...prev.inverse] };
 }

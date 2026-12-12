@@ -3,5 +3,9 @@ packages:
   - packages/*
 allowBuilds:
   electron: true
+  # Its install script only downloads CUDA libraries; the CPU and WebGPU providers ship in the package.
+  onnxruntime-node: false
+  # Squirrel.Windows only; the Windows builds use NSIS.
+  electron-winstaller: false
 minimumReleaseAgeExclude:
   - electron@45.6.1

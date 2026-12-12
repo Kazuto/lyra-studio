@@ -12,11 +12,13 @@ describe('calibration', () => {
 
   test('median of the last 12 offsets; early taps are ignored', () => {
     const taps = clicks.map((c, i) => c + (i < 4 ? 200 : 40 + (i % 3) * 5)); // offsets 40/45/50 after settling
+
     expect(computeCalibration(taps)).toEqual({ offsetMs: 45, spreadMs: 5, matched: 12 });
   });
 
   test('robust to a missed tap and a stray double tap', () => {
     const taps = clicks.map((c) => c + 60).filter((_, i) => i !== 9);
+
     taps.push(clicks[12]! + 230);
     expect(computeCalibration(taps)?.offsetMs).toBe(60);
     expect(computeCalibration(taps)?.matched).toBe(11);
@@ -37,9 +39,11 @@ describe('calibration', () => {
     const sr = 48_000;
     const { left } = renderClickTrack(sr);
     const onsets: number[] = [];
+
     for (let i = 1; i < left.length; i++) {
       if (Math.abs(left[i]!) > 0.05 && Math.abs(left[i - 1]!) <= 0.05 && (onsets.length === 0 || i - onsets.at(-1)! > sr / 10)) onsets.push(i);
     }
+
     expect(onsets.map((f) => Math.round((f / sr) * 1000))).toEqual(clicks);
   });
 });

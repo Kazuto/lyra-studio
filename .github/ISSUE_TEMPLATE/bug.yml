@@ -1,0 +1,51 @@
+# The app's "Report a problem…" opens this form with version, os, provider and logs filled in
+# (apps/desktop/src/main/problem-report.ts): keep those ids.
+name: Bug report
+description: Something doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Thanks for reporting! Opened from the app (menu → **Report a problem…**), the version, system and log
+        are filled in already. Look them over before you submit: you can change or remove anything.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a project
+        2. …
+  - type: input
+    id: version
+    attributes:
+      label: Lyra Studio version
+      description: Menu → About Lyra Studio.
+      placeholder: 0.3.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: System
+      placeholder: Windows 11 Pro (10.0.22631) x64
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Automatic timing ran on
+      description: webgpu or cpu, if the problem is about automatic timing.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: The last lines of main.log (menu → Open log folder).
+      render: text

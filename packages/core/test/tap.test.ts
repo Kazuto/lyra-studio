@@ -4,12 +4,15 @@ import { ids, isOrdered, makeProject, timed } from './helpers';
 
 function tap(h: History, s: TapState, key: 'next' | 'end', t: number): TapState {
   const { state, command } = tapStep(s, key, t);
+
   if (command) h.execute(command, { gestureId: 'tap' });
+
   return state;
 }
 
 const times = (h: History, id: string) => {
   const s = findSyllable(h.doc.lines, id)!.syllable;
+
   return [s.start, s.end];
 };
 
@@ -19,6 +22,7 @@ describe('tap timing', () => {
     const [a, b, c, d] = ids(p) as [string, string, string, string];
     const h = new History(p);
     let s = startTap(ids(p));
+
     s = tap(h, s, 'next', 1000);
     s = tap(h, s, 'next', 1500.4);
     s = tap(h, s, 'end', 1800);
@@ -40,7 +44,9 @@ describe('tap timing', () => {
     const p = makeProject('one two');
     const h = new History(p);
     let s = startTap(ids(p));
+
     for (const t of [100, 200, 300]) s = tap(h, s, 'next', t);
+
     h.endGesture('tap');
     h.undo();
     expect(h.doc).toEqual(p);
@@ -52,12 +58,15 @@ describe('tap timing', () => {
     const h = new History(p);
     // Re-tap syllables 3..5, later than before: followers that now overlap lose their timing.
     let s = startTap(all.slice(3, 6));
+
     for (const t of [3000, 3300, 3600, 3900]) s = tap(h, s, 'next', t);
+
     expect(isOrdered(h.doc)).toBe(true);
     expect(times(h, all[3]!)).toEqual([3000, 3300]);
     expect(times(h, all[2]!)).toEqual([1800, 2200]);
     // Re-tap syllables 1..2, earlier than before: the previous syllable's end is clamped.
     const h2 = new History(p);
+
     tap(h2, startTap(all.slice(1, 3)), 'next', 1200);
     expect(times(h2, all[0]!)).toEqual([1000, 1200]);
     expect(isOrdered(h2.doc)).toBe(true);

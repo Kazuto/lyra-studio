@@ -5,11 +5,40 @@ const { sanitize } = await import('./settings');
 const { DEFAULT_SETTINGS } = await import('../shared/ipc-contract');
 
 test('sanitize keeps valid fields and falls back for the rest', () => {
-  expect(sanitize({ calibrationMs: 42.4, stretchEngine: 'faster' }, DEFAULT_SETTINGS)).toEqual({
+  const video = { resolution: '2160p', fps: 60, quality: 'high', codec: 'av1' } as const;
+
+  expect(
+    sanitize(
+      { calibrationMs: 42.4, stretchEngine: 'faster', mlProvider: 'cpu', export: video, volume: 0.333, muted: true },
+      DEFAULT_SETTINGS,
+    ),
+  ).toEqual({
     calibrationMs: 42,
     stretchEngine: 'faster',
+    mlProvider: 'cpu',
+    export: video,
+    volume: 0.33,
+    muted: true,
+    checkForUpdates: true,
+    updateCheck: null,
+    dismissedUpdate: null,
   });
-  expect(sanitize({ calibrationMs: 'x', stretchEngine: 'turbo', extra: 1 }, DEFAULT_SETTINGS)).toEqual(DEFAULT_SETTINGS);
+  expect(
+    sanitize({ calibrationMs: 'x', stretchEngine: 'turbo', mlProvider: 'cuda', volume: '1', muted: 1, extra: 1 }, DEFAULT_SETTINGS),
+  ).toEqual(DEFAULT_SETTINGS);
   expect(sanitize({ calibrationMs: 5000 }, { ...DEFAULT_SETTINGS, calibrationMs: 30 }).calibrationMs).toBe(30);
+  expect(sanitize({ volume: 1.5 }, { ...DEFAULT_SETTINGS, volume: 0.4 }).volume).toBe(0.4);
+  expect(sanitize({ volume: -0.1 }, DEFAULT_SETTINGS).volume).toBe(1);
+  expect(sanitize({ volume: 0 }, DEFAULT_SETTINGS).volume).toBe(0);
+  expect(sanitize({ export: { ...video, fps: 50 } }, DEFAULT_SETTINGS).export).toEqual(DEFAULT_SETTINGS.export);
+  expect(sanitize({ export: { ...video, quality: 'lossless' } }, DEFAULT_SETTINGS).export).toEqual(DEFAULT_SETTINGS.export);
   expect(sanitize(null, DEFAULT_SETTINGS)).toEqual(DEFAULT_SETTINGS);
+});
+
+test('sanitize keeps the update check’s fields only when they’re readable', () => {
+  const updateCheck = { at: 1, latest: { version: '0.4.0', url: 'https://github.com/Kazuto/lyra-studio/releases/tag/v0.4.0' } };
+  const valid = sanitize({ checkForUpdates: false, updateCheck, dismissedUpdate: '0.4.0' }, DEFAULT_SETTINGS);
+
+  expect(valid).toMatchObject({ checkForUpdates: false, updateCheck, dismissedUpdate: '0.4.0' });
+  expect(sanitize({ checkForUpdates: 'no', updateCheck: { at: 'now' }, dismissedUpdate: 'all' }, valid)).toEqual(valid);
 });

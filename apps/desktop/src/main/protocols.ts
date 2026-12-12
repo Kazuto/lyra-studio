@@ -28,10 +28,14 @@ export function handleProtocols(rendererRoot: string, isTrustedOrigin: (origin: 
 
 function serveApp(request: Request, root: string): Promise<Response> | Response {
   const url = new URL(request.url);
+
   if (url.host !== 'app') return new Response(null, { status: 404 });
+
   const file = join(root, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
   const rel = relative(root, file);
+
   if (rel.startsWith('..') || isAbsolute(rel)) return new Response(null, { status: 403 });
+
   return net.fetch(pathToFileURL(file).toString());
 }
 
@@ -43,26 +47,37 @@ const CONTENT_TYPES: Record<string, string> = {
   '.opus': 'audio/ogg',
   '.m4a': 'audio/mp4',
   '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.mov': 'video/quicktime',
+  '.mkv': 'video/x-matroska',
   '.webm': 'video/webm',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
 };
 
 async function serveMedia(request: Request, isTrustedOrigin: (origin: string) => boolean): Promise<Response> {
   const url = new URL(request.url);
   const folder = folderForToken(url.host);
+
   if (!folder) return new Response(null, { status: 404 });
+
   let file: string;
+
   try {
     file = resolveInProject(folder, decodeURIComponent(url.pathname.slice(1)));
   } catch {
     return new Response(null, { status: 403 });
   }
+
   let size: number;
+
   try {
     const s = await stat(file);
+
     if (!s.isFile()) return new Response(null, { status: 404 });
+
     size = s.size;
   } catch {
     return new Response(null, { status: 404 });
@@ -75,17 +90,26 @@ async function serveMedia(request: Request, isTrustedOrigin: (origin: string) =>
     'Access-Control-Expose-Headers': 'Content-Length, Content-Range',
   });
   const origin = request.headers.get('Origin');
+
   if (origin && isTrustedOrigin(origin)) headers.set('Access-Control-Allow-Origin', origin);
 
   const range = parseRange(request.headers.get('Range'), size);
+
   if (range === 'unsatisfiable') {
     headers.set('Content-Range', `bytes */${size}`);
+
     return new Response(null, { status: 416, headers });
   }
+
   const { start, end } = range ?? { start: 0, end: size - 1 };
+
   headers.set('Content-Length', String(size === 0 ? 0 : end - start + 1));
+
   if (range) headers.set('Content-Range', `bytes ${start}-${end}/${size}`);
+
   if (request.method === 'HEAD' || size === 0) return new Response(null, { status: range ? 206 : 200, headers });
+
   const body = Readable.toWeb(createReadStream(file, { start, end })) as ReadableStream<Uint8Array>;
+
   return new Response(body, { status: range ? 206 : 200, headers });
 }

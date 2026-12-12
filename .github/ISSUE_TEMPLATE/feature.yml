@@ -1,0 +1,17 @@
+name: Feature request
+description: An idea for Lyra Studio.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Lyra Studio to do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What is it for?
+      description: The song or video you're making, and how you work around it today.
+    validations:
+      required: true

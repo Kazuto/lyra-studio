@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, shallowRef } from 'vue';
-import type { MediaRef, Project } from '@lyra/core';
+import type { Project } from '@lyra/core';
 import type { LoadedAudio } from '../../../shared/ipc-contract';
 
 /** The decoded song of the open project (PCM and peaks URLs served by main). */
@@ -10,6 +10,7 @@ export const useAudioStore = defineStore('audio', () => {
 
   async function withBusy<T>(fn: () => Promise<T>): Promise<T> {
     busy.value = true;
+
     try {
       return await fn();
     } finally {
@@ -20,14 +21,17 @@ export const useAudioStore = defineStore('audio', () => {
   async function loadFor(project: Project): Promise<void> {
     loaded.value = null;
     const original = project.audio.original;
+
     if (original) loaded.value = await withBusy(() => window.lyra.audio.load(original.path));
   }
 
   /** Asks for a file, copies and decodes it. Returns the media reference to store in the project. */
-  async function importSong(): Promise<MediaRef | null> {
+  async function importSong(): Promise<LoadedAudio | null> {
     const result = await withBusy(() => window.lyra.audio.import());
+
     if (result) loaded.value = result;
-    return result?.media ?? null;
+
+    return result;
   }
 
   return { loaded, busy, loadFor, importSong, clear: () => (loaded.value = null) };

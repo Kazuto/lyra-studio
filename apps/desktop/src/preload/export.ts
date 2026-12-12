@@ -16,7 +16,13 @@ class FrameSink {
   private pending: Promise<void> | null = null;
 
   constructor(job: ExportJob) {
-    this.child = spawn(job.ffmpeg, job.args, { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
+    // SVT-AV1 logs through its own logger, past ffmpeg's -loglevel; errors only, so a failure's
+    // message isn't its banner.
+    this.child = spawn(job.ffmpeg, job.args, {
+      stdio: ['pipe', 'ignore', 'pipe'],
+      windowsHide: true,
+      env: { ...process.env, SVT_LOG: '1' },
+    });
     this.child.stderr!.setEncoding('utf8').on('data', (chunk: string) => (this.stderr = (this.stderr + chunk).slice(-4000)));
     // EPIPE when ffmpeg exits early; the exit code and stderr say why.
     this.child.stdin!.on('error', () => undefined);
@@ -39,12 +45,17 @@ class FrameSink {
 
   async write(frame: Uint8Array): Promise<void> {
     if (this.pending) await this.pending;
+
     const stdin = this.child.stdin!;
+
     if (stdin.destroyed || this.child.exitCode !== null) throw new Error(this.failure());
+
     if (stdin.write(frame)) {
       this.pending = null;
+
       return;
     }
+
     this.pending = Promise.race([
       new Promise<void>((resolve) => stdin.once('drain', resolve)),
       this.exited.then(() => Promise.reject(new Error(this.failure()))),
@@ -56,12 +67,15 @@ class FrameSink {
   /** Closes stdin and waits for ffmpeg to finish the file; returns its exit code. */
   async end(): Promise<number | null> {
     if (this.pending) await this.pending;
+
     this.child.stdin!.end();
+
     return this.exited;
   }
 
   kill(): Promise<number | null> {
     this.child.kill('SIGKILL');
+
     return this.exited;
   }
 }
@@ -79,29 +93,37 @@ const job = (): Promise<ExportJob> => (jobPromise ??= ipcRenderer.invoke(IPC.exp
 function sink(): Promise<FrameSink> {
   sinkPromise ??= job().then((j) => {
     const s = new FrameSink(j);
+
     startedAt = performance.now();
     ipcRenderer.send(IPC.exportSpawned, s.pid);
+
     return s;
   });
+
   return sinkPromise;
 }
 
 function report(outcome: ExportOutcome): void {
   if (reported) return;
+
   reported = true;
   ipcRenderer.send(IPC.exportFinished, outcome);
 }
 
 async function stop(error?: string): Promise<void> {
   if (sinkPromise) await (await sinkPromise).kill();
+
   report(aborted ? { ok: false, cancelled: true } : { ok: false, cancelled: false, error });
 }
 
 function progress(frames: number): void {
   const now = performance.now();
+
   if (now - lastProgressAt < PROGRESS_INTERVAL_MS && written < frames) return;
+
   lastProgressAt = now;
   const speedFps = written / Math.max(0.001, (now - startedAt) / 1000);
+
   ipcRenderer.send(IPC.exportProgress, { frame: written, frames, speedFps });
 }
 
@@ -113,20 +135,26 @@ ipcRenderer.on(IPC.exportAbort, () => {
 const api: ExportWindowApi = {
   async job(): Promise<RenderJob> {
     const { projectJson, width, height, fps, frames } = await job();
+
     return { projectJson, width, height, fps, frames };
   },
   async writeFrame(rgba) {
     if (aborted) throw new Error('Export cancelled.');
+
     const [j, s] = await Promise.all([job(), sink()]);
+
     if (rgba.byteLength !== j.width * j.height * 4) throw new Error(`frame has ${rgba.byteLength} bytes`);
+
     await s.write(Buffer.from(rgba.buffer, rgba.byteOffset, rgba.byteLength));
     written++;
     progress(j.frames);
   },
   async finish() {
     const s = await sink();
+
     try {
       const code = await s.end();
+
       if (aborted) report({ ok: false, cancelled: true });
       else report(code === 0 ? { ok: true } : { ok: false, cancelled: false, error: s.failure() });
     } catch (error) {

@@ -20,14 +20,18 @@ const WORD_PARTS = /^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/su;
  */
 export function suggestSyllables(word: string, language: LanguageCode): string[] {
   const [, lead = '', core = '', trail = ''] = WORD_PARTS.exec(word) ?? [];
+
   if (core.length === 0) return [word];
+
   const parts =
     exceptionSplit(core, language) ??
     applySungRules(
       hyphenators[language].hyphenateSync(core, { hyphenChar: SOFT_HYPHEN, minWordLength: 3 }).split(SOFT_HYPHEN),
       language,
     );
+
   parts[0] = lead + parts[0];
   parts[parts.length - 1] += trail;
+
   return parts;
 }

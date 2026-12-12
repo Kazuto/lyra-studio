@@ -1,0 +1,81 @@
+# Packages the app: `pnpm package` (installers for this OS) and `pnpm package:dir` (unpacked, for the smoke
+# test). CI passes the version from the tag with -c.extraMetadata.version=<version>.
+appId: de.kazuto.lyrastudio
+productName: Lyra Studio
+copyright: Copyright © 2026 Kazuto. Free software under the GNU GPL, version 3 or later.
+artifactName: Lyra-Studio-${version}-${os}-${arch}.${ext}
+directories:
+  output: dist
+  buildResources: build
+# The app's code and its runtime node_modules (electron-builder adds those). Not per OS: a `files` list there
+# that only excludes would include everything else.
+files:
+  - out/**
+  - '!out/notices/**'
+  - package.json
+  - '!node_modules/**/*.{map,ts}'
+  - '!node_modules/onnxruntime-node/script/**'
+  # Only this target's ONNX Runtime, and never the CUDA providers: the app runs on the CPU or WebGPU.
+  - '!node_modules/onnxruntime-node/bin/napi-v6/!(${platform})/**'
+  - '!node_modules/onnxruntime-node/bin/napi-v6/${platform}/!(${arch})/**'
+  - '!node_modules/onnxruntime-node/bin/napi-v6/**/*onnxruntime_providers_*'
+# Its native modules come prebuilt for Node-API.
+npmRebuild: false
+# The native ONNX Runtime libraries load from disk, not from inside the asar.
+asarUnpack:
+  - node_modules/onnxruntime-node/bin/**
+extraResources:
+  # ffmpeg, ffprobe, their licence and where they came from (scripts/fetch-ffmpeg.mjs).
+  - from: resources/bin/${platform}-${arch}
+    to: bin
+  # Written by scripts/third-party-notices.mjs.
+  - from: out/notices/THIRD_PARTY_NOTICES.txt
+    to: THIRD_PARTY_NOTICES.txt
+  - from: ../../LICENSE
+    to: LICENSE.txt
+  # The window icon on Linux (see main/windows.ts).
+  - from: build/icon.png
+    to: icon.png
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  # Playwright drives the packaged smoke test through --inspect.
+  enableNodeCliInspectArguments: true
+  onlyLoadAppFromAsar: true
+  enableCookieEncryption: true
+  # The app's pages come from its own scheme, never file://.
+  grantFileProtocolExtraPrivileges: false
+
+win:
+  target: [nsis, zip]
+nsis:
+  # Per user, so no administrator rights are needed; the folder can be changed.
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  artifactName: Lyra-Studio-${version}-${os}-${arch}-setup.${ext}
+
+mac:
+  target:
+    - target: dmg
+      arch: arm64
+  category: public.app-category.video
+  minimumSystemVersion: '14.0'
+  # Ad-hoc signed (no Apple Developer ID): Apple Silicon runs nothing unsigned. No notarization.
+  identity: '-'
+  hardenedRuntime: false
+  notarize: false
+  binaries:
+    - Contents/Resources/bin/ffmpeg
+    - Contents/Resources/bin/ffprobe
+
+linux:
+  target: [AppImage, deb]
+  # Every size the desktops look up, from build/icon.svg.
+  icon: build/icons
+  category: AudioVideo
+  executableName: lyra-studio
+  synopsis: Karaoke video editor
+  description: Sync lyrics to a song syllable by syllable, style them and render karaoke videos.

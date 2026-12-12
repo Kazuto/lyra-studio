@@ -10,10 +10,27 @@ declare global {
   interface Window {
     __lyraTest: {
       stretchCheck(rate: number, engine: 'finer' | 'faster'): Promise<StretchCheck>;
+      /** The gain the editor's playback goes out at (volume squared, 0 when muted). */
+      outputGain(): Promise<number>;
       timelineStats(): { frames: number; totalMs: number; maxMs: number };
       resetTimelineStats(): void;
-      renderBench(width: number, height: number, fps: number, seconds: number): Promise<{ frames: number; drawn: number; fps: number }>;
-      renderStills(times: number[], width: number, height: number): Promise<string[]>;
+      renderBench(
+        width: number,
+        height: number,
+        fps: number,
+        seconds: number,
+      ): Promise<{ frames: number; drawn: number; fps: number }>;
+      renderStills(
+        times: number[],
+        width: number,
+        height: number,
+        variant?: {
+          style?: Record<string, unknown>;
+          paging?: Record<string, unknown>;
+          background?: Record<string, unknown>;
+        },
+      ): Promise<string[]>;
+      installedFonts(): Promise<string[] | null>;
     };
   }
 }

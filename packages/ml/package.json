@@ -1,0 +1,25 @@
+{
+  "name": "@lyra/ml",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "description": "Automatic syllable timing: CTC forced alignment of lyrics to wav2vec2 emissions. The onnxruntime-node runner is in the ./node entry.",
+  "license": "GPL-3.0-or-later",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node/index.ts",
+    "./install": "./src/node/install.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "bench": "node bench/bench.ts",
+    "fetch-models": "node bench/fetch-models.ts"
+  },
+  "peerDependencies": {
+    "onnxruntime-node": "1.31.1"
+  },
+  "devDependencies": {
+    "onnxruntime-node": "1.31.1"
+  }
+}

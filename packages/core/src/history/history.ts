@@ -36,12 +36,16 @@ export class History {
    */
   execute(cmd: Command, opts: { gestureId?: string } = {}): boolean {
     const [next, patches, inverse] = produceWithPatches(this.#doc, cmd.recipe);
+
     if (patches.length === 0) return false;
+
     const top = this.#undo.at(-1);
+
     if (opts.gestureId !== undefined && top?.open && top.gestureId === opts.gestureId) {
       this.#undo[this.#undo.length - 1] = mergeEntry(top, patches, inverse);
     } else {
       if (top) top.open = false;
+
       this.#undo.push({
         label: cmd.label,
         patches,
@@ -49,32 +53,42 @@ export class History {
         ...(opts.gestureId !== undefined && { gestureId: opts.gestureId }),
         open: opts.gestureId !== undefined,
       });
+
       if (this.#undo.length > this.#limit) this.#undo.shift();
     }
+
     this.#redo = [];
     this.#set(next);
+
     return true;
   }
 
   endGesture(gestureId: string): void {
     const top = this.#undo.at(-1);
+
     if (top?.gestureId === gestureId) top.open = false;
   }
 
   undo(): boolean {
     const entry = this.#undo.pop();
+
     if (!entry) return false;
+
     entry.open = false;
     this.#redo.push(entry);
     this.#set(applyPatches(this.#doc, entry.inverse as Parameters<typeof applyPatches>[1]));
+
     return true;
   }
 
   redo(): boolean {
     const entry = this.#redo.pop();
+
     if (!entry) return false;
+
     this.#undo.push(entry);
     this.#set(applyPatches(this.#doc, entry.patches as Parameters<typeof applyPatches>[1]));
+
     return true;
   }
 
@@ -103,12 +117,14 @@ export class History {
 
   subscribe(fn: HistoryListener): () => void {
     this.#listeners.add(fn);
+
     return () => this.#listeners.delete(fn);
   }
 
   #set(doc: Project): void {
     this.#doc = doc;
     this.#version++;
+
     for (const fn of this.#listeners) fn(doc, this.#version);
   }
 }

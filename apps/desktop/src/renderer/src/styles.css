@@ -1,74 +1,124 @@
+/*
+ * The editor's look: Tailwind and shadcn-vue (components/ui), with the tokens of the Claude Design
+ * mockup. Dark only: zinc neutrals and one violet primary.
+ */
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* The app has no light theme, so shadcn's dark: variants always apply. */
+@custom-variant dark (&);
+
 :root {
   color-scheme: dark;
-  --bg: #15151c;
-  --bg-raised: #1d1d27;
-  --bg-sunken: #101016;
-  --border: #2e2e3c;
-  --text: #e8e8ef;
-  --text-muted: #9a9aae;
-  --accent: #7c9cff;
-  --accent-text: #0d1020;
-  --danger: #ff8080;
-  --split: #ffb454;
-  --radius: 6px;
-  font-family: system-ui, sans-serif;
-  font-size: 14px;
+  --radius: 0.5rem;
+  --background: hsl(240 10% 3.9%);
+  --foreground: hsl(0 0% 98%);
+  --card: hsl(240 7% 6.5%);
+  --card-foreground: hsl(0 0% 98%);
+  --popover: hsl(240 6% 9%);
+  --popover-foreground: hsl(0 0% 98%);
+  --primary: hsl(255 92% 76%);
+  --primary-foreground: hsl(240 10% 3.9%);
+  /* The primary hue as a fill, light text on it and a faint tint: timeline blocks, the current syllable. */
+  --primary-fill: hsl(262 55% 24%);
+  --primary-text: hsl(250 95% 94%);
+  --primary-soft: hsl(262 40% 14%);
+  --secondary: hsl(240 3.7% 15.9%);
+  --secondary-foreground: hsl(0 0% 98%);
+  --muted: hsl(240 3.7% 15.9%);
+  --muted-foreground: hsl(240 5% 64.9%);
+  /* Quieter than muted text: untimed syllables, placeholders in lists. */
+  --subtle: hsl(240 5% 55%);
+  --accent: hsl(240 3.7% 15.9%);
+  --accent-foreground: hsl(0 0% 98%);
+  --destructive: hsl(0 62.8% 30.6%);
+  --destructive-foreground: hsl(0 0% 98%);
+  --border: hsl(240 3.7% 15.9%);
+  --input: hsl(240 3.7% 15.9%);
+  --ring: hsl(255 92% 76%);
+  /* Read by name by the timeline canvas: its ticks and idle waveform, and the block being tapped. */
+  --timeline-line: hsl(240 5.3% 26.1%);
+  --timeline-current: hsl(263 70% 50%);
 }
 
-* {
-  box-sizing: border-box;
+@theme inline {
+  --font-sans: 'Geist Variable', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-fill: var(--primary-fill);
+  --color-primary-text: var(--primary-text);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  /* 13px body text; rem sizes (the utilities' text, spacing and radii) stay on the 16px root. */
+  html,
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+
+  body {
+    @apply text-[13px];
+    font-feature-settings:
+      'rlig' 1,
+      'calt' 1;
+  }
+
+  ::selection {
+    @apply bg-primary/30;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 5px;
+    background: var(--muted) padding-box;
+  }
+
+  /* The top bar moves the window (TopBar.vue); controls in it, and what they open, stay clickable. */
+  button,
+  input,
+  select,
+  textarea,
+  [role='dialog'],
+  [role='menu'],
+  [role='listbox'] {
+    -webkit-app-region: no-drag;
+  }
 }
 
-button {
-  font: inherit;
-  color: var(--text);
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.4rem 0.9rem;
-  cursor: pointer;
-}
-button:hover:not(:disabled) {
-  border-color: var(--accent);
-}
-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
-  font-weight: 600;
-}
-
-input,
-select,
-textarea {
-  font: inherit;
-  color: var(--text);
-  background: var(--bg-sunken);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.4rem 0.6rem;
-}
-input:focus,
-select:focus,
-textarea:focus,
-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.muted {
-  color: var(--text-muted);
-}
-.error {
-  color: var(--danger);
+/* A section heading in a panel: "Text", "Wipe", "Shortcuts". */
+@utility section-label {
+  @apply text-muted-foreground text-xs font-medium;
 }

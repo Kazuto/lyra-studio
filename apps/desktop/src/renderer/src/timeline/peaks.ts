@@ -12,19 +12,24 @@ export class PeakPyramid {
 
   constructor(base: Int16Array) {
     this.levels = [base];
+
     for (let prev = base; prev.length > 2 * FACTOR; ) {
       const pairs = Math.ceil(prev.length / 2 / FACTOR);
       const next = new Int16Array(pairs * 2);
+
       for (let i = 0; i < pairs; i++) {
         let min = 32767;
         let max = -32768;
+
         for (let j = i * FACTOR; j < Math.min((i + 1) * FACTOR, prev.length / 2); j++) {
           min = Math.min(min, prev[2 * j]!);
           max = Math.max(max, prev[2 * j + 1]!);
         }
+
         next[2 * i] = min;
         next[2 * i + 1] = max;
       }
+
       this.levels.push(next);
       prev = next;
     }
@@ -32,7 +37,9 @@ export class PeakPyramid {
 
   static async fetch(url: string): Promise<PeakPyramid> {
     const response = await fetch(url);
+
     if (!response.ok) throw new Error(`Could not load waveform (${response.status})`);
+
     return new PeakPyramid(new Int16Array(await response.arrayBuffer()));
   }
 
@@ -40,19 +47,25 @@ export class PeakPyramid {
   range(fromMs: number, toMs: number): [number, number] | null {
     const msPerEntry0 = (PEAK_FRAMES / AUDIO_SAMPLE_RATE) * 1000;
     let level = 0;
+
     while (level + 1 < this.levels.length && msPerEntry0 * FACTOR ** (level + 1) <= toMs - fromMs) level++;
+
     const data = this.levels[level]!;
     const msPerEntry = msPerEntry0 * FACTOR ** level;
     const count = data.length / 2;
     const from = Math.max(0, Math.floor(fromMs / msPerEntry));
     const to = Math.min(count, Math.max(from + 1, Math.ceil(toMs / msPerEntry)));
+
     if (from >= count || to <= 0) return null;
+
     let min = 32767;
     let max = -32768;
+
     for (let i = from; i < to; i++) {
       min = Math.min(min, data[2 * i]!);
       max = Math.max(max, data[2 * i + 1]!);
     }
+
     return [min / 32767, max / 32767];
   }
 }
