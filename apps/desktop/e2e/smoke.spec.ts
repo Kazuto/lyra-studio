@@ -16,7 +16,9 @@ const positionMs = async (page: Page) => {
 test('smoke: version, a project, automatic timing, playback at 50 % and a 720p export', async () => {
   test.setTimeout(180_000);
   const dir = await tempDir();
-  const { server, env } = await serveTinyModel(dir);
+  const { server, env: modelEnv } = await serveTinyModel(dir);
+  // Under test-results, which CI keeps when the test fails, with the app's log in logs/main.log.
+  const env = { ...modelEnv, LYRA_USER_DATA: test.info().outputPath('user-data') };
   const first = await launch(env);
   const version = await first.app.evaluate(({ app }) => app.getVersion());
 
