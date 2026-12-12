@@ -11,6 +11,8 @@
   "scripts": {
     "dev": "pnpm --filter @lyra/desktop dev",
     "build": "pnpm --filter @lyra/desktop build",
+    "package": "pnpm --filter @lyra/desktop package",
+    "package:dir": "pnpm --filter @lyra/desktop package:dir",
     "lint": "eslint --cache .",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
