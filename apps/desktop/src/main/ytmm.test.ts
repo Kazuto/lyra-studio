@@ -1,17 +1,22 @@
+import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { decodeXmlBytes, encodeUtf16le } from './xml-bytes';
 import { fileName, resolveReference } from './ytmm';
 
-const PROJECT = '/library/Projects/Mira/Night Song/Night Song.rzmmpj';
+/** A path as this system writes it: unchanged on Linux and macOS, `D:\library\…` on Windows. */
+const local = (path: string) => resolve(path);
+
+const PROJECT = local('/library/Projects/Mira/Night Song/Night Song.rzmmpj');
 
 /** A file system holding just these files. */
 const holding = (...files: string[]) => {
   const tried: string[] = [];
+  const held = files.map(local);
 
   const exists = async (path: string) => {
     tried.push(path);
 
-    return files.includes(path);
+    return held.includes(path);
   };
 
   return { exists, tried };
@@ -25,10 +30,10 @@ test('a Windows path is found by its last folders under the project’s folder o
 
   expect(
     await resolveReference('H:\\Karaoke\\Audio\\Mira\\Night Song\\vocals.flac', PROJECT, fs.exists),
-  ).toBe('/library/Audio/Mira/Night Song/vocals.flac');
+  ).toBe(local('/library/Audio/Mira/Night Song/vocals.flac'));
   expect(
     await resolveReference('H:\\Karaoke\\Projects\\Mira\\Night Song\\Night Song.rzlrc', PROJECT, fs.exists),
-  ).toBe('/library/Projects/Mira/Night Song/Night Song.rzlrc');
+  ).toBe(local('/library/Projects/Mira/Night Song/Night Song.rzlrc'));
 });
 
 test('the longest match wins, and a file with only the same name is not taken', async () => {
@@ -39,7 +44,7 @@ test('the longest match wins, and a file with only the same name is not taken', 
   );
 
   expect(await resolveReference('H:\\Audio\\Mira\\Night Song\\vocals.flac', PROJECT, fs.exists)).toBe(
-    '/library/Audio/Mira/Night Song/vocals.flac',
+    local('/library/Audio/Mira/Night Song/vocals.flac'),
   );
   expect(await resolveReference('H:\\Elsewhere\\song.flac', PROJECT, fs.exists)).toBeNull();
 });
@@ -47,22 +52,35 @@ test('the longest match wins, and a file with only the same name is not taken', 
 test('paths that work here are used as they are; relative ones are next to the project', async () => {
   const fs = holding('/music/song.flac', '/library/Projects/Mira/Night Song/media/bg.jpg');
 
-  expect(await resolveReference('/music/song.flac', PROJECT, fs.exists)).toBe('/music/song.flac');
-  expect(await resolveReference('/music/gone.flac', PROJECT, fs.exists)).toBeNull();
-  expect(await resolveReference('media\\bg.jpg', PROJECT, fs.exists)).toBe(
-    '/library/Projects/Mira/Night Song/media/bg.jpg',
+  expect(await resolveReference(local('/music/song.flac'), PROJECT, fs.exists)).toBe(
+    local('/music/song.flac'),
   );
+  expect(await resolveReference(local('/music/gone.flac'), PROJECT, fs.exists)).toBeNull();
+  expect(await resolveReference('media\\bg.jpg', PROJECT, fs.exists)).toBe(
+    local('/library/Projects/Mira/Night Song/media/bg.jpg'),
+  );
+});
+
+test('a path that works here is used however far it is from the project', async () => {
+  const fs = holding('/music/Mira/song.flac');
+
+  // More than five folders up from the project, so no search would find it.
+  expect(
+    await resolveReference(local('/music/Mira/song.flac'), local('/1/2/3/4/5/6/7/p.rzmmpj'), fs.exists),
+  ).toBe(local('/music/Mira/song.flac'));
 });
 
 test('looks no further than five folders up', async () => {
   const fs = holding();
 
-  await resolveReference('C:\\a\\b\\c.flac', '/1/2/3/4/5/6/7/p.rzmmpj', fs.exists);
+  await resolveReference('C:\\a\\b\\c.flac', local('/1/2/3/4/5/6/7/p.rzmmpj'), fs.exists);
 
-  const folders = new Set(fs.tried.map((p) => p.replace(/\/(a\/)?b\/c\.flac$/, '')));
+  // On Windows the path itself is tried first.
+  const searched = fs.tried.filter((p) => p !== 'C:\\a\\b\\c.flac');
+  const folders = new Set(searched.map((p) => p.replace(/[\\/](a[\\/])?b[\\/]c\.flac$/, '')));
 
   expect(folders).toEqual(
-    new Set(['/1/2/3/4/5/6/7', '/1/2/3/4/5/6', '/1/2/3/4/5', '/1/2/3/4', '/1/2/3', '/1/2']),
+    new Set(['/1/2/3/4/5/6/7', '/1/2/3/4/5/6', '/1/2/3/4/5', '/1/2/3/4', '/1/2/3', '/1/2'].map(local)),
   );
 });
 

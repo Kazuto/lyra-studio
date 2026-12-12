@@ -58,7 +58,10 @@ export async function resolveReference(
 ): Promise<string | null> {
   const windows = /^[A-Za-z]:[\\/]|^\\\\/.test(path);
 
-  if (!windows && isAbsolute(path)) return (await exists(path)) ? path : null;
+  // On Windows a Windows path can work as it is, wherever it points.
+  if (isAbsolute(path) && (await exists(path))) return path;
+
+  if (!windows && isAbsolute(path)) return null;
 
   if (!windows && !isAbsolute(path)) {
     const relative = join(dirname(projectFile), ...pathParts(path));
