@@ -26,7 +26,6 @@ Get the file for your system from the
 | Windows 10 or 11, 64-bit           | `Lyra-Studio-…-win-x64-setup.exe`, or `Lyra-Studio-…-win-x64.zip` to run without installing |
 | macOS 14 or later on Apple Silicon | `Lyra-Studio-…-mac-arm64.dmg`                                                               |
 | Linux, 64-bit                      | `Lyra-Studio-…-linux-x86_64.AppImage` or `Lyra-Studio-…-linux-amd64.deb`                    |
-| Arch Linux                         | `lyra-studio-bin` from the AUR                                                              |
 
 Lyra Studio tells you when a new version is out; install it the same way, over the old one.
 
@@ -50,7 +49,7 @@ confirm. Or, in Terminal: `xattr -dr com.apple.quarantine "/Applications/Lyra St
 - **AppImage:** make it executable (`chmod +x Lyra-Studio-…-linux-x86_64.AppImage`) and
   start it. If it complains about FUSE, install `libfuse2` (`libfuse2t64` on Ubuntu 24.04).
   Ubuntu 24.04 and later block the sandbox for AppImages: use the `.deb` there.
-- **Arch Linux:** `yay -S lyra-studio-bin`, or with any other AUR helper.
+- **Arch Linux:** the AppImage, for now. An AUR package, `lyra-studio-bin`, will follow.
 
 ## System requirements
 
@@ -160,7 +159,7 @@ pnpm dev                        # the app with hot reload
 | `packages/ml`           | Alignment of the lyrics to the vocals with a speech model            |
 | `packages/rubberband`   | Rubber Band built to WebAssembly, for slowed playback                |
 | `spikes/ml-feasibility` | The stem separation and alignment spike, its own workspace           |
-| `packaging/aur`         | The `lyra-studio-bin` package for Arch Linux                         |
+| `packaging/aur`         | The `lyra-studio-bin` package for Arch Linux, not on the AUR yet     |
 | `docs/guide.md`         | How to use Lyra Studio; its pictures are in `docs/images`            |
 | `docs/design.md`        | Scope, architecture and decisions                                    |
 
@@ -202,8 +201,8 @@ Work happens on feature branches, merged into `develop` through pull requests wi
 into `main` up to date, titled with the next version (from `feat`, `fix` and breaking
 changes) and listing the changes. Merging it, with a merge commit, tags and publishes
 the release: CI then builds the installers on Windows, macOS and Linux, smoke-tests
-each one, attaches them to the release with their checksums, and updates the AUR
-package.
+each one, and attaches them to the release with their checksums. Once the AUR package
+exists and the `AUR_SSH_KEY` secret is set, it updates that too.
 
 ## License
 

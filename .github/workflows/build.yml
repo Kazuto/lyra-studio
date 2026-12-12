@@ -126,7 +126,7 @@ jobs:
           | --- | --- |
           | Windows 10 or 11 (x64) | \`Lyra-Studio-$v-win-x64-setup.exe\`, or \`Lyra-Studio-$v-win-x64.zip\` to run without installing |
           | macOS 14 or later, Apple Silicon | \`Lyra-Studio-$v-mac-arm64.dmg\` |
-          | Linux (x64) | \`Lyra-Studio-$v-linux-x86_64.AppImage\` or \`Lyra-Studio-$v-linux-amd64.deb\`; on Arch, \`lyra-studio-bin\` from the AUR |
+          | Linux (x64) | \`Lyra-Studio-$v-linux-x86_64.AppImage\` or \`Lyra-Studio-$v-linux-amd64.deb\` |
 
           This is a beta. The installers aren't signed, so Windows and macOS ask once before the first start: see [Installing](https://github.com/$GITHUB_REPOSITORY#installing). \`SHA256SUMS.txt\` has the checksums.
 
