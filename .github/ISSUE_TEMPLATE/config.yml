@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Guide
+    url: https://github.com/Kazuto/lyra-studio/blob/main/docs/guide.md
+    about: How to time, style and render a song, and answers to common questions.
