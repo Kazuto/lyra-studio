@@ -99,7 +99,10 @@ export function createRenderQueue(
     else if (outcome.ok)
       Object.assign(item, { state: 'done', seconds: outcome.seconds, bytes: outcome.bytes });
     else if (outcome.cancelled) item.state = 'cancelled';
-    else Object.assign(item, { state: 'failed', error: outcome.error ?? 'The render failed.' });
+    else {
+      Object.assign(item, { state: 'failed', error: outcome.error ?? 'The render failed.' });
+      console.error(`[queue] rendering ${item.name} failed: ${item.error}`);
+    }
 
     void update();
     pump();

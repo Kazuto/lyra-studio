@@ -64,6 +64,12 @@ export const IPC = {
   exportSpawned: 'lyra:export:spawned',
   exportFinished: 'lyra:export:finished',
   exportAbort: 'lyra:export:abort',
+  logError: 'lyra:log:error',
+  helpInfo: 'lyra:help:info',
+  helpReport: 'lyra:help:report',
+  helpOpenLogFolder: 'lyra:help:open-log-folder',
+  /** Main → editor: the macOS Help menu asks for a dialog. */
+  helpShow: 'lyra:help:show',
 } as const;
 
 /** Where a project is. */
@@ -214,6 +220,26 @@ export interface RzlrcFile {
 
 export type RzlrcExportResult = { ok: true; path: string; skipped: number } | { ok: false; cancelled: true };
 
+/** This copy of the app and the computer it runs on, as About and problem reports show them. */
+export interface AppInfo {
+  version: string;
+  /** E.g. "Windows 11 Pro (10.0.22631) x64", "macOS 15.1.0 arm64". */
+  os: string;
+}
+
+/** What "Report a problem…" puts into a new GitHub issue, shown before the browser opens it. */
+export interface ProblemReport extends AppInfo {
+  /** Where automatic timing ran last ("webgpu", "cpu"), or that it hasn't run since the app started. */
+  provider: string;
+  /** The log's last lines, the home folder written as ~, as many as fit into the URL. */
+  logs: string;
+  /** The new-issue page with the bug form filled in. */
+  url: string;
+}
+
+/** The dialogs the macOS Help menu opens. */
+export type HelpDialog = 'report';
+
 export interface LyraApi {
   readonly productName: string;
   readonly versions: { readonly electron: string; readonly chrome: string; readonly node: string };
@@ -333,6 +359,17 @@ export interface LyraApi {
     onChanged(listener: (state: QueueState) => void): void;
     /** Sets the progress listener, replacing the previous one. */
     onProgress(listener: (progress: QueueProgress) => void): void;
+  };
+  readonly log: {
+    /** Adds a renderer error to the log file (capped in length and rate). */
+    error(message: string): Promise<void>;
+  };
+  readonly help: {
+    info(): Promise<AppInfo>;
+    report(): Promise<ProblemReport>;
+    openLogFolder(): Promise<void>;
+    /** Sets the listener for the macOS Help menu's dialogs, replacing the previous one. */
+    onShow(listener: (dialog: HelpDialog) => void): void;
   };
   /** True when launched by the e2e tests (LYRA_TEST=1). */
   readonly testMode: boolean;

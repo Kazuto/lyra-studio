@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// The app menu behind the top bar's menu button: projects, in place of the native menu bar.
+// The app menu behind the top bar's menu button: projects and help, in place of the native menu bar.
 import { ref } from 'vue';
-import { FolderOpen, Import, ListVideo, LogOut, Menu, Music, Plus } from '@lucide/vue';
+import { Bug, FolderOpen, Import, Info, ListVideo, LogOut, Menu, Music, Plus, ScrollText } from '@lucide/vue';
 import type { RecentProject } from '../../shared/ipc-contract';
 import { Button } from './components/ui/button';
 import {
@@ -13,6 +13,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from './components/ui/dropdown-menu';
+import { PRODUCT_NAME } from '@lyra/core';
 import { MOD } from './platform';
 import { useProjectStore } from './stores/project';
 
@@ -22,9 +23,12 @@ export type MenuAction =
   | { kind: 'import' }
   | { kind: 'recent'; folder: string }
   | { kind: 'queue' }
-  | { kind: 'close' };
+  | { kind: 'close' }
+  | { kind: 'report' }
+  | { kind: 'logs' }
+  | { kind: 'about' };
 /** The actions that open, create or leave a project (the top bar handles the rest). */
-export type ProjectAction = Exclude<MenuAction, { kind: 'queue' }>;
+export type ProjectAction = Extract<MenuAction, { kind: 'new' | 'open' | 'import' | 'recent' | 'close' }>;
 
 /** `busy`: the open project can't be left right now (tapping, auto-timing). */
 defineProps<{ busy: boolean }>();
@@ -91,6 +95,10 @@ const folderName = (folder: string) => folder.split(/[\\/]/).pop()!.replace(/\.l
           <DropdownMenuShortcut v-if="MOD !== '⌘'">{{ MOD }}W</DropdownMenuShortcut>
         </DropdownMenuItem>
       </template>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem @select="emit('pick', { kind: 'report' })"><Bug />Report a problem…</DropdownMenuItem>
+      <DropdownMenuItem @select="emit('pick', { kind: 'logs' })"><ScrollText />Open log folder</DropdownMenuItem>
+      <DropdownMenuItem @select="emit('pick', { kind: 'about' })"><Info />About {{ PRODUCT_NAME }}</DropdownMenuItem>
     </DropdownMenuContent>
   </DropdownMenu>
 </template>
