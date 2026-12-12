@@ -80,6 +80,21 @@ export async function stubDialogs(
 }
 
 /** Where each stubbed dialog would have opened, in order (`defaultPath`). */
+/** Records what main hands the system to open (links, folders) instead of opening it; see `opened`. */
+export async function stubShell(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ shell }) => {
+    const g = globalThis as { opened?: string[] };
+    const record = async (target: string) => void (g.opened ??= []).push(target);
+
+    shell.openExternal = record as typeof shell.openExternal;
+    shell.openPath = (async (target: string) => (await record(target), '')) as typeof shell.openPath;
+  });
+}
+
+export function opened(app: ElectronApplication): Promise<string[]> {
+  return app.evaluate(() => (globalThis as { opened?: string[] }).opened ?? []);
+}
+
 export function dialogDefaults(app: ElectronApplication): Promise<(string | undefined)[]> {
   return app.evaluate(() => (globalThis as { dialogDefaults?: (string | undefined)[] }).dialogDefaults ?? []);
 }

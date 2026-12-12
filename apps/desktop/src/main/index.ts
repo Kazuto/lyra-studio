@@ -4,6 +4,7 @@ import { PRODUCT_NAME } from '@lyra/core';
 import { setMacMenu } from './help';
 import { registerIpc } from './ipc';
 import { initLog } from './log';
+import { checkForUpdates } from './update-check';
 import { handleProtocols, registerSchemes } from './protocols';
 import { createEditorWindow, editorWindowCount, initWindowLifecycle, isTrustedOrigin } from './windows';
 
@@ -27,6 +28,7 @@ void app.whenReady().then(() => {
   setMacMenu();
   console.log(`[main] ${PRODUCT_NAME} ready`);
   createEditorWindow();
+  void checkForUpdates();
   app.on('activate', () => {
     if (editorWindowCount() === 0) createEditorWindow();
   });

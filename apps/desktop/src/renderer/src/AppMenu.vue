@@ -6,6 +6,7 @@ import type { RecentProject } from '../../shared/ipc-contract';
 import { Button } from './components/ui/button';
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -16,6 +17,7 @@ import {
 import { PRODUCT_NAME } from '@lyra/core';
 import { MOD } from './platform';
 import { useProjectStore } from './stores/project';
+import { useUiStore } from './stores/ui';
 
 export type MenuAction =
   | { kind: 'new' }
@@ -34,12 +36,25 @@ export type ProjectAction = Extract<MenuAction, { kind: 'new' | 'open' | 'import
 defineProps<{ busy: boolean }>();
 const emit = defineEmits<{ pick: [action: MenuAction] }>();
 const project = useProjectStore();
+const ui = useUiStore();
 const recent = ref<RecentProject[]>([]);
 const RECENT_SHOWN = 5;
+const checkForUpdates = ref(true);
+
+function loadCheckForUpdates(): void {
+  window.lyra.settings.get().then(
+    (s) => (checkForUpdates.value = s.checkForUpdates),
+    () => {},
+  );
+}
+
+loadCheckForUpdates();
 
 /** The recent projects arrive a moment after the menu opens; its keys work right away. */
 async function onOpen(open: boolean): Promise<void> {
   if (!open) return;
+
+  loadCheckForUpdates();
 
   try {
     const list = await window.lyra.project.recent();
@@ -48,6 +63,12 @@ async function onOpen(open: boolean): Promise<void> {
   } catch {
     recent.value = [];
   }
+}
+
+function setCheckForUpdates(on: boolean): Promise<void> {
+  checkForUpdates.value = on;
+
+  return ui.run(() => window.lyra.update.setEnabled(on));
 }
 
 const folderName = (folder: string) => folder.split(/[\\/]/).pop()!.replace(/\.lyra$/, '');
@@ -98,6 +119,9 @@ const folderName = (folder: string) => folder.split(/[\\/]/).pop()!.replace(/\.l
       <DropdownMenuSeparator />
       <DropdownMenuItem @select="emit('pick', { kind: 'report' })"><Bug />Report a problem…</DropdownMenuItem>
       <DropdownMenuItem @select="emit('pick', { kind: 'logs' })"><ScrollText />Open log folder</DropdownMenuItem>
+      <DropdownMenuCheckboxItem :model-value="checkForUpdates" @update:model-value="setCheckForUpdates">
+        Check for updates on start
+      </DropdownMenuCheckboxItem>
       <DropdownMenuItem @select="emit('pick', { kind: 'about' })"><Info />About {{ PRODUCT_NAME }}</DropdownMenuItem>
     </DropdownMenuContent>
   </DropdownMenu>

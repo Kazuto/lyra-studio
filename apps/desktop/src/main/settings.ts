@@ -1,10 +1,11 @@
 // Per-machine preferences (not per project): tap calibration, the time-stretch engine, where automatic timing
-// runs, the video settings used last, the playback volume.
+// runs, the video settings used last, the playback volume and the update check.
 import { app } from 'electron';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseVideoSettings } from '../shared/export-job';
 import { DEFAULT_SETTINGS, type AppSettings } from '../shared/ipc-contract';
+import { parseUpdateCheck, parseVersion } from '../shared/update';
 
 let cached: AppSettings | null = null;
 /** Writes one after another, so quick updates don't race on the temp file. */
@@ -49,6 +50,8 @@ export function sanitize(input: unknown, base: AppSettings): AppSettings {
   const mlProvider = o['mlProvider'];
   const volume = o['volume'];
   const muted = o['muted'];
+  const checkForUpdates = o['checkForUpdates'];
+  const dismissedUpdate = o['dismissedUpdate'];
 
   return {
     calibrationMs:
@@ -63,5 +66,11 @@ export function sanitize(input: unknown, base: AppSettings): AppSettings {
         ? Math.round(volume * 100) / 100
         : base.volume,
     muted: typeof muted === 'boolean' ? muted : base.muted,
+    checkForUpdates: typeof checkForUpdates === 'boolean' ? checkForUpdates : base.checkForUpdates,
+    updateCheck: parseUpdateCheck(o['updateCheck']) ?? base.updateCheck,
+    dismissedUpdate:
+      typeof dismissedUpdate === 'string' && dismissedUpdate.length <= 64 && parseVersion(dismissedUpdate)
+        ? dismissedUpdate
+        : base.dismissedUpdate,
   };
 }

@@ -3,21 +3,14 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { launch, tempDir } from './app';
+import { launch, opened, stubShell, tempDir } from './app';
 
 test('errors reach the log; a problem report shows it without the home folder and opens a filled-in issue', async () => {
   const userData = await tempDir();
   const { app, page } = await launch({ LYRA_USER_DATA: userData });
   const version = await app.evaluate(({ app }) => app.getVersion());
-  const opened = () => app.evaluate(() => (globalThis as { opened?: string[] }).opened ?? []);
 
-  await app.evaluate(({ shell }) => {
-    const g = globalThis as { opened?: string[] };
-    const record = async (target: string) => void (g.opened ??= []).push(target);
-
-    shell.openExternal = record as typeof shell.openExternal;
-    shell.openPath = (async (target: string) => (await record(target), '')) as typeof shell.openPath;
-  });
+  await stubShell(app);
 
   // Main's console, with the home folder in it, and the renderer's uncaught errors, rate-limited.
   await app.evaluate(({ app }) => console.warn(`[test] saved ${app.getPath('home')}/Songs/a.lyra`));
@@ -56,9 +49,9 @@ test('errors reach the log; a problem report shows it without the home folder an
 
   await dialog.getByRole('button', { name: 'Open GitHub' }).click();
   await expect(dialog).toBeHidden();
-  await expect.poll(opened).toHaveLength(1);
+  await expect.poll(() => opened(app)).toHaveLength(1);
 
-  const issue = new URL((await opened())[0]!);
+  const issue = new URL((await opened(app))[0]!);
 
   expect(issue.origin + issue.pathname).toBe('https://github.com/Kazuto/lyra-studio/issues/new');
   expect(issue.searchParams.get('template')).toBe('bug.yml');
@@ -67,7 +60,7 @@ test('errors reach the log; a problem report shows it without the home folder an
 
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('menuitem', { name: 'Open log folder' }).click();
-  await expect.poll(async () => (await opened())[1]).toBe(join(userData, 'logs'));
+  await expect.poll(async () => (await opened(app))[1]).toBe(join(userData, 'logs'));
 
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('menuitem', { name: 'About Lyra Studio' }).click();
