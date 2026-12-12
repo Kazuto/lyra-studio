@@ -47,6 +47,8 @@ jobs:
       - run: node scripts/third-party-notices.mjs
       - name: Package
         working-directory: apps/desktop
+        # PowerShell, the Windows default, splits -c.extraMetadata.version=… at the first dot.
+        shell: bash
         run: pnpm exec electron-builder --publish never -c.extraMetadata.version=${{ steps.version.outputs.version }}
       - name: Smoke test
         working-directory: apps/desktop
