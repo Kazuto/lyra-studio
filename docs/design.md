@@ -106,6 +106,7 @@ Frames go from the export window to ffmpeg without passing through main. Electro
 
 ```
 apps/desktop/      electron-vite app: main/, preload/, renderer/ (Vue 3 + Pinia)
+apps/site/         the landing page on GitHub Pages: static HTML, Tailwind and a little TypeScript (no Vue)
 packages/core/     model, commands + undo, paging, syllabification, timing ops (no Vue, no DOM)
 packages/render/   layout and Canvas/WebGL drawing of the lyrics overlay (no Vue)
 packages/ml/       CTC alignment, tokenizer, model registry (the worker entry is apps/desktop/src/ml-worker)
@@ -114,7 +115,7 @@ packaging/aur/     the lyra-studio-bin PKGBUILD
 fixtures/          short freely licensed songs, golden frames
 ```
 
-Dependency rule: `render` depends on `core`; `desktop` depends on everything; `ml` depends on no workspace package (core turns the project into plain alignment units of the same shape). Only `apps/desktop` imports Vue.
+Dependency rule: `render` depends on `core`; `desktop` depends on everything; `ml` depends on no workspace package (core turns the project into plain alignment units of the same shape); `site` depends on none. Only `apps/desktop` imports Vue.
 
 Package scope is `@lyra/*`. Workspace packages export their TypeScript source (`"exports": {".": "./src/index.ts"}`) and appear in `apps/desktop`'s devDependencies, so electron-vite bundles them; they are never loaded as `.ts` at runtime.
 
