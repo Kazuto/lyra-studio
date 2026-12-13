@@ -3,6 +3,7 @@
 Lyra Studio is a karaoke video editor for Windows, macOS and Linux. Load a song,
 paste its lyrics, time every syllable by tapping along or from an automatic draft,
 and export a karaoke video with the classic color wipe.
+[See it in action on its website.](https://kazuto.github.io/lyra-studio/)
 
 ![A line being sung: the color wipes across it syllable by syllable](docs/images/wipe.gif)
 
@@ -154,6 +155,7 @@ pnpm dev                        # the app with hot reload
 | Path                    | What it is                                                           |
 | ----------------------- | -------------------------------------------------------------------- |
 | `apps/desktop`          | The Electron app (Vue 3 and Pinia)                                   |
+| `apps/site`             | The website, on GitHub Pages                                         |
 | `packages/core`         | Project model, undo, timing, tapping, paging, syllables; no UI       |
 | `packages/render`       | Layout and drawing of the video frames, shared by preview and export |
 | `packages/ml`           | Alignment of the lyrics to the vocals with a speech model            |
@@ -188,10 +190,18 @@ confirms the committed file matches that build byte for byte.
 `LYRA_APP_EXECUTABLE=<the unpacked app's executable> pnpm --filter @lyra/desktop test:e2e smoke`
 runs the smoke test against it.
 
-The pictures in this README and the guide come from `pnpm --filter @lyra/desktop screenshots`
-(after `pnpm build`), which makes a demo project from a CC BY song (see [License](#license)).
+The pictures in this README and the guide, and the website's demo video, come from
+`pnpm --filter @lyra/desktop screenshots` (after `pnpm build`), which makes a demo project
+from a CC BY song (see [License](#license)).
 It opens windows; on Linux, `xvfb-run -a -s "-screen 0 1920x1080x24"` in front of it keeps
 them off your screen.
+
+### Website
+
+`apps/site` is one static page: `pnpm --filter @lyra/site dev` serves it, `build` writes it to
+`apps/site/dist/`. Its download button picks the visitor's system and asks GitHub's API for the
+latest release's files. The Pages workflow publishes it whenever `main` changes the site, its
+pictures or the icon.
 
 ### Branches and releases
 
@@ -212,7 +222,7 @@ Playfair Display and, for the editor, Geist (SIL Open Font License). Each instal
 has the full list of third-party software and its licenses in
 `resources/THIRD_PARTY_NOTICES.txt` (inside the app bundle on macOS).
 
-The screenshots and the animation show an excerpt (0:18 to 0:51) of
+The screenshots, the animation and the website's video show an excerpt (0:18 to 0:51) of
 [Feel (Stripped)](https://www.jamendo.com/track/1481500/feel-stripped) by Cortez,
 licensed CC BY, with its lyrics and word timing from the
 [JamendoLyrics](https://huggingface.co/datasets/jamendolyrics/jamendolyrics) dataset;
