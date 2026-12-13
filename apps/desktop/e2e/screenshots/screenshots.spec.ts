@@ -1,4 +1,4 @@
-// The pictures in the README and the guide (docs/images/) and the landing page's video (apps/site/public/), from a
+// The pictures in the README, the guide and the website, and the website's demo video (docs/images/), from a
 // demo project: "Yeah oh" and the first verse of Cortez – Feel (Stripped), CC BY, from JamendoLyrics, timed by
 // its hand-annotated word onsets. Not part of the e2e suite: `pnpm --filter @lyra/desktop screenshots` after
 // `pnpm build` (on xvfb, see the README).
@@ -12,7 +12,6 @@ import { ffmpegBin, launch, newProject, retimeAndReopen, stubDialogs, tempDir } 
 
 const ROOT = join(__dirname, '../../../..');
 const IMAGES = join(ROOT, 'docs/images');
-const SITE_MEDIA = join(ROOT, 'apps/site/public');
 // Shared with packages/ml/bench, which downloads the same files.
 const CACHE = join(ROOT, '.cache/bench/cortez-feel');
 const DATASET =
@@ -214,8 +213,8 @@ test('screenshots', async () => {
     join(IMAGES, 'wipe.gif'),
   ]);
 
-  // The whole excerpt with its sound, small enough to start playing at once, and a poster mid-wipe.
-  await mkdir(SITE_MEDIA, { recursive: true });
+  // The website's demo: the whole excerpt with its sound, small enough to start playing at once, and a poster
+  // mid-wipe.
   execFileSync(ffmpegBin('ffmpeg'), [
     '-nostdin',
     '-hide_banner',
@@ -238,7 +237,7 @@ test('screenshots', async () => {
     '128k',
     '-movflags',
     '+faststart',
-    join(SITE_MEDIA, 'demo.mp4'),
+    join(IMAGES, 'demo.mp4'),
   ]);
   execFileSync(ffmpegBin('ffmpeg'), [
     '-nostdin',
@@ -254,6 +253,6 @@ test('screenshots', async () => {
     '1',
     '-q:v',
     '3',
-    join(SITE_MEDIA, 'demo.jpg'),
+    join(IMAGES, 'demo.jpg'),
   ]);
 });
