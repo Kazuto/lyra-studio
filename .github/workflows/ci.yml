@@ -29,6 +29,8 @@ jobs:
       - run: pnpm test
       - if: runner.os == 'Linux'
         run: pnpm build
+      - if: runner.os == 'Linux'
+        run: pnpm --filter @lyra/site build
 
   e2e:
     needs: check
