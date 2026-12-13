@@ -3,7 +3,7 @@
 Lyra Studio is a karaoke video editor for Windows, macOS and Linux. Load a song,
 paste its lyrics, time every syllable by tapping along or from an automatic draft,
 and export a karaoke video with the classic color wipe.
-[See it in action on its website.](https://kazuto.github.io/lyra-studio/)
+[See it in action on its website.](https://lyra-studio.kazuto.de/)
 
 ![A line being sung: the color wipes across it syllable by syllable](docs/images/wipe.gif)
 
@@ -200,8 +200,8 @@ them off your screen.
 
 `apps/site` is one static page: `pnpm --filter @lyra/site dev` serves it, `build` writes it to
 `apps/site/dist/`. Its download button picks the visitor's system and asks GitHub's API for the
-latest release's files. The Pages workflow publishes it whenever `main` changes the site, its
-pictures or the icon.
+latest release's files. The Pages workflow publishes it at https://lyra-studio.kazuto.de whenever
+`main` changes the site, its pictures or the icon.
 
 ### Branches and releases
 
