@@ -1,6 +1,7 @@
-// The pictures in the README and the guide (docs/images/), from a demo project: "Yeah oh" and the first verse
-// of Cortez – Feel (Stripped), CC BY, from JamendoLyrics, timed by its hand-annotated word onsets. Not part
-// of the e2e suite: `pnpm --filter @lyra/desktop screenshots` after `pnpm build` (on xvfb, see the README).
+// The pictures in the README and the guide (docs/images/) and the landing page's video (apps/site/public/), from a
+// demo project: "Yeah oh" and the first verse of Cortez – Feel (Stripped), CC BY, from JamendoLyrics, timed by
+// its hand-annotated word onsets. Not part of the e2e suite: `pnpm --filter @lyra/desktop screenshots` after
+// `pnpm build` (on xvfb, see the README).
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -11,6 +12,7 @@ import { ffmpegBin, launch, newProject, retimeAndReopen, stubDialogs, tempDir } 
 
 const ROOT = join(__dirname, '../../../..');
 const IMAGES = join(ROOT, 'docs/images');
+const SITE_MEDIA = join(ROOT, 'apps/site/public');
 // Shared with packages/ml/bench, which downloads the same files.
 const CACHE = join(ROOT, '.cache/bench/cortez-feel');
 const DATASET =
@@ -177,13 +179,13 @@ test('screenshots', async () => {
   await page.keyboard.press('2');
   await shot(page, 'style');
 
-  // The Render tab after a 720p export, and the wipe as a GIF from that video.
+  // The Render tab after a 1080p export; from that video the wipe as a GIF and the landing page's demo.
   const video = join(dir, 'Feel.mp4');
 
   await page.getByRole('button', { name: 'Export MP4' }).click();
   await page
     .getByRole('radiogroup', { name: 'Resolution' })
-    .getByRole('radio', { name: '720p', exact: true })
+    .getByRole('radio', { name: '1080p', exact: true })
     .check();
   await stubDialogs(app, { save: video });
   await page.getByRole('button', { name: 'Export…' }).click();
@@ -210,5 +212,48 @@ test('screenshots', async () => {
     '-loop',
     '0',
     join(IMAGES, 'wipe.gif'),
+  ]);
+
+  // The whole excerpt with its sound, small enough to start playing at once, and a poster mid-wipe.
+  await mkdir(SITE_MEDIA, { recursive: true });
+  execFileSync(ffmpegBin('ffmpeg'), [
+    '-nostdin',
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-i',
+    video,
+    '-c:v',
+    'libx264',
+    '-preset',
+    'slow',
+    '-crf',
+    '26',
+    '-pix_fmt',
+    'yuv420p',
+    '-c:a',
+    'aac',
+    '-b:a',
+    '128k',
+    '-movflags',
+    '+faststart',
+    join(SITE_MEDIA, 'demo.mp4'),
+  ]);
+  execFileSync(ffmpegBin('ffmpeg'), [
+    '-nostdin',
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-ss',
+    '9.4',
+    '-i',
+    video,
+    '-frames:v',
+    '1',
+    '-q:v',
+    '3',
+    join(SITE_MEDIA, 'demo.jpg'),
   ]);
 });
