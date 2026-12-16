@@ -1,10 +1,10 @@
 // Per-machine preferences (not per project): tap calibration, the time-stretch engine, where automatic timing
-// runs, the video settings used last, the playback volume and the update check.
+// runs, the video settings used last, the playback volume, the update check and the fine-tune loop.
 import { app } from 'electron';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseVideoSettings } from '../shared/export-job';
-import { DEFAULT_SETTINGS, type AppSettings } from '../shared/ipc-contract';
+import { DEFAULT_SETTINGS, type AppSettings, type FineTuneSettings } from '../shared/ipc-contract';
 import { parseUpdateCheck, parseVersion } from '../shared/update';
 
 let cached: AppSettings | null = null;
@@ -72,5 +72,24 @@ export function sanitize(input: unknown, base: AppSettings): AppSettings {
       typeof dismissedUpdate === 'string' && dismissedUpdate.length <= 64 && parseVersion(dismissedUpdate)
         ? dismissedUpdate
         : base.dismissedUpdate,
+    fineTune: sanitizeFineTune(o['fineTune'], base.fineTune),
+  };
+}
+
+const MAX_ROLL_MS = 5000;
+
+/** Each field of the fine-tune settings on its own, so one bad value doesn't lose the others. */
+function sanitizeFineTune(input: unknown, base: FineTuneSettings): FineTuneSettings {
+  const o = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>;
+  const roll = (v: unknown, fallback: number) =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_ROLL_MS ? Math.round(v) : fallback;
+  const rate = o['rate'];
+  const listen = o['listen'];
+
+  return {
+    preRollMs: roll(o['preRollMs'], base.preRollMs),
+    postRollMs: roll(o['postRollMs'], base.postRollMs),
+    rate: typeof rate === 'number' && Number.isFinite(rate) && rate >= 0.1 && rate <= 1 ? rate : base.rate,
+    listen: listen === 'vocals' || listen === 'original' ? listen : base.listen,
   };
 }

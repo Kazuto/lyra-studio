@@ -64,6 +64,7 @@ const SHORTCUTS = [
   ['Enter', 'Tap timing from the selection'],
   ['→ ↓', 'While tapping: next syllable / end it'],
   ['Del', 'Clear the selection’s timing'],
+  ['F', 'Fine-tune the selected syllable'],
   ['⇧ click', 'Select a range'],
   ['2× click', 'Select the word (3×: the line)'],
   ['Ctrl wheel', 'Zoom the timeline'],

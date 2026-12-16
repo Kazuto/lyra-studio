@@ -134,6 +134,18 @@ export interface AppSettings {
   updateCheck: { at: number; latest: UpdateNotice | null } | null;
   /** The version whose notice the user dismissed. */
   dismissedUpdate: string | null;
+  /** How the syllable fine-tune view plays its loop. */
+  fineTune: FineTuneSettings;
+}
+
+export interface FineTuneSettings {
+  /** How much of the song the loop plays before and after the syllable (ms). */
+  preRollMs: number;
+  postRollMs: number;
+  /** Playback speed while fine-tuning; the editor's own speed comes back afterwards. */
+  rate: number;
+  /** Listen to the vocal stem, where the project has one, or to the song. */
+  listen: 'vocals' | 'original';
 }
 
 /** A release newer than this copy of the app. */
@@ -153,6 +165,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   checkForUpdates: true,
   updateCheck: null,
   dismissedUpdate: null,
+  fineTune: { preRollMs: 150, postRollMs: 150, rate: 0.5, listen: 'vocals' },
 };
 
 /** An alignment model of the registry, and whether it is downloaded. */

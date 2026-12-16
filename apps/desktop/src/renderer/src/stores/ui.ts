@@ -13,6 +13,8 @@ export function errorText(e: unknown): string {
 export const useUiStore = defineStore('ui', () => {
   const error = ref<string | null>(null);
   const tab = ref<WorkspaceTab>('edit');
+  /** The syllable the fine-tune dialog is open on. */
+  const fineTuneId = ref<string | null>(null);
 
   /** Runs a user action, showing any failure in the error banner instead of losing it. */
   async function run(action: () => unknown): Promise<void> {
@@ -26,5 +28,5 @@ export const useUiStore = defineStore('ui', () => {
     }
   }
 
-  return { error, tab, run };
+  return { error, tab, fineTuneId, run };
 });

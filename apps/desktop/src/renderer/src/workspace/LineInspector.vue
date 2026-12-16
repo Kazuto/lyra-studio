@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The Edit tab's right panel: the selected lines, and what to do with them.
 import { computed, ref } from 'vue';
-import { CircleAlert, Eraser, Pointer, RotateCcw, Sparkles, Square } from '@lucide/vue';
+import { CircleAlert, Crosshair, Eraser, Pointer, RotateCcw, Sparkles, Square } from '@lucide/vue';
 import {
   findSyllable,
   History,
@@ -22,12 +22,15 @@ import { useAutoTimingStore } from '../stores/autoTiming';
 import { useProjectStore } from '../stores/project';
 import { useTappingStore } from '../stores/tapping';
 import { useTransportStore } from '../stores/transport';
+import { useUiStore } from '../stores/ui';
 import AutoTimeDialog from './AutoTimeDialog.vue';
+import { fineTuneTarget } from './fine-tune';
 
 const project = useProjectStore();
 const tapping = useTappingStore();
 const transport = useTransportStore();
 const auto = useAutoTimingStore();
+const ui = useUiStore();
 const autoTimeDialog = ref<InstanceType<typeof AutoTimeDialog> | null>(null);
 
 /** A read-only time, drawn like the fields around it. */
@@ -65,6 +68,8 @@ const selection = computed(() => {
 });
 
 const doc = computed(() => project.doc!);
+/** The syllable “Fine-tune timing” opens on. */
+const fineTuneId = computed(() => fineTuneTarget(tapping.selectedRange));
 
 /** The lines the selection touches, in order. */
 const selectedLines = computed(() =>
@@ -250,6 +255,15 @@ function nextFlagged(): void {
       </Button>
       <Button v-else variant="ghost" :class="ACTION" @click="tapping.stop()">
         <Square /><span class="flex-1 text-left">Stop tapping</span><Kbd>Esc</Kbd>
+      </Button>
+      <Button
+        variant="ghost"
+        :class="ACTION"
+        :disabled="tapping.active || !fineTuneId || !transport.player"
+        :title="tapping.selectedIds.size > 0 && !fineTuneId ? 'Time the syllable first' : undefined"
+        @click="ui.fineTuneId = fineTuneId"
+      >
+        <Crosshair /><span class="flex-1 text-left">Fine-tune timing…</span><Kbd>F</Kbd>
       </Button>
       <Button variant="ghost" :class="ACTION" :disabled="tapping.active" @click="autoTimeDialog?.open()">
         <Sparkles /><span class="flex-1 text-left">Auto-time lines…</span>

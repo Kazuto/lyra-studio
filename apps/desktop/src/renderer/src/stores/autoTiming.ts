@@ -11,6 +11,7 @@ import {
 } from '@lyra/core';
 import { reviewFlags } from '@lyra/ml';
 import type { AlignProgress, DownloadProgress, ModelState } from '../../../shared/ipc-contract';
+import type { AudioSource } from './audio';
 import { useProjectStore } from './project';
 
 /** A low-confidence syllable, shown only while its times are still the aligned ones. */
@@ -21,7 +22,7 @@ export interface Flag {
 }
 
 export type AutoTimingTarget = ReadonlySet<string> | 'untimed';
-export type AudioSource = 'vocals' | 'original';
+export type { AudioSource };
 
 export interface AutoTimingSummary {
   timed: number;
