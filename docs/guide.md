@@ -86,7 +86,8 @@ Syllables it is unsure of are **flagged for review**: an amber mark in the lyric
 flagged** in the panel on the right jumps to the next one.
 
 In the editor you can time selected lines again at any point: select them and click **Auto-time
-lines…**. Only the selected lines change.
+lines…**, or right-click them and choose **Auto-time line**, which starts right away with the vocal stem
+and the model you used last. Only the selected lines change.
 
 ## Tap timing
 
@@ -116,6 +117,19 @@ The **timeline** shows the waveform and every timed syllable. Ctrl+wheel zooms i
 - **Click** selects a syllable, **double-click** its word, **triple-click** its line, and **Shift+click**
   a range. **Delete** clears the timing of what is selected.
 - **Space** plays and pauses from the playhead.
+- **Right-click** a syllable, in the lyrics list or on the timeline, for a menu of what you can do with
+  it, or with the selection it is part of.
+
+To get a syllable exactly right, select it and press **F** (or click **Fine-tune timing…**). The
+**Syllable timing** window zooms in on it and plays it over and over, slowed down, with a little before
+and after. It plays the vocal stem if you added one, so you hear the voice alone.
+
+- Drag the **Start** and **End** handles, or use **←/→** for the start and **Shift+←/→** for the end
+  (10 ms a press). The ± buttons move 10 ms, or 1 ms with Shift. You can also type a time.
+- A syllable touching its neighbour moves it along; hold **Alt** to move only this one.
+- **↑/↓** go to the previous or next syllable. **Apply** keeps the changes as one undo step; **Cancel**
+  takes them all back.
+- Pre-roll, post-roll, loop speed and what you listen to are remembered.
 
 With several singers, each has a **lane**: drag syllables into another singer's lane to give them to that
 singer, for example a word sung by both. **Backing vocals** have their own lane and are timed on their
