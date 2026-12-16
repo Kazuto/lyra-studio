@@ -73,6 +73,28 @@ describe('History', () => {
     expect(h.doc.meta.title).toBe('A');
   });
 
+  test('discarding an open gesture reverts it and leaves nothing to redo', () => {
+    const p = timed(makeProject());
+    const h = new History(p);
+    const id = ids(p)[0]!;
+
+    h.execute(setMeta({ title: 'Kept' }));
+    const before = h.doc;
+
+    h.execute(moveSyllableEdge({ id, edge: 'end', to: 1400 }), { gestureId: 'tune' });
+    h.execute(moveSyllableEdge({ id, edge: 'end', to: 1300 }), { gestureId: 'tune' });
+    expect(h.discardGesture('other')).toBe(false);
+    expect(h.discardGesture('tune')).toBe(true);
+    expect(h.doc).toEqual(before);
+    expect(h.canRedo()).toBe(false);
+    expect(h.undoLabel()).toBe('Edit song info');
+
+    // A closed gesture is an undo step like any other.
+    h.execute(moveSyllableEdge({ id, edge: 'end', to: 1400 }), { gestureId: 'tune' });
+    h.endGesture('tune');
+    expect(h.discardGesture('tune')).toBe(false);
+  });
+
   test('history limit drops the oldest entries', () => {
     const h = new History(makeProject(), { limit: 3 });
 
