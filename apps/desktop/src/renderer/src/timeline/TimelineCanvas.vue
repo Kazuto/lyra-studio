@@ -17,12 +17,14 @@ import {
 } from '@lyra/core';
 import { lineColors, singerColors } from '@lyra/render';
 import { Button } from '../components/ui/button';
+import { ContextMenu, ContextMenuTrigger } from '../components/ui/context-menu';
 import { formatDuration } from '../format';
 import { useAudioStore } from '../stores/audio';
 import { useAutoTimingStore } from '../stores/autoTiming';
 import { useProjectStore } from '../stores/project';
 import { useTappingStore } from '../stores/tapping';
 import { useTransportStore } from '../stores/transport';
+import SyllableMenu from '../workspace/SyllableMenu.vue';
 import { BACKING_HEIGHT, laneAt, laneLayout, leadLaneAt, RULER, SCREEN_HEIGHT, splitLanes, WAVE_HEIGHT } from './lanes';
 import { PeakPyramid } from './peaks';
 import { hitSpan, screenSpans, type ScreenSpan, type SpanHit } from './screen';
@@ -49,6 +51,8 @@ const canvas = ref<HTMLCanvasElement | null>(null);
 const view = shallowRef<TimelineView>({ startMs: -500, msPerPx: 10 });
 const peaks = shallowRef<PeakPyramid | null>(null);
 const cursor = ref('default');
+/** The syllable the context menu was opened on. */
+const menuTarget = ref<string | null>(null);
 let width = 0;
 /** `width`, for the header; the drawing code reads the plain variable. */
 const widthPx = ref(0);
@@ -770,6 +774,37 @@ function onDoubleClick(e: MouseEvent): void {
   project.endGesture(gestureId);
 }
 
+/**
+ * Right-clicking a syllable selects it, unless it is part of the selection; right-clicking a bar on the
+ * Screen lane selects its first line. Then the menu opens for the selection. On empty lanes, while
+ * tapping or dragging, there is no menu.
+ */
+function onContextMenu(e: MouseEvent): void {
+  const { x, y } = pointerAt(e);
+  const target = tapping.active || drag || spanDrag ? null : hitAt(x, y);
+  let id: string | null = null;
+
+  if (target && 'syllable' in target) {
+    id = target.syllable.id;
+
+    if (!tapping.selectedIds.has(id)) tapping.select(id);
+  } else if (target) {
+    const first = project.doc!.lines.find((l) => l.id === target.span.span.lineIds[0]);
+
+    id = first?.words[0]?.syllables[0]?.id ?? null;
+
+    if (id && !tapping.selectedIds.has(id)) tapping.selectAround(id, 'line');
+  }
+
+  if (!id) {
+    e.preventDefault();
+
+    return;
+  }
+
+  menuTarget.value = id;
+}
+
 function onWheel(e: WheelEvent): void {
   e.preventDefault();
   const v = view.value;
@@ -848,19 +883,25 @@ onBeforeUnmount(() => {
         >
       </div>
       <!-- Nothing overlaps the canvas, so its pixels and pointer offsets share one origin. -->
-      <canvas
-        ref="canvas"
-        class="block w-full touch-none"
-        data-testid="timeline"
-        :style="{ height: `${lanes.height}px`, cursor }"
-        @pointerdown="onPointerDown"
-        @pointermove="onPointerMove"
-        @pointerup="onPointerUp"
-        @pointercancel="onPointerUp"
-        @click="onClick"
-        @dblclick="onDoubleClick"
-        @wheel="onWheel"
-      ></canvas>
+      <ContextMenu>
+        <ContextMenuTrigger as-child>
+          <canvas
+            ref="canvas"
+            class="block w-full touch-none"
+            data-testid="timeline"
+            :style="{ height: `${lanes.height}px`, cursor }"
+            @pointerdown="onPointerDown"
+            @pointermove="onPointerMove"
+            @pointerup="onPointerUp"
+            @pointercancel="onPointerUp"
+            @click="onClick"
+            @dblclick="onDoubleClick"
+            @wheel="onWheel"
+            @contextmenu="onContextMenu"
+          ></canvas>
+        </ContextMenuTrigger>
+        <SyllableMenu :target-id="menuTarget" />
+      </ContextMenu>
     </div>
   </section>
 </template>

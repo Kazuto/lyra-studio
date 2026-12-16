@@ -11,6 +11,7 @@ import TimelineCanvas from '../timeline/TimelineCanvas.vue';
 import ExportPanel from './ExportPanel.vue';
 import { fineTuneTarget } from './fine-tune';
 import QueuePanel from './QueuePanel.vue';
+import AutoTimeDialog from './AutoTimeDialog.vue';
 import LineInspector from './LineInspector.vue';
 import LyricsPanel from './LyricsPanel.vue';
 import SyllableTimingDialog from './SyllableTimingDialog.vue';
@@ -89,5 +90,6 @@ onBeforeUnmount(() => {
     <QueuePanel v-else />
     <TimelineCanvas class="col-span-2" />
     <SyllableTimingDialog />
+    <AutoTimeDialog />
   </section>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Sparkles } from '@lucide/vue';
 import { linesOfSelection } from '@lyra/core';
 import { Button } from '../components/ui/button';
@@ -41,6 +41,9 @@ const description = computed(() => {
 });
 
 function open(): void {
+  // The dialog shows the job's progress from now on, not the inspector.
+  ui.autoTimeInline = false;
+
   if (!auto.running) {
     auto.summary = null;
     auto.error = null;
@@ -51,7 +54,7 @@ function open(): void {
   shown.value = true;
 }
 
-defineExpose({ open });
+watch(() => ui.autoTimeRequests, open);
 </script>
 
 <template>

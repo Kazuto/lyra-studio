@@ -15,6 +15,10 @@ export const useUiStore = defineStore('ui', () => {
   const tab = ref<WorkspaceTab>('edit');
   /** The syllable the fine-tune dialog is open on. */
   const fineTuneId = ref<string | null>(null);
+  /** Counts requests to open the Automatic timing dialog, which watches it. */
+  const autoTimeRequests = ref(0);
+  /** Automatic timing was started from a context menu: its progress and result show in the inspector. */
+  const autoTimeInline = ref(false);
 
   /** Runs a user action, showing any failure in the error banner instead of losing it. */
   async function run(action: () => unknown): Promise<void> {
@@ -28,5 +32,13 @@ export const useUiStore = defineStore('ui', () => {
     }
   }
 
-  return { error, tab, fineTuneId, run };
+  return {
+    error,
+    tab,
+    fineTuneId,
+    autoTimeRequests,
+    autoTimeInline,
+    run,
+    openAutoTime: () => autoTimeRequests.value++,
+  };
 });

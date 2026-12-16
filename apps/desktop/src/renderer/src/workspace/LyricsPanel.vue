@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { Check, CircleAlert, CircleDashed, CircleDot } from '@lucide/vue';
 import { placeLines, type Line, type Syllable } from '@lyra/core';
 import { singerColors } from '@lyra/render';
 import { Badge } from '../components/ui/badge';
+import { ContextMenu, ContextMenuTrigger } from '../components/ui/context-menu';
 import { Kbd } from '../components/ui/kbd';
 import { Progress } from '../components/ui/progress';
 import { formatTenths } from '../format';
@@ -12,12 +13,15 @@ import { useAutoTimingStore } from '../stores/autoTiming';
 import { useProjectStore } from '../stores/project';
 import { useTappingStore } from '../stores/tapping';
 import { useTransportStore } from '../stores/transport';
+import SyllableMenu from './SyllableMenu.vue';
 
 const project = useProjectStore();
 const tapping = useTappingStore();
 const transport = useTransportStore();
 const auto = useAutoTimingStore();
 const lines = computed(() => project.doc?.lines ?? []);
+/** The syllable the context menu was opened on. */
+const menuTarget = ref<string | null>(null);
 
 const counts = computed(() => {
   let total = 0;
@@ -140,6 +144,24 @@ function onClick(e: MouseEvent, id: string, start: number | null): void {
   if (!e.shiftKey && start !== null && !transport.playing) transport.seek(start);
 }
 
+/**
+ * Right-clicking a syllable selects it, unless it is part of the selection, and opens the menu for the
+ * selection. Elsewhere in the list, or while tapping, there is no menu.
+ */
+function onContextMenu(e: MouseEvent): void {
+  const id = (e.target as HTMLElement).closest<HTMLElement>('[data-syllable-id]')?.dataset['syllableId'];
+
+  if (!id || tapping.active) {
+    e.preventDefault();
+
+    return;
+  }
+
+  if (!tapping.selectedIds.has(id)) tapping.select(id);
+
+  menuTarget.value = id;
+}
+
 // Keep the syllable being tapped in view.
 watch(
   () => tapping.currentId,
@@ -173,61 +195,70 @@ watch(
       </div>
     </header>
 
-    <div class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto px-2 pb-2" aria-label="Lyrics">
-      <template v-for="line in lines" :key="line.id">
+    <ContextMenu>
+      <ContextMenuTrigger as-child>
         <div
-          v-if="pageStarts.has(line.id)"
-          class="page-break text-subtle mt-1.5 mr-1.5 mb-0.5 ml-16 flex items-center gap-2 text-[10px] tracking-[0.08em] uppercase after:h-px after:flex-1 after:bg-(--border) after:content-['']"
-          data-testid="page-break"
+          class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto px-2 pb-2"
+          aria-label="Lyrics"
+          @contextmenu="onContextMenu"
         >
-          <span>{{ pageLabel(pageStarts.get(line.id)!) }}</span>
+          <template v-for="line in lines" :key="line.id">
+            <div
+              v-if="pageStarts.has(line.id)"
+              class="page-break text-subtle mt-1.5 mr-1.5 mb-0.5 ml-16 flex items-center gap-2 text-[10px] tracking-[0.08em] uppercase after:h-px after:flex-1 after:bg-(--border) after:content-['']"
+              data-testid="page-break"
+            >
+              <span>{{ pageLabel(pageStarts.get(line.id)!) }}</span>
+            </div>
+            <div
+              :class="
+                cn(
+                  'line grid grid-cols-[52px_minmax(0,1fr)_16px] gap-2 rounded-md px-1.5 py-2',
+                  isActive(line) && 'active bg-muted/60 ring-1 ring-white/10 ring-inset',
+                  line.backing && 'backing',
+                )
+              "
+            >
+              <span class="text-muted-foreground pt-[3px] font-mono text-[11px] tabular-nums">{{
+                syllables(line)[0]!.start === null ? '–' : formatTenths(syllables(line)[0]!.start!)
+              }}</span>
+              <div :class="cn('flex flex-wrap gap-y-0.5 text-sm leading-normal', line.backing && 'pl-3.5 italic')">
+                <span
+                  v-if="singerDots"
+                  class="singer-dot mt-[7px] mr-[7px] size-[7px] flex-none rounded-full"
+                  :style="{ background: singerDots.get(line.singerId)?.color }"
+                  :title="singerDots.get(line.singerId)?.name"
+                ></span>
+                <span v-for="word in line.words" :key="word.id" class="mr-[5px]">
+                  <span
+                    v-for="(s, i) in word.syllables"
+                    :key="s.id"
+                    :class="cn(sylClass(s, i < word.syllables.length - 1), otherSinger(line, s) && 'underline decoration-2')"
+                    :style="{ textDecorationColor: otherSinger(line, s)?.color }"
+                    :data-syllable-id="s.id"
+                    :data-singer="otherSinger(line, s)?.name"
+                    :title="
+                      (s.start === null
+                        ? 'not timed'
+                        : `${(s.start / 1000).toFixed(2)} s${auto.flaggedSet.has(s.id) ? ' · automatic timing is unsure here' : ''}`) +
+                      (otherSinger(line, s) ? ` · ${otherSinger(line, s)!.name}` : '')
+                    "
+                    @click="onClick($event, s.id, s.start)"
+                    >{{ s.text }}</span
+                  >
+                </span>
+              </div>
+              <component
+                :is="lineStatus(line).icon"
+                :class="cn('mt-[3px] size-3.5', lineStatus(line).tone)"
+                :aria-label="lineStatus(line).label"
+              />
+            </div>
+          </template>
         </div>
-        <div
-          :class="
-            cn(
-              'line grid grid-cols-[52px_minmax(0,1fr)_16px] gap-2 rounded-md px-1.5 py-2',
-              isActive(line) && 'active bg-muted/60 ring-1 ring-white/10 ring-inset',
-              line.backing && 'backing',
-            )
-          "
-        >
-          <span class="text-muted-foreground pt-[3px] font-mono text-[11px] tabular-nums">{{
-            syllables(line)[0]!.start === null ? '–' : formatTenths(syllables(line)[0]!.start!)
-          }}</span>
-          <div :class="cn('flex flex-wrap gap-y-0.5 text-sm leading-normal', line.backing && 'pl-3.5 italic')">
-            <span
-              v-if="singerDots"
-              class="singer-dot mt-[7px] mr-[7px] size-[7px] flex-none rounded-full"
-              :style="{ background: singerDots.get(line.singerId)?.color }"
-              :title="singerDots.get(line.singerId)?.name"
-            ></span>
-            <span v-for="word in line.words" :key="word.id" class="mr-[5px]">
-              <span
-                v-for="(s, i) in word.syllables"
-                :key="s.id"
-                :class="cn(sylClass(s, i < word.syllables.length - 1), otherSinger(line, s) && 'underline decoration-2')"
-                :style="{ textDecorationColor: otherSinger(line, s)?.color }"
-                :data-syllable-id="s.id"
-                :data-singer="otherSinger(line, s)?.name"
-                :title="
-                  (s.start === null
-                    ? 'not timed'
-                    : `${(s.start / 1000).toFixed(2)} s${auto.flaggedSet.has(s.id) ? ' · automatic timing is unsure here' : ''}`) +
-                  (otherSinger(line, s) ? ` · ${otherSinger(line, s)!.name}` : '')
-                "
-                @click="onClick($event, s.id, s.start)"
-                >{{ s.text }}</span
-              >
-            </span>
-          </div>
-          <component
-            :is="lineStatus(line).icon"
-            :class="cn('mt-[3px] size-3.5', lineStatus(line).tone)"
-            :aria-label="lineStatus(line).label"
-          />
-        </div>
-      </template>
-    </div>
+      </ContextMenuTrigger>
+      <SyllableMenu :target-id="menuTarget" />
+    </ContextMenu>
 
     <footer class="flex flex-col gap-2.5 border-t p-3.5">
       <div class="section-label">Shortcuts</div>
