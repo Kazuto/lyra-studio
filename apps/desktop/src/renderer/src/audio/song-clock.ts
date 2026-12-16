@@ -15,14 +15,18 @@ const HISTORY_SECONDS = 2;
 export class SongClock {
   #reports: ClockReport[] = [];
 
-  constructor(readonly sampleRate: number) {}
+  /** `historySeconds`: how far back reports are kept. */
+  constructor(
+    readonly sampleRate: number,
+    private readonly historySeconds = HISTORY_SECONDS,
+  ) {}
 
   push(report: ClockReport): void {
     // A report earlier than ones we hold means the context restarted; drop the stale future.
     while (this.#reports.length && this.#reports.at(-1)!.contextTime > report.contextTime) this.#reports.pop();
 
     this.#reports.push(report);
-    const horizon = report.contextTime - HISTORY_SECONDS;
+    const horizon = report.contextTime - this.historySeconds;
 
     while (this.#reports.length > 1 && this.#reports[1]!.contextTime <= horizon) this.#reports.shift();
   }

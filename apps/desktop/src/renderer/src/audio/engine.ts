@@ -131,6 +131,11 @@ export class Player {
     this.#send({ type: 'seek', frame: msToFrame(ms) });
   }
 
+  /** Plays `fromMs`–`toMs` over and over once playback reaches it; null plays on. */
+  setLoop(range: { fromMs: number; toMs: number } | null): void {
+    this.#send({ type: 'loop', range: range && { from: msToFrame(range.fromMs), to: msToFrame(range.toMs) } });
+  }
+
   setRate(rate: number): void {
     this.#send({ type: 'rate', rate });
   }

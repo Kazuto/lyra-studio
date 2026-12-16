@@ -31,3 +31,34 @@ test('player clock stays aligned with time-stretched output', async () => {
 
   await app.close();
 });
+
+// Clicks at 1000 + 600·k ms; the loop holds the clicks at 2800 and 3400 ms, 300 ms in from either end,
+// so each lap hears both, 600 ms of song apart, across the jump back as well.
+test('the player plays a loop over and over, on the clock', async () => {
+  test.setTimeout(120_000);
+  const { app, page } = await launch();
+  const loop = { fromMs: 2500, toMs: 3700 };
+
+  await page.waitForFunction(() => '__lyraTest' in window);
+
+  for (const [rate, engine, toleranceMs] of [
+    [1, 'finer', 1],
+    [0.5, 'finer', 10],
+    [0.25, 'faster', 10],
+  ] as const) {
+    const clicks = await page.evaluate(([rt, en, lp]) => window.__lyraTest.loopCheck(rt, en, lp, 4), [rate, engine, loop] as const);
+    const label = `rate ${rate} ${engine}`;
+
+    console.log(`${label}: ${clicks.map((c) => `${c.songMs}@${c.atMs}`).join(' ')}`);
+    expect(clicks, label).toHaveLength(8);
+
+    clicks.forEach((c, i) => {
+      expect(Math.abs(c.songMs - (i % 2 ? 3400 : 2800)), `${label}, click ${i}`).toBeLessThanOrEqual(toleranceMs);
+
+      // The jump lands on a 128-frame boundary, up to 2.7 ms (of output) late.
+      if (i > 0) expect(Math.abs(c.atMs - clicks[i - 1]!.atMs - 600 / rate), `${label}, gap ${i}`).toBeLessThanOrEqual(toleranceMs + 3);
+    });
+  }
+
+  await app.close();
+});
