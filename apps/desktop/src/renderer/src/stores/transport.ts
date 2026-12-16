@@ -171,7 +171,7 @@ export const useTransportStore = defineStore('transport', () => {
   function nowMs(): number {
     const p = player.value;
 
-    return p && playing.value ? p.songMsAt(performance.now()) : positionMs.value;
+    return p && playing.value ? (p.heardMsAt(performance.now()) ?? positionMs.value) : positionMs.value;
   }
 
   /** The song time a key or pointer event means, corrected by the tap calibration. */
@@ -196,8 +196,12 @@ export const useTransportStore = defineStore('transport', () => {
     await p.play(from);
     playing.value = true;
 
+    // Until the stream is heard, the position stays where it starts.
     const tick = () => {
-      positionMs.value = Math.min(durationMs.value, p.songMsAt(performance.now()));
+      const heard = p.heardMsAt(performance.now());
+
+      if (heard !== null) positionMs.value = Math.min(durationMs.value, heard);
+
       raf = requestAnimationFrame(tick);
     };
 
@@ -208,7 +212,8 @@ export const useTransportStore = defineStore('transport', () => {
   function stop(): void {
     cancelAnimationFrame(raf);
 
-    if (playing.value && player.value) positionMs.value = player.value.songMsAt(performance.now());
+    if (playing.value && player.value)
+      positionMs.value = player.value.heardMsAt(performance.now()) ?? positionMs.value;
 
     playing.value = false;
   }
