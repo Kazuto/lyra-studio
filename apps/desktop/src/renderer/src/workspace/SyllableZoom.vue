@@ -43,13 +43,20 @@ let width = 0;
 let dirty = true;
 let raf = 0;
 let drag: { edge: 'start' | 'end'; grabOffsetMs: number } | null = null;
+/** No zoom or scroll since the view was fitted to the frame: it fits again when the canvas resizes. */
+let fitted = false;
 
 const current = () => props.syllables.find((r) => r.syllable.id === props.currentId)?.syllable ?? null;
+
+function fit(): void {
+  view.value = fitView(props.frame, width);
+  fitted = true;
+}
 
 watch(
   () => props.frameKey,
   () => {
-    if (width > 0) view.value = fitView(props.frame, width);
+    if (width > 0) fit();
   },
 );
 watch(
@@ -338,6 +345,8 @@ function onWheel(e: WheelEvent): void {
   if (e.ctrlKey || e.metaKey)
     view.value = zoomAt(v, pointerAt(e).x, Math.exp(e.deltaY * 0.002), { min: 0.05, max: 20 });
   else view.value = { ...v, startMs: v.startMs + (e.deltaX + e.deltaY) * v.msPerPx };
+
+  fitted = false;
 }
 
 let observer: ResizeObserver | null = null;
@@ -352,7 +361,7 @@ onMounted(() => {
     el.width = Math.round(width * devicePixelRatio);
     el.height = Math.round(HEIGHT * devicePixelRatio);
 
-    if (first) view.value = fitView(props.frame, width);
+    if (first || fitted) fit();
 
     dirty = true;
   });

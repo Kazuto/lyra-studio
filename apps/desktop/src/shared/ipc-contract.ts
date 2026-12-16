@@ -165,7 +165,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   checkForUpdates: true,
   updateCheck: null,
   dismissedUpdate: null,
-  fineTune: { preRollMs: 150, postRollMs: 150, rate: 0.5, listen: 'vocals' },
+  fineTune: { preRollMs: 1000, postRollMs: 1000, rate: 0.5, listen: 'vocals' },
 };
 
 /** An alignment model of the registry, and whether it is downloaded. */

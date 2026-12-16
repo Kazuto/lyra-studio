@@ -27,7 +27,7 @@ import { useTappingStore } from '../stores/tapping';
 import { PLAYBACK_RATES, useTransportStore } from '../stores/transport';
 import { useUiStore } from '../stores/ui';
 import { PeakPyramid } from '../timeline/peaks';
-import { isTimed, loopAround, parseTime, syllableLabel, timedNeighbour } from './fine-tune';
+import { isTimed, lineSpan, loopAround, parseTime, syllableLabel, timedNeighbour } from './fine-tune';
 import SyllableZoom from './SyllableZoom.vue';
 
 const project = useProjectStore();
@@ -88,10 +88,15 @@ const timed = computed(() => sequence.value.filter((r) => isTimed(r.syllable)));
 const previous = computed(() => timedNeighbour(sequence.value, id.value, -1));
 const next = computed(() => timedNeighbour(sequence.value, id.value, 1));
 const prefs = computed(() => transport.settings.fineTune);
-const loop = computed(() =>
-  syllable.value
-    ? loopAround(syllable.value, prefs.value.preRollMs, prefs.value.postRollMs, transport.durationMs)
-    : null,
+/** The syllable's line, with the pre- and post-roll around it. */
+const loop = computed(() => {
+  const span = syllable.value && target.value ? lineSpan(target.value.line) : null;
+
+  return span ? loopAround(span, prefs.value.preRollMs, prefs.value.postRollMs, transport.durationMs) : null;
+});
+/** The zoomed view fits the loop again on another line or other rolls, not while the line is edited. */
+const frameKey = computed(
+  () => `${target.value?.line.id}:${prefs.value.preRollMs}:${prefs.value.postRollMs}`,
 );
 const hasVocals = computed(() => project.doc?.audio.vocals !== undefined);
 
@@ -215,15 +220,17 @@ function togglePlay(): void {
   else void playLoop();
 }
 
-/** Steps to another syllable of the track; playback starts its loop. */
+/** Steps to another syllable of the track; on another line, playback starts that line's loop. */
 function go(ref: SyllableRef | null): void {
   if (!ref || !isTimed(ref.syllable)) return;
+
+  const lineBefore = target.value?.line.id;
 
   id.value = ref.syllable.id;
   tapping.select(ref.syllable.id);
   applyLoop();
 
-  if (transport.playing) void playLoop();
+  if (transport.playing && ref.line.id !== lineBefore) void playLoop();
 }
 
 function pick(syllableId: string): void {
@@ -427,7 +434,7 @@ function pyramid(url: string): Promise<PeakPyramid> {
           :syllables="timed"
           :current-id="id"
           :frame="loop!"
-          :frame-key="id"
+          :frame-key="frameKey"
           :loop="looping ? loop : null"
           :peaks="peaks"
           @edge="(edge, to, linked) => moveEdge(edge, to, linked)"

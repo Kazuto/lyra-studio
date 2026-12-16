@@ -46,7 +46,7 @@ test('fine-tune: nudge, type and drag a syllable’s ends; Apply is one undo ste
   const dir = await tempDir();
   const first = await launch();
   const folder = await setupProject(first, { dir, lyrics: 'one two three four' });
-  // 500 ms each from 1 s, back to back: "two" is 1500–2000.
+  // 500 ms each from 1 s, back to back: "two" is 1500–2000, the line 1000–3000.
   const { app, page } = await retimeAndReopen(first, folder, 500);
   const dialog = page.getByTestId('syllable-timing');
   const start = dialog.getByLabel('Start', { exact: true });
@@ -58,7 +58,8 @@ test('fine-tune: nudge, type and drag a syllable’s ends; Apply is one undo ste
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('heading')).toHaveText('Syllable timing · Line 1');
   await expect(dialog.getByTestId('fine-tune-syllable')).toHaveText('two');
-  await expect(dialog.getByRole('button', { name: /^Looping/ })).toHaveText('Looping 0:01.35 – 0:02.15');
+  // The loop is the line with a second before and after (from the song's start here).
+  await expect(dialog.getByRole('button', { name: /^Looping/ })).toHaveText('Looping 0:00.00 – 0:04.00');
   await expect(
     dialog.getByRole('radiogroup', { name: 'Loop speed' }).getByRole('radio', { name: '0.5×' }),
   ).toBeChecked();
@@ -74,7 +75,6 @@ test('fine-tune: nudge, type and drag a syllable’s ends; Apply is one undo ste
   await end.press('Enter');
   await expect(end).toHaveValue('0:01.900');
   await expect(dialog.getByTestId('fine-tune-length')).toHaveText('380 ms');
-  await expect(dialog.getByRole('button', { name: /^Looping/ })).toHaveText('Looping 0:01.37 – 0:02.05');
   await dialog.getByRole('button', { name: 'Start 10 ms later' }).click({ modifiers: ['Shift'] });
   await expect(start).toHaveValue('0:01.521');
 
@@ -109,8 +109,8 @@ test('fine-tune: nudge, type and drag a syllable’s ends; Apply is one undo ste
   await expect(dialog).toBeVisible();
   const zoom = dialog.getByTestId('syllable-zoom');
   const box = await settledBox(page, zoom);
-  // The view shows 1200 ms (the loop, 1350–2150, half again as wide) from 1150 ms.
-  const x = (t: number) => box.x + ((t - 1150) / 1200) * box.width;
+  // The view shows 4400 ms (the loop, 0–4000, and a twentieth of it each side) from −200 ms.
+  const x = (t: number) => box.x + ((t + 200) / 4400) * box.width;
 
   await page.mouse.move(x(1500), box.y + 120);
   await page.mouse.down();
@@ -135,11 +135,11 @@ test('fine-tune: nudge, type and drag a syllable’s ends; Apply is one undo ste
   syl = await saved(page, folder);
   expect(times(syl)).toEqual(before);
 
-  // The pre-roll is remembered. The selection is on "three" (2000–2500) now.
+  // The pre-roll is remembered. The selection is on "three", in the same line.
   await page.keyboard.press('f');
   await dialog.getByLabel('Pre-roll').fill('300');
   await dialog.getByLabel('Pre-roll').press('Enter');
-  await expect(dialog.getByRole('button', { name: /^Looping/ })).toHaveText('Looping 0:01.70 – 0:02.65');
+  await expect(dialog.getByRole('button', { name: /^Looping/ })).toHaveText('Looping 0:00.70 – 0:04.00');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await page.keyboard.press('f');
@@ -156,7 +156,8 @@ test('fine-tune: the loop plays round the syllable, slowed down, from the vocal 
 
   await mkdir(join(folder, 'stems'), { recursive: true });
   makeTone(join(folder, 'stems/vocals.mp3'), 20);
-  const { app, page } = await retimeAndReopen(first, folder, 500, {}, (doc) => {
+  // 250 ms each from 1 s: "two" is 1250–1500, the line 1000–2000.
+  const { app, page } = await retimeAndReopen(first, folder, 250, {}, (doc) => {
     const audio = (doc as unknown as { audio: Record<string, unknown> }).audio;
 
     audio['vocals'] = { path: 'stems/vocals.mp3', durationMs: 20_000, sampleRate: 44_100, channels: 2 };
@@ -170,17 +171,27 @@ test('fine-tune: the loop plays round the syllable, slowed down, from the vocal 
   await expect(dialog.getByText('Preparing the vocals…')).toBeHidden({ timeout: 15_000 });
   await expect(dialog.getByRole('button', { name: 'Pause' })).toBeVisible();
 
-  // Over two seconds at half speed (the loop is 800 ms long), playback stays in 1350–2150 ms and comes round again.
+  // Just the line, from its start: a pass takes two seconds at half speed.
+  for (const roll of ['Pre-roll', 'Post-roll']) {
+    await dialog.getByLabel(roll).fill('0');
+    await dialog.getByLabel(roll).press('Enter');
+  }
+
+  await expect(dialog.getByRole('button', { name: /^Looping/ })).toHaveText('Looping 0:01.00 – 0:02.00');
+  await dialog.getByRole('button', { name: 'Pause' }).click();
+  await dialog.getByRole('button', { name: 'Play' }).click();
+
+  // Over three seconds, playback stays in the line and comes round again.
   const seen: number[] = [];
 
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 60; i++) {
     seen.push(await positionMs(page));
     await page.waitForTimeout(50);
   }
 
-  expect(Math.min(...seen)).toBeGreaterThanOrEqual(1300);
-  expect(Math.max(...seen)).toBeLessThanOrEqual(2200);
-  expect(seen.some((t, i) => i > 0 && t < seen[i - 1]! - 300)).toBe(true);
+  expect(Math.min(...seen)).toBeGreaterThanOrEqual(950);
+  expect(Math.max(...seen)).toBeLessThanOrEqual(2050);
+  expect(seen.some((t, i) => i > 0 && t < seen[i - 1]! - 500)).toBe(true);
 
   // The full mix, and the loop turned off: playback goes on past it.
   await listen.getByRole('radio', { name: 'Full mix' }).click();
@@ -192,7 +203,7 @@ test('fine-tune: the loop plays round the syllable, slowed down, from the vocal 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
-  await expect(page.getByTestId('position')).toContainText('0:01.500');
+  await expect(page.getByTestId('position')).toContainText('0:01.250');
 
   await app.close();
   await rm(dir, { recursive: true, force: true });

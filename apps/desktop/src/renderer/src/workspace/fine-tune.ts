@@ -1,6 +1,6 @@
-// The syllable fine-tune dialog's arithmetic: typed times, the loop round a syllable, the zoomed
-// view, and the syllables to step through.
-import type { Ms, Syllable, SyllableRef } from '@lyra/core';
+// The syllable fine-tune dialog's arithmetic: typed times, the loop round the syllable's line, the
+// zoomed view, and the syllables to step through.
+import type { Line, Ms, Syllable, SyllableRef } from '@lyra/core';
 import type { Loop } from '../stores/transport';
 import type { TimelineView } from '../timeline/view';
 
@@ -34,17 +34,29 @@ export function parseTime(text: string): Ms | null {
   return Math.round((minutes * 60 + seconds) * 1000);
 }
 
-/** The stretch played round a syllable: from `preRollMs` before it to `postRollMs` after, within the song. */
-export function loopAround(s: TimedSyllable, preRollMs: Ms, postRollMs: Ms, durationMs: Ms): Loop {
+/** Where a line is sung: from its first timed syllable's start to its last one's end. Null if none is. */
+export function lineSpan(line: Line): Loop | null {
+  const timed = line.words.flatMap((w) => w.syllables).filter(isTimed);
+
+  if (timed.length === 0) return null;
+
+  return { fromMs: Math.min(...timed.map((s) => s.start)), toMs: Math.max(...timed.map((s) => s.end)) };
+}
+
+/**
+ * The stretch played round a line: from `preRollMs` before it to `postRollMs` after, within the song. A
+ * syllable on its own goes by too fast to judge; its line around it is what the ear can follow.
+ */
+export function loopAround(span: Loop, preRollMs: Ms, postRollMs: Ms, durationMs: Ms): Loop {
   return {
-    fromMs: Math.max(0, s.start - preRollMs),
-    toMs: Math.min(durationMs > 0 ? durationMs : Infinity, s.end + postRollMs),
+    fromMs: Math.max(0, span.fromMs - preRollMs),
+    toMs: Math.min(durationMs > 0 ? durationMs : Infinity, span.toMs + postRollMs),
   };
 }
 
-/** A view `widthPx` wide showing `range` in its middle half or so, and at least MIN_VIEW_MS. */
+/** A view `widthPx` wide showing `range` with a twentieth of it to spare each side, and at least MIN_VIEW_MS. */
 export function fitView(range: Loop, widthPx: number): TimelineView {
-  const span = Math.max(MIN_VIEW_MS, (range.toMs - range.fromMs) * 1.5);
+  const span = Math.max(MIN_VIEW_MS, (range.toMs - range.fromMs) * 1.1);
   const middle = (range.fromMs + range.toMs) / 2;
 
   return { startMs: middle - span / 2, msPerPx: span / Math.max(1, widthPx) };

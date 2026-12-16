@@ -1,13 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { counterIdGen, parseLyrics, trackSequence, type Line } from '@lyra/core';
-import {
-  fitView,
-  loopAround,
-  parseTime,
-  syllableLabel,
-  timedNeighbour,
-  type TimedSyllable,
-} from './fine-tune';
+import { fitView, lineSpan, loopAround, parseTime, syllableLabel, timedNeighbour } from './fine-tune';
 
 describe('parseTime', () => {
   test('reads minutes and seconds, seconds alone, or milliseconds', () => {
@@ -30,24 +23,24 @@ describe('parseTime', () => {
 });
 
 describe('loopAround', () => {
-  const s = { id: 's', text: 'lit', start: 45_180, end: 45_480 } as TimedSyllable;
+  const line = { fromMs: 45_180, toMs: 48_480 };
 
   test('adds the pre- and post-roll', () => {
-    expect(loopAround(s, 150, 150, 200_000)).toEqual({ fromMs: 45_030, toMs: 45_630 });
+    expect(loopAround(line, 1000, 500, 200_000)).toEqual({ fromMs: 44_180, toMs: 48_980 });
   });
 
   test('stays within the song', () => {
-    expect(loopAround({ ...s, start: 100 }, 150, 150, 200_000).fromMs).toBe(0);
-    expect(loopAround(s, 150, 150, 45_500).toMs).toBe(45_500);
+    expect(loopAround({ ...line, fromMs: 100 }, 1000, 1000, 200_000).fromMs).toBe(0);
+    expect(loopAround(line, 1000, 1000, 48_800).toMs).toBe(48_800);
   });
 });
 
 describe('fitView', () => {
-  test('puts the loop in the middle, half again as wide', () => {
-    const v = fitView({ fromMs: 45_030, toMs: 45_630 }, 900);
+  test('puts the loop in the middle, with a twentieth of it to spare each side', () => {
+    const v = fitView({ fromMs: 44_000, toMs: 49_000 }, 1100);
 
-    expect(v.msPerPx).toBeCloseTo(1);
-    expect(v.startMs).toBeCloseTo(44_880);
+    expect(v.msPerPx).toBeCloseTo(5);
+    expect(v.startMs).toBeCloseTo(43_750);
   });
 
   test('shows at least 600 ms', () => {
@@ -89,5 +82,10 @@ describe('timedNeighbour and syllableLabel', () => {
 
   test('hyphenates where the word goes on', () => {
     expect(seq.map(syllableLabel)).toEqual(['lit-', '-tle', 'can-', '-dle']);
+  });
+
+  test('a line spans its timed syllables, and nothing without any', () => {
+    expect(lineSpan(timed[0]!)).toEqual({ fromMs: 0, toMs: 400 });
+    expect(lineSpan(lines[0]!)).toBeNull();
   });
 });
