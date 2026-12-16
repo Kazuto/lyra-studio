@@ -10,11 +10,19 @@ export interface PlayerOptions {
   engine: StretchEngine;
 }
 
+/** A stretch of the song in frames, `from` included, `to` not. */
+export interface LoopRange {
+  from: number;
+  to: number;
+}
+
 export type PlayerCommand =
   | { type: 'load'; left: Float32Array; right: Float32Array }
   | { type: 'play'; frame: number }
   | { type: 'pause' }
   | { type: 'seek'; frame: number }
+  /** Song frames to play over and over, or null to play on. */
+  | { type: 'loop'; range: LoopRange | null }
   | { type: 'rate'; rate: number }
   | { type: 'engine'; engine: StretchEngine };
 

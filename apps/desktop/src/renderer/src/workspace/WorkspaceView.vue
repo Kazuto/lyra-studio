@@ -9,9 +9,12 @@ import StyleExtras from '../style/StyleExtras.vue';
 import StylePanel from '../style/StylePanel.vue';
 import TimelineCanvas from '../timeline/TimelineCanvas.vue';
 import ExportPanel from './ExportPanel.vue';
+import { fineTuneTarget } from './fine-tune';
 import QueuePanel from './QueuePanel.vue';
+import AutoTimeDialog from './AutoTimeDialog.vue';
 import LineInspector from './LineInspector.vue';
 import LyricsPanel from './LyricsPanel.vue';
+import SyllableTimingDialog from './SyllableTimingDialog.vue';
 import TransportBar from './TransportBar.vue';
 
 const transport = useTransportStore();
@@ -58,6 +61,9 @@ function onKey(e: KeyboardEvent): void {
   } else if (e.key === 'Delete' || e.key === 'Backspace') {
     e.preventDefault();
     tapping.clearSelected();
+  } else if (e.key === 'f' || e.key === 'F') {
+    e.preventDefault();
+    ui.fineTuneId = fineTuneTarget(tapping.selectedRange);
   }
 }
 
@@ -83,5 +89,7 @@ onBeforeUnmount(() => {
     <StyleExtras v-else-if="ui.tab === 'style'" />
     <QueuePanel v-else />
     <TimelineCanvas class="col-span-2" />
+    <SyllableTimingDialog />
+    <AutoTimeDialog />
   </section>
 </template>

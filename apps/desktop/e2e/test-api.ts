@@ -10,6 +10,13 @@ declare global {
   interface Window {
     __lyraTest: {
       stretchCheck(rate: number, engine: 'finer' | 'faster'): Promise<StretchCheck>;
+      /** The clicks heard (output ms, and song ms by the player's clock) playing the click track round a loop. */
+      loopCheck(
+        rate: number,
+        engine: 'finer' | 'faster',
+        loop: { fromMs: number; toMs: number },
+        times: number,
+      ): Promise<{ atMs: number; songMs: number }[]>;
       /** The gain the editor's playback goes out at (volume squared, 0 when muted). */
       outputGain(): Promise<number>;
       timelineStats(): { frames: number; totalMs: number; maxMs: number };

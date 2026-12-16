@@ -69,6 +69,21 @@ export class History {
     if (top?.gestureId === gestureId) top.open = false;
   }
 
+  /**
+   * Reverts an open gesture and forgets it, leaving nothing to redo (a cancelled edit). Returns false
+   * if that gesture isn't the open one on top, or changed nothing.
+   */
+  discardGesture(gestureId: string): boolean {
+    const top = this.#undo.at(-1);
+
+    if (!top?.open || top.gestureId !== gestureId) return false;
+
+    this.#undo.pop();
+    this.#set(applyPatches(this.#doc, top.inverse as Parameters<typeof applyPatches>[1]));
+
+    return true;
+  }
+
   undo(): boolean {
     const entry = this.#undo.pop();
 

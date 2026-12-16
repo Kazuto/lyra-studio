@@ -22,6 +22,7 @@ test('sanitize keeps valid fields and falls back for the rest', () => {
     checkForUpdates: true,
     updateCheck: null,
     dismissedUpdate: null,
+    fineTune: DEFAULT_SETTINGS.fineTune,
   });
   expect(
     sanitize({ calibrationMs: 'x', stretchEngine: 'turbo', mlProvider: 'cuda', volume: '1', muted: 1, extra: 1 }, DEFAULT_SETTINGS),
@@ -41,4 +42,14 @@ test('sanitize keeps the update check’s fields only when they’re readable', 
 
   expect(valid).toMatchObject({ checkForUpdates: false, updateCheck, dismissedUpdate: '0.4.0' });
   expect(sanitize({ checkForUpdates: 'no', updateCheck: { at: 'now' }, dismissedUpdate: 'all' }, valid)).toEqual(valid);
+});
+
+test('sanitize keeps each fine-tune setting that is valid', () => {
+  const fineTune = { preRollMs: 300.4, postRollMs: 0, rate: 0.25, listen: 'original' };
+
+  expect(sanitize({ fineTune }, DEFAULT_SETTINGS).fineTune).toEqual({ ...fineTune, preRollMs: 300 });
+  expect(sanitize({ fineTune: { preRollMs: -5, postRollMs: 9000, rate: 2, listen: 'drums' } }, DEFAULT_SETTINGS).fineTune).toEqual(
+    DEFAULT_SETTINGS.fineTune,
+  );
+  expect(sanitize({ fineTune: { rate: 0.75 } }, DEFAULT_SETTINGS).fineTune).toEqual({ ...DEFAULT_SETTINGS.fineTune, rate: 0.75 });
 });

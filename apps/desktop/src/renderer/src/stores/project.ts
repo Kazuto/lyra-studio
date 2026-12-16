@@ -111,6 +111,7 @@ export const useProjectStore = defineStore('project', () => {
     place,
     execute: (cmd: Command, opts?: { gestureId?: string }) => history?.execute(cmd, opts) ?? false,
     endGesture: (gestureId: string) => history?.endGesture(gestureId),
+    discardGesture: (gestureId: string) => history?.discardGesture(gestureId) ?? false,
     undo: () => history?.undo() ?? false,
     redo: () => history?.redo() ?? false,
     flush: () => autosaver?.flush() ?? Promise.resolve(),

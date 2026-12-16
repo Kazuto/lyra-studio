@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The Edit tab's right panel: the selected lines, and what to do with them.
-import { computed, ref } from 'vue';
-import { CircleAlert, Eraser, Pointer, RotateCcw, Sparkles, Square } from '@lucide/vue';
+import { computed, watch } from 'vue';
+import { CircleAlert, Crosshair, Eraser, Pointer, RotateCcw, Sparkles, Square } from '@lucide/vue';
 import {
   findSyllable,
   History,
@@ -22,13 +22,15 @@ import { useAutoTimingStore } from '../stores/autoTiming';
 import { useProjectStore } from '../stores/project';
 import { useTappingStore } from '../stores/tapping';
 import { useTransportStore } from '../stores/transport';
-import AutoTimeDialog from './AutoTimeDialog.vue';
+import { useUiStore } from '../stores/ui';
+import AutoTimeStatus from './AutoTimeStatus.vue';
+import { fineTuneTarget } from './fine-tune';
 
 const project = useProjectStore();
 const tapping = useTappingStore();
 const transport = useTransportStore();
 const auto = useAutoTimingStore();
-const autoTimeDialog = ref<InstanceType<typeof AutoTimeDialog> | null>(null);
+const ui = useUiStore();
 
 /** A read-only time, drawn like the fields around it. */
 const TIME = 'border-input flex h-9 items-center rounded-md border px-3 font-mono tabular-nums shadow-xs';
@@ -65,6 +67,16 @@ const selection = computed(() => {
 });
 
 const doc = computed(() => project.doc!);
+/** The syllable “Fine-tune timing” opens on. */
+const fineTuneId = computed(() => fineTuneTarget(tapping.selectedRange));
+
+// Automatic timing started from the context menu shows its result here until the selection moves on.
+watch(
+  () => tapping.selectedRange.map((r) => r.syllable.id).join(),
+  () => {
+    if (!auto.running) ui.autoTimeInline = false;
+  },
+);
 
 /** The lines the selection touches, in order. */
 const selectedLines = computed(() =>
@@ -251,7 +263,16 @@ function nextFlagged(): void {
       <Button v-else variant="ghost" :class="ACTION" @click="tapping.stop()">
         <Square /><span class="flex-1 text-left">Stop tapping</span><Kbd>Esc</Kbd>
       </Button>
-      <Button variant="ghost" :class="ACTION" :disabled="tapping.active" @click="autoTimeDialog?.open()">
+      <Button
+        variant="ghost"
+        :class="ACTION"
+        :disabled="tapping.active || !fineTuneId || !transport.player"
+        :title="tapping.selectedIds.size > 0 && !fineTuneId ? 'Time the syllable first' : undefined"
+        @click="ui.fineTuneId = fineTuneId"
+      >
+        <Crosshair /><span class="flex-1 text-left">Fine-tune timing…</span><Kbd>F</Kbd>
+      </Button>
+      <Button variant="ghost" :class="ACTION" :disabled="tapping.active" @click="ui.openAutoTime()">
         <Sparkles /><span class="flex-1 text-left">Auto-time lines…</span>
       </Button>
       <Button
@@ -273,6 +294,7 @@ function nextFlagged(): void {
         <span class="text-muted-foreground text-xs tabular-nums">{{ auto.flaggedIds.length }}</span>
       </Button>
     </div>
+    <AutoTimeStatus v-if="ui.autoTimeInline" class="text-xs" data-testid="inline-auto-time" />
 
     <span class="flex-1"></span>
     <p class="text-muted-foreground text-xs text-pretty">
@@ -283,6 +305,5 @@ function nextFlagged(): void {
         Drag blocks on the timeline to move them. Alt moves one without its neighbours; Shift turns off snapping.
       </template>
     </p>
-    <AutoTimeDialog ref="autoTimeDialog" />
   </aside>
 </template>

@@ -120,7 +120,7 @@ export class Player {
 
     this.#send({ type: 'play', frame: msToFrame(fromMs) });
 
-    return started;
+    return this.clock.awaitPlay(started);
   }
 
   pause(): void {
@@ -129,6 +129,11 @@ export class Player {
 
   seek(ms: number): void {
     this.#send({ type: 'seek', frame: msToFrame(ms) });
+  }
+
+  /** Plays `fromMs`–`toMs` over and over once playback reaches it; null plays on. */
+  setLoop(range: { fromMs: number; toMs: number } | null): void {
+    this.#send({ type: 'loop', range: range && { from: msToFrame(range.fromMs), to: msToFrame(range.toMs) } });
   }
 
   setRate(rate: number): void {
@@ -156,6 +161,11 @@ export class Player {
   /** Song position (ms) audible at a performance.now()-based timestamp. */
   songMsAt(performanceTime: number): number {
     return this.clock.songMsAt(this.contextTimeAt(performanceTime)) ?? 0;
+  }
+
+  /** Song position (ms) heard at a performance.now()-based timestamp; null until the latest play is heard. */
+  heardMsAt(performanceTime: number): number | null {
+    return this.clock.heardMsAt(this.contextTimeAt(performanceTime));
   }
 
   dispose(): void {
