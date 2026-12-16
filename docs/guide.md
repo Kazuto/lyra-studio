@@ -121,8 +121,8 @@ The **timeline** shows the waveform and every timed syllable. Ctrl+wheel zooms i
   it, or with the selection it is part of.
 
 To get a syllable exactly right, select it and press **F** (or click **Fine-tune timing…**). The
-**Syllable timing** window zooms in on it and plays it over and over, slowed down, with a little before
-and after. It plays the vocal stem if you added one, so you hear the voice alone.
+**Syllable timing** window shows its line and plays it over and over, slowed down, from a second before
+to a second after. It plays the vocal stem if you added one, so you hear the voice alone.
 
 - Drag the **Start** and **End** handles, or use **←/→** for the start and **Shift+←/→** for the end
   (10 ms a press). The ± buttons move 10 ms, or 1 ms with Shift. You can also type a time.
