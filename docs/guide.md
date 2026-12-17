@@ -136,7 +136,8 @@ singer, for example a word sung by both. **Backing vocals** have their own lane 
 own, as they are sung over the lead.
 
 The **Screen** lane shows when each page is on screen. Drag the ends of a page to show it earlier or
-clear it later. To start a new page at a line, select it and click **New page from this line**.
+clear it later. To start a new page at a line, select it and click **New page from this line**. With
+singers apart, each singer's box has its own row.
 
 ## Style
 
@@ -151,7 +152,9 @@ The **Style** tab (or the **2** key) changes how the video looks. The preview sh
   above lines** shows who sings.
 - **Wipe:** by syllable, word or line, with an optional soft edge.
 - **Layout:** 1 to 4 lines on screen, **Rolling** (a line at a time) or **By page**, at the top, center or
-  bottom.
+  bottom. With several singers, **Singers: Apart** gives each singer a box of their own, one under the
+  other in the order of their lanes. Each box shows its singer's next lines while another singer is still
+  singing, which suits duets where the singers take turns.
 - **Background:** a color, a picture, a looping video, or a **Generated** pattern that lights up in the
   singers' colors as lines are sung. **Dim** darkens it so the lyrics stay readable.
 - **Between lines:** a **title card** before the singing starts and **countdown dots** before the first
