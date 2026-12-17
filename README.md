@@ -152,6 +152,15 @@ pnpm dev                        # the app with hot reload
 
 `pnpm build && pnpm --filter @lyra/desktop start` runs the production build.
 
+On Ubuntu 24.04 and later, Electron from `node_modules` aborts with "The SUID sandbox helper binary was
+found, but is not configured correctly": Ubuntu restricts the user namespaces Chromium's sandbox needs. An
+AppArmor profile lets it use them, for any checkout and Electron version:
+
+```bash
+sudo install -m 644 scripts/apparmor/lyra-studio-dev /etc/apparmor.d/
+sudo apparmor_parser -r /etc/apparmor.d/lyra-studio-dev
+```
+
 | Path                    | What it is                                                           |
 | ----------------------- | -------------------------------------------------------------------- |
 | `apps/desktop`          | The Electron app (Vue 3 and Pinia)                                   |

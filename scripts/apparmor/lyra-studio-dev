@@ -1,0 +1,13 @@
+abi <abi/4.0>,
+include <tunables/global>
+
+# The Electron that `pnpm dev`, `pnpm start` and the e2e tests run from a checkout. Ubuntu 24.04 and later
+# restrict unprivileged user namespaces, which Chromium's sandbox needs; without this profile Electron falls
+# back to its SUID helper and aborts. Matches any checkout and any Electron version pnpm installs.
+# Install: sudo install -m 644 scripts/apparmor/lyra-studio-dev /etc/apparmor.d/ && sudo apparmor_parser -r /etc/apparmor.d/lyra-studio-dev
+profile lyra-studio-dev /**/node_modules/.pnpm/electron@*/node_modules/electron/dist/electron flags=(unconfined) {
+  userns,
+
+  # Site-specific additions and overrides. See local/README for details.
+  include if exists <local/lyra-studio-dev>
+}
