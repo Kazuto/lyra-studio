@@ -2,7 +2,7 @@
 // The balance between the song's stems, in a popover from the transport bar: from the instrumental alone
 // through the song as it is to the vocals alone, as far as the project's stems go. Turning the vocals up is
 // a guide while tapping; the instrumental alone is what the video will sound like.
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { MicVocal } from '@lucide/vue';
 import { balanceRange, clampBalance, describeBalance, snapBalance, stemAt } from '../audio/balance';
 import { Button } from '../components/ui/button';
@@ -34,8 +34,14 @@ const labels = computed(() => [
   range.value.max > 0 ? 'Vocals' : 'Song',
 ]);
 
+/**
+ * Whether the slider was last moved by key. A drag or click near the middle snaps to the song; an arrow
+ * key steps through it, or a step away from the song would snap straight back.
+ */
+const byKey = ref(false);
+
 function set(percent: number | undefined): void {
-  if (percent !== undefined) transport.setBalance(snapBalance(percent / 100));
+  if (percent !== undefined) transport.setBalance(byKey.value ? percent / 100 : snapBalance(percent / 100));
 }
 </script>
 
@@ -57,7 +63,7 @@ function set(percent: number | undefined): void {
         <span class="text-sm font-medium">Vocal balance</span>
         <span class="text-muted-foreground text-xs" data-testid="balance-summary">{{ summary }}</span>
       </div>
-      <div class="relative flex items-center">
+      <div class="relative flex items-center" @keydown.capture="byKey = true" @pointerdown.capture="byKey = false">
         <!-- The song, in the middle of a slider that goes both ways. -->
         <span
           v-if="labels[1]"

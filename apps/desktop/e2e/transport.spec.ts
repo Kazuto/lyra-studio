@@ -206,6 +206,15 @@ test('vocal balance: goes as far as the stems the project has, and is remembered
   await expect(summary).toHaveText('The song as it is');
   await expect.poll(mix).toMatchObject({ gains: { song: 1, instrumental: 0, vocals: 0 } });
 
+  // Arrow keys step through the middle, where a click near it snaps to the song.
+  await slider.press('ArrowRight');
+  await expect(summary).toHaveText('Music at 99 %');
+  await slider.press('ArrowLeft');
+  await slider.press('ArrowLeft');
+  await expect(summary).toHaveText('Vocals at 99 %');
+  await slider.press('ArrowRight');
+  await expect(summary).toHaveText('The song as it is');
+
   await setSlider(slider, 60);
   await expect(summary).toHaveText('Music at 40 %');
   await expect
