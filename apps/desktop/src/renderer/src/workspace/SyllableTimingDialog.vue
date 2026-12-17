@@ -201,10 +201,14 @@ function onOpenChange(open: boolean): void {
   if (!open) close(false);
 }
 
-/** Takes back everything done in the dialog so far, and stays open. */
+/**
+ * Takes back everything done in the dialog so far, and stays open. The Reset button turns off, so the
+ * keyboard goes back to the waveform rather than out of the dialog with the focus.
+ */
 function reset(): void {
   project.discardGesture(gestureId);
   edited.value = false;
+  zoom.value?.focus();
 }
 
 function applyLoop(): void {
