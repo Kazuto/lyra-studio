@@ -1,5 +1,5 @@
 // Per-machine preferences (not per project): tap calibration, the time-stretch engine, where automatic timing
-// runs, the video settings used last, the playback volume, the update check and the fine-tune loop.
+// runs, the video settings used last, the playback volume and balance, the update check and the fine-tune loop.
 import { app } from 'electron';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -50,6 +50,7 @@ export function sanitize(input: unknown, base: AppSettings): AppSettings {
   const mlProvider = o['mlProvider'];
   const volume = o['volume'];
   const muted = o['muted'];
+  const balance = o['balance'];
   const checkForUpdates = o['checkForUpdates'];
   const dismissedUpdate = o['dismissedUpdate'];
 
@@ -66,6 +67,10 @@ export function sanitize(input: unknown, base: AppSettings): AppSettings {
         ? Math.round(volume * 100) / 100
         : base.volume,
     muted: typeof muted === 'boolean' ? muted : base.muted,
+    balance:
+      typeof balance === 'number' && Number.isFinite(balance) && Math.abs(balance) <= 1
+        ? Math.round(balance * 100) / 100 + 0
+        : base.balance,
     checkForUpdates: typeof checkForUpdates === 'boolean' ? checkForUpdates : base.checkForUpdates,
     updateCheck: parseUpdateCheck(o['updateCheck']) ?? base.updateCheck,
     dismissedUpdate:

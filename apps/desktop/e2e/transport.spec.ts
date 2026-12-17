@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { launch, setSlider, setupProject, stubDialogs, tempDir } from './app';
+import { launch, makeTone, setSlider, setupProject, stubDialogs, tempDir } from './app';
 import './test-api';
 
 async function positionMs(page: Page): Promise<number> {
@@ -128,6 +128,110 @@ test('volume and mute set the output gain and are remembered on this machine', a
   await setSlider(volumeAgain, 0);
   await again.page.getByRole('button', { name: 'Unmute' }).click();
   await expect(volumeAgain).toHaveAttribute('aria-valuenow', '100');
+
+  await again.app.close();
+  await rm(dir, { recursive: true, force: true });
+  await rm(userData, { recursive: true, force: true });
+});
+
+test('the player mixes the song and its stems at their gains', async () => {
+  const { app, page } = await launch();
+  const mixed = (gains: { song: number; instrumental: number; vocals: number }) =>
+    page.evaluate((g) => window.__lyraTest.mixCheck(g), gains);
+
+  // The song is 0.5, the instrumental 0.25, the vocals 0.125.
+  expect(await mixed({ song: 1, instrumental: 0, vocals: 0 })).toBeCloseTo(0.5, 5);
+  expect(await mixed({ song: 0, instrumental: 1, vocals: 0 })).toBeCloseTo(0.25, 5);
+  expect(await mixed({ song: 0.5, instrumental: 0, vocals: 0.5 })).toBeCloseTo(0.3125, 5);
+  expect(await mixed({ song: 0, instrumental: 1, vocals: 1 })).toBeCloseTo(0.375, 5);
+
+  await app.close();
+});
+
+test('vocal balance: goes as far as the stems the project has, and is remembered on this machine', async () => {
+  const dir = await tempDir();
+  const userData = await tempDir();
+  const launched = await launch({ LYRA_USER_DATA: userData });
+  const { app, page } = launched;
+  const folder = await setupProject(launched, { dir, name: 'Balance', seconds: 20, lyrics: 'la la la' });
+  const button = page.getByRole('button', { name: 'Vocal balance' });
+  const slider = page.getByRole('slider', { name: 'Balance' });
+  const summary = page.getByTestId('balance-summary');
+  const mix = () => page.evaluate(() => window.__lyraTest.mixState());
+
+  const addStem = async (kind: 'vocals' | 'instrumental') => {
+    const file = join(dir, `${kind}.mp3`);
+
+    makeTone(file, 20);
+    await page.getByRole('button', { name: 'Audio files…' }).click();
+    await stubDialogs(app, { open: file });
+    await page.getByTestId(`stem-${kind}`).getByRole('button', { name: 'Add…' }).click();
+    await expect(page.getByTestId(`stem-${kind}`)).toContainText(`${kind}.mp3`);
+    await page.getByRole('button', { name: 'Close' }).click();
+  };
+
+  // Without stems there is nothing to balance.
+  await expect(button).toHaveCount(0);
+
+  // With the vocals only, from the song to the vocals alone; the stem loads when it is first needed.
+  await addStem('vocals');
+  expect((await mix()).stems).toEqual({});
+  await button.click();
+  await expect(slider).toHaveAttribute('aria-valuemin', '0');
+  await expect(slider).toHaveAttribute('aria-valuemax', '100');
+  await expect(summary).toHaveText('The song as it is');
+  await setSlider(slider, 40);
+  await expect(summary).toHaveText('Music at 60 %');
+  await expect.poll(mix).toMatchObject({ gains: { song: 0.6, instrumental: 0, vocals: 0.4 }, stems: { vocals: 'ready' } });
+
+  // Playing on while the balance moves.
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // With the instrumental too, from the instrumental alone to the vocals alone.
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await addStem('instrumental');
+  await button.click();
+  await expect(slider).toHaveAttribute('aria-valuemin', '-100');
+  await setSlider(slider, -100);
+  await expect(summary).toHaveText('Instrumental only');
+  await expect.poll(mix).toMatchObject({
+    gains: { song: 0, instrumental: 1, vocals: 0 },
+    stems: { vocals: 'ready', instrumental: 'ready' },
+  });
+
+  // Double-click goes back to the song.
+  await slider.dblclick();
+  await expect(summary).toHaveText('The song as it is');
+  await expect.poll(mix).toMatchObject({ gains: { song: 1, instrumental: 0, vocals: 0 } });
+
+  // Arrow keys step through the middle, where a click near it snaps to the song.
+  await slider.press('ArrowRight');
+  await expect(summary).toHaveText('Music at 99 %');
+  await slider.press('ArrowLeft');
+  await slider.press('ArrowLeft');
+  await expect(summary).toHaveText('Vocals at 99 %');
+  await slider.press('ArrowRight');
+  await expect(summary).toHaveText('The song as it is');
+
+  await setSlider(slider, 60);
+  await expect(summary).toHaveText('Music at 40 %');
+  await expect
+    .poll(async () => JSON.parse(await readFile(join(userData, 'settings.json'), 'utf8')) as Record<string, unknown>)
+    .toMatchObject({ balance: 0.6 });
+  await app.close();
+
+  // The next time, the stem it needs comes in as the project opens.
+  const again = await launch({ LYRA_USER_DATA: userData });
+
+  await stubDialogs(again.app, { open: folder });
+  await again.page.getByRole('button', { name: 'Open project…' }).click();
+  await expect(again.page.getByRole('button', { name: 'Play' })).toBeEnabled();
+  await expect
+    .poll(() => again.page.evaluate(() => window.__lyraTest.mixState()))
+    .toMatchObject({ balance: 0.6, gains: { song: 0.4, instrumental: 0, vocals: 0.6 }, stems: { vocals: 'ready' } });
+  expect((await again.page.evaluate(() => window.__lyraTest.mixState())).stems.instrumental).toBeUndefined();
 
   await again.app.close();
   await rm(dir, { recursive: true, force: true });
