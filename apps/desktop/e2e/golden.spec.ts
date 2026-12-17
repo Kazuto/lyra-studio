@@ -65,6 +65,8 @@ const STYLED_FRAMES: [name: string, ms: number, variant: Variant][] = [
   ['soft-edge', 3200, { style: { softEdge: true } }], // halfway through "Hel"
   ['countdown', 1500, { style: { countdown: { enabled: true } } }], // two dots left
   ['title-card', 1000, { style: { titleCard: true }, paging: { leadInMs: 500 } }],
+  // Mira's lines are sung in her box; Theo's waits in his, below it.
+  ['singers-apart', 7000, { paging: { singers: 'apart' } }],
 ];
 
 test('golden frames of the styles', async () => {
