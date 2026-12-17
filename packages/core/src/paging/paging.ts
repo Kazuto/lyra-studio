@@ -1,7 +1,10 @@
 import { lineTiming, type Track } from '../model/queries';
 import type { Line, Ms, Paging } from '../model/schema';
 
-/** Lead lines shown together (page-swap mode), or a run of lines between two breaks (rolling mode). */
+/**
+ * Lead lines shown together (page-swap mode), or a run of lines between two breaks (rolling mode).
+ * With singers apart, a page holds one singer's lines.
+ */
 export interface Page {
   index: number;
   lineIds: readonly string[];
@@ -18,7 +21,9 @@ export interface Page {
 export interface Placement {
   lineId: string;
   track: Track;
-  /** Lead lines: the line slot, 0 at the top of the lead block. Backing lines: the backing row, 0 or 1. */
+  /** The singer's box with singers apart, 0 at the top; 0 for backing lines and with singers together. */
+  box: number;
+  /** Lead lines: the line slot, 0 at the top of its box. Backing lines: the backing row, 0 or 1. */
   slot: number;
   showAt: Ms;
   clearAt: Ms;
@@ -29,10 +34,15 @@ export interface Placement {
 }
 
 export interface LinePlan {
+  /** In singing order of their first lines. */
   pages: Page[];
   /** Every line that is on screen at some point, lead lines first. */
   placements: Placement[];
+  /** The boxes the lead lines are stacked in: one per singer with lead lines when apart, else one. */
+  boxes: number;
 }
+
+type LeadPlan = Omit<LinePlan, 'boxes'>;
 
 /** Backing lines that overlap on screen take turns between this many rows. */
 export const BACKING_ROWS = 2;
@@ -163,7 +173,7 @@ const pageOf = (g: Group, index: number, showAt: Ms, clearAt: Ms): Page => ({
  * computed times. A page whose last syllable has no end yet (it is being tapped, or its last lines
  * are untimed) is open-ended.
  */
-function pageSwap(lines: readonly Line[], paging: Paging, o: Overrides): LinePlan {
+function pageSwap(lines: readonly Line[], paging: Paging, o: Overrides): LeadPlan {
   const groups = groupLines(lines, paging, o, paging.linesPerPage);
   const pages: Page[] = [];
   const placements: Placement[] = [];
@@ -187,6 +197,7 @@ function pageSwap(lines: readonly Line[], paging: Paging, o: Overrides): LinePla
       placements.push({
         lineId: line.id,
         track: 'lead',
+        box: 0,
         slot,
         showAt: show,
         clearAt: clear,
@@ -210,7 +221,7 @@ function pageSwap(lines: readonly Line[], paging: Paging, o: Overrides): LinePla
  * that line ends; the line before clears as it appears. The last lines of a run clear together.
  * Untimed lines aren't shown, and `showAt` / `clearAt` overrides are keyed by the line itself.
  */
-function rolling(lines: readonly Line[], paging: Paging, o: Overrides): LinePlan {
+function rolling(lines: readonly Line[], paging: Paging, o: Overrides): LeadPlan {
   const runs = groupLines(lines, paging, o, Infinity, paging.leadInMs);
   const pages: Page[] = [];
   const placements: Placement[] = [];
@@ -251,6 +262,7 @@ function rolling(lines: readonly Line[], paging: Paging, o: Overrides): LinePlan
       const placement: Placement = {
         lineId: line.id,
         track: 'lead',
+        box: 0,
         slot,
         showAt: show,
         clearAt: o.clearAt.get(line.id) ?? span.clear,
@@ -312,6 +324,7 @@ function placeBacking(lines: readonly Line[], paging: Paging, o: Overrides): Pla
     const placement: Placement = {
       lineId: line.id,
       track: 'backing',
+      box: 0,
       slot,
       showAt: show,
       clearAt: Math.max(show, clear),
@@ -326,15 +339,69 @@ function placeBacking(lines: readonly Line[], paging: Paging, o: Overrides): Pla
   return placements;
 }
 
-/** Where and when every line is on screen, in the project's paging mode. */
-export function placeLines(lines: readonly Line[], paging: Paging): LinePlan {
+/** The singers with lead lines, in the order of `singerIds`, then any others in the order they first sing. */
+function boxSingers(lines: readonly Line[], singerIds: readonly string[] = []): string[] {
+  const singing = lines.filter((l) => !l.backing).map((l) => l.singerId);
+  const has = new Set(singing);
+
+  return [...new Set([...singerIds, ...singing])].filter((id) => has.has(id));
+}
+
+/**
+ * Singers apart: each singer with lead lines gets a box, whose lines are paged on their own in the
+ * paging mode, so a box waits only for its own lines and one singer's next lines can show while
+ * another is still singing. Backing lines stay in each box's lines, so a break marked on one still
+ * passes to the next lead line. Pages are numbered in singing order of their first lines.
+ */
+function apart(lines: readonly Line[], paging: Paging, o: Overrides, singerIds: readonly string[]): LinePlan {
+  const place = paging.mode === 'rolling' ? rolling : pageSwap;
+  const singers = boxSingers(lines, singerIds);
+  const parts = singers.map((id) =>
+    place(
+      lines.filter((l) => l.backing || l.singerId === id),
+      paging,
+      o,
+    ),
+  );
+  const order = new Map(lines.map((l, i) => [l.id, i]));
+  const pages = parts
+    .flatMap((part) => part.pages)
+    .sort((a, b) => order.get(a.lineIds[0]!)! - order.get(b.lineIds[0]!)!);
+  const index = new Map(pages.map((page, i) => [page, i]));
+  const placements = parts.flatMap((part, box) =>
+    part.placements.map((p) => ({
+      ...p,
+      box,
+      page: p.page === null ? null : index.get(part.pages[p.page]!)!,
+    })),
+  );
+
+  return {
+    pages: pages.map((page, i) => ({ ...page, index: i })),
+    placements,
+    boxes: Math.max(1, singers.length),
+  };
+}
+
+/**
+ * Where and when every line is on screen, in the project's paging mode. With singers apart, the
+ * boxes go in the order of `singerIds` (the project's singers), from the top.
+ */
+export function placeLines(
+  lines: readonly Line[],
+  paging: Paging,
+  singerIds: readonly string[] = [],
+): LinePlan {
   const o = readOverrides(paging);
-  const lead = paging.mode === 'rolling' ? rolling(lines, paging, o) : pageSwap(lines, paging, o);
+  const lead =
+    paging.singers === 'apart'
+      ? apart(lines, paging, o, singerIds)
+      : { ...(paging.mode === 'rolling' ? rolling(lines, paging, o) : pageSwap(lines, paging, o)), boxes: 1 };
   const placements = [...lead.placements, ...placeBacking(lines, paging, o)].filter(
     (p) => p.showAt < p.clearAt,
   );
 
-  return { pages: lead.pages, placements };
+  return { pages: lead.pages, placements, boxes: lead.boxes };
 }
 
 /** The pages of the lead lines: pages in page-swap mode, runs of lines between breaks in rolling mode. */

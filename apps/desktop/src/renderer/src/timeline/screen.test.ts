@@ -14,6 +14,7 @@ const paging = (mode: Paging['mode'], overrides: Paging['overrides'] = []): Pagi
 const placed = (lineId: string, slot: number, showAt: number, clearAt: number, timingLineId = lineId): Placement => ({
   lineId,
   track: 'lead',
+  box: 0,
   slot,
   showAt,
   clearAt,
@@ -21,7 +22,7 @@ const placed = (lineId: string, slot: number, showAt: number, clearAt: number, t
   timingLineId,
 });
 
-const plan = (placements: Placement[]): LinePlan => ({ pages: [], placements });
+const plan = (placements: Placement[]): LinePlan => ({ pages: [], placements, boxes: 1 });
 
 describe('screen spans', () => {
   test('page swap: a span per page, on one row', () => {

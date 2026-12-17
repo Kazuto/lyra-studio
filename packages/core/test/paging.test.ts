@@ -121,6 +121,7 @@ describe('placeLines', () => {
         expect(at(plan, id)).toEqual({
           lineId: id,
           track: 'lead',
+          box: 0,
           slot,
           showAt: page.showAt,
           clearAt: page.clearAt,
@@ -248,6 +249,106 @@ describe('placeLines', () => {
     expect(plan.pages.map((pg) => pg.lineIds)).toEqual(
       computePages(project.lines, p.paging).map((pg) => pg.lineIds),
     );
+  });
+});
+
+describe('singers apart', () => {
+  // The two singers take turns line by line: Mira sings lines 0, 2 and 4, Theo lines 1 and 3.
+  const mira = project.singers[0]!.id;
+  const duet = produce(project, (d) => {
+    d.singers.push({ id: 'theo', name: 'Theo' });
+    d.lines[1]!.singerId = 'theo';
+    d.lines[3]!.singerId = 'theo';
+  });
+  const duetIds = duet.lines.map((l) => l.id);
+  const apart = (p: Partial<Paging> = {}) =>
+    paging({ singers: 'apart', leadInMs: 1000, tailMs: 500, overrides: [], ...p });
+
+  /** [line, box, slot, showAt, clearAt, page] by line, in lyrics order. */
+  const lead = (plan: LinePlan) =>
+    plan.placements
+      .filter((p) => p.track === 'lead')
+      .map((p) => [duetIds.indexOf(p.lineId), p.box, p.slot, p.showAt, p.clearAt, p.page])
+      .sort((a, b) => a[0]! - b[0]!);
+
+  // Lines are sung at 1000–2600, 3600–5200, 6200–7800, 8800–10400, 11400–12200.
+  test("page swap: each singer's lines are paged in their own box, which waits only for itself", () => {
+    const plan = placeLines(duet.lines, apart(), [mira, 'theo']);
+
+    expect(plan.boxes).toBe(2);
+    // Pages in singing order of their first lines: Mira's lines 0 and 2, Theo's 1 and 3, Mira's 4.
+    expect(plan.pages.map((p) => [p.index, p.lineIds])).toEqual([
+      [0, [duetIds[0], duetIds[2]]],
+      [1, [duetIds[1], duetIds[3]]],
+      [2, [duetIds[4]]],
+    ]);
+    expect(lead(plan)).toEqual([
+      [0, 0, 0, 0, 8300, 0],
+      // Theo's page shows a lead-in before he sings, while Mira's is still on screen.
+      [1, 1, 0, 2600, 10_900, 1],
+      [2, 0, 1, 0, 8300, 0],
+      [3, 1, 1, 2600, 10_900, 1],
+      // Mira's next page waits for her box only.
+      [4, 0, 0, 10_400, 12_700, 2],
+    ]);
+  });
+
+  test("rolling: each box rolls its singer's lines", () => {
+    const plan = placeLines(duet.lines, apart({ mode: 'rolling' }), [mira, 'theo']);
+
+    expect(plan.pages.map((p) => p.lineIds)).toEqual([
+      [duetIds[0], duetIds[2], duetIds[4]],
+      [duetIds[1], duetIds[3]],
+    ]);
+    expect(lead(plan)).toEqual([
+      [0, 0, 0, 0, 3100, 0],
+      [1, 1, 0, 2600, 10_900, 1],
+      [2, 0, 1, 0, 12_700, 0],
+      [3, 1, 1, 2600, 10_900, 1],
+      // Line 4 takes line 0's slot in Mira's box half a second after line 0 ends.
+      [4, 0, 0, 3100, 12_700, 0],
+    ]);
+  });
+
+  test("boxes go in the singers' order, for singers with lead lines only", () => {
+    const plan = placeLines(duet.lines, apart(), ['nobody', 'theo', mira]);
+
+    expect(plan.boxes).toBe(2);
+    expect(lead(plan).map(([line, box]) => [line, box])).toEqual([
+      [0, 1],
+      [1, 0],
+      [2, 1],
+      [3, 0],
+      [4, 1],
+    ]);
+    // Without an order, the singer who sings first is on top.
+    expect(placeLines(duet.lines, apart()).placements[0]).toMatchObject({ lineId: duetIds[0], box: 0 });
+  });
+
+  test('together, or with one singer, all lead lines share one box', () => {
+    const together = placeLines(duet.lines, paging(), [mira, 'theo']);
+
+    expect(together.boxes).toBe(1);
+    expect(together.placements.every((p) => p.box === 0)).toBe(true);
+    expect(placeLines(duet.lines, paging({ singers: 'together' }))).toEqual(together);
+
+    const solo = placeLines(project.lines, apart(), [mira, 'theo']);
+
+    expect(solo.boxes).toBe(1);
+    expect(solo).toEqual(placeLines(project.lines, apart({ singers: undefined })));
+  });
+
+  test('backing lines keep their rows', () => {
+    const withBacking = produce(duet, (d) => {
+      const backing = structuredCloneLine(d.lines[0]!, 'b');
+
+      backing.backing = true;
+      d.lines.splice(1, 0, backing);
+    });
+    const placed = (p: Paging) =>
+      placeLines(withBacking.lines, p, [mira, 'theo']).placements.filter((pl) => pl.track === 'backing');
+
+    expect(placed(apart())).toEqual(placed(apart({ singers: 'together' })));
   });
 });
 

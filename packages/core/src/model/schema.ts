@@ -76,6 +76,11 @@ export const PagingSchema = z.object({
   leadInMs: MsSchema,
   /** Keep a page this long after its last syllable, unless the next page needs the screen. */
   tailMs: MsSchema,
+  /**
+   * `apart`: each singer's lead lines go in a box of their own, paged on their own, so one singer's
+   * next lines can show while another is still singing. Left out: all lead lines together.
+   */
+  singers: z.enum(['together', 'apart']).optional(),
   overrides: z.array(PageOverrideSchema),
 });
 
@@ -189,7 +194,11 @@ export const ProjectSchema = z
 
     p.lines.forEach((line, i) => {
       if (!singers.has(line.singerId)) {
-        ctx.addIssue({ code: 'custom', path: ['lines', i, 'singerId'], message: `unknown singer ${line.singerId}` });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['lines', i, 'singerId'],
+          message: `unknown singer ${line.singerId}`,
+        });
       }
     });
   });
