@@ -133,3 +133,17 @@ test('volume and mute set the output gain and are remembered on this machine', a
   await rm(dir, { recursive: true, force: true });
   await rm(userData, { recursive: true, force: true });
 });
+
+test('the player mixes the song and its stems at their gains', async () => {
+  const { app, page } = await launch();
+  const mixed = (gains: { song: number; instrumental: number; vocals: number }) =>
+    page.evaluate((g) => window.__lyraTest.mixCheck(g), gains);
+
+  // The song is 0.5, the instrumental 0.25, the vocals 0.125.
+  expect(await mixed({ song: 1, instrumental: 0, vocals: 0 })).toBeCloseTo(0.5, 5);
+  expect(await mixed({ song: 0, instrumental: 1, vocals: 0 })).toBeCloseTo(0.25, 5);
+  expect(await mixed({ song: 0.5, instrumental: 0, vocals: 0.5 })).toBeCloseTo(0.3125, 5);
+  expect(await mixed({ song: 0, instrumental: 1, vocals: 1 })).toBeCloseTo(0.375, 5);
+
+  await app.close();
+});

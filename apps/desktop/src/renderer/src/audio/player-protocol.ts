@@ -10,6 +10,17 @@ export interface PlayerOptions {
   engine: StretchEngine;
 }
 
+/**
+ * What a player holds: the song, which sets its length, and the stems made from it, mixed in at their gains
+ * before stretching, so they all play on one clock.
+ */
+export const TRACKS = ['song', 'instrumental', 'vocals'] as const;
+
+export type Track = (typeof TRACKS)[number];
+
+/** How loud each track is mixed in (0–1). */
+export type Gains = Record<Track, number>;
+
 /** A stretch of the song in frames, `from` included, `to` not. */
 export interface LoopRange {
   from: number;
@@ -17,7 +28,11 @@ export interface LoopRange {
 }
 
 export type PlayerCommand =
-  | { type: 'load'; left: Float32Array; right: Float32Array }
+  /** Loading the song goes back to its start; a stem comes in where playback is. */
+  | { type: 'load'; track: Track; left: Float32Array; right: Float32Array }
+  | { type: 'unload'; track: Track }
+  /** Each track's gain, reached over a few milliseconds so a change doesn't click. */
+  | { type: 'gains'; gains: Gains }
   | { type: 'play'; frame: number }
   | { type: 'pause' }
   | { type: 'seek'; frame: number }
@@ -28,7 +43,7 @@ export type PlayerCommand =
 
 export type PlayerReport =
   | { type: 'ready' }
-  | { type: 'loaded'; frames: number }
+  | { type: 'loaded'; track: Track; frames: number }
   /** A command took effect; clock reports reflecting it start with the next quantum. */
   | { type: 'ack'; command: PlayerCommand['type'] }
   | { type: 'clock'; contextTime: number; songFrame: number; rate: number; playing: boolean }
