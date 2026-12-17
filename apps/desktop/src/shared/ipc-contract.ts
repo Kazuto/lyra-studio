@@ -128,6 +128,11 @@ export interface AppSettings {
   volume: number;
   /** Playback muted, keeping `volume` for when it's unmuted. */
   muted: boolean;
+  /**
+   * What the editor plays of a project with stems: from the instrumental alone (−1) through the song as it is
+   * (0) to the vocals alone (1).
+   */
+  balance: number;
   /** Look for a newer release on GitHub when the app starts, at most once a day. */
   checkForUpdates: boolean;
   /** The last check that got an answer: when (ms since 1970), and the newest release then, if there was one. */
@@ -162,6 +167,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   export: DEFAULT_VIDEO_SETTINGS,
   volume: 1,
   muted: false,
+  balance: 0,
   checkForUpdates: true,
   updateCheck: null,
   dismissedUpdate: null,

@@ -13,7 +13,7 @@ import {
   type Ms,
   type SyllableRef,
 } from '@lyra/core';
-import type { FineTuneSettings, LoadedAudio } from '../../../shared/ipc-contract';
+import type { FineTuneSettings } from '../../../shared/ipc-contract';
 import SegmentedControl from '../components/SegmentedControl.vue';
 import { Button } from '../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '../components/ui/dialog';
@@ -190,7 +190,7 @@ function close(apply: boolean): void {
   transport.pause();
   transport.setLoop(null);
   transport.setRate(editorRate);
-  void ui.run(() => transport.listenTo('original'));
+  void ui.run(() => transport.listenTo(null));
 
   const start = target.value?.syllable.start;
 
@@ -247,24 +247,19 @@ function pick(syllableId: string): void {
  */
 async function listenTo(source: AudioSource): Promise<void> {
   listen.value = source;
-  let vocals: LoadedAudio | null = null;
+  preparing.value = source === 'vocals';
+  await transport.listenTo(source);
 
-  try {
-    if (source === 'vocals') {
-      preparing.value = true;
-      vocals = await audio.loadStem(project.doc!.audio.vocals!);
+  // Another choice came after this one: it has the last word.
+  if (listen.value !== source) return;
 
-      if (!shown.value || listen.value !== 'vocals') return;
+  preparing.value = false;
 
-      await transport.listenTo('vocals', vocals);
-    } else await transport.listenTo('original');
-  } finally {
-    preparing.value = false;
+  if (!shown.value) return;
 
-    if (shown.value) listen.value = transport.source;
-  }
+  listen.value = transport.source;
 
-  const url = transport.source === 'vocals' ? vocals?.peaksUrl : audio.loaded?.peaksUrl;
+  const url = transport.source === 'vocals' ? transport.stemAudio.vocals?.peaksUrl : audio.loaded?.peaksUrl;
 
   peaks.value = url ? await pyramid(url) : null;
 }

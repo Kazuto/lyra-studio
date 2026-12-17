@@ -153,6 +153,17 @@ async function mixCheck(gains: Gains): Promise<number> {
   return output.getChannelData(0)[frames - 1]!;
 }
 
+/** The gains the editor's player was set to last, where its stems are, and the editor's balance. */
+function mixState() {
+  const transport = useTransportStore();
+
+  return {
+    gains: transport.player?.gains ?? null,
+    stems: { ...transport.stemStates },
+    balance: transport.balance,
+  };
+}
+
 /** Snapshot of the realtime audio path, for diagnosing playback in e2e runs. */
 function audioState() {
   const transport = useTransportStore();
@@ -259,6 +270,7 @@ export function installTestHooks(): void {
       stretchCheck,
       loopCheck,
       mixCheck,
+      mixState,
       audioState,
       outputGain: async () => (await audioEngine()).gain,
       timelineStats: () => ({ ...timelineStats }),
