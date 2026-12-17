@@ -117,12 +117,18 @@ export async function choose(page: Page, trigger: Locator, name: string | RegExp
 /**
  * Sets a slider to `value` with one click on its track, as a hand would (one gesture, one undo step).
  * Where a pixel spans more than one step the click lands on a whole pixel, so arrow keys (the click
- * focused the thumb) take it the last steps.
+ * focused the thumb) take it the last steps. The track is measured once it stands still: in a popover
+ * that has just opened, it starts off-screen until the popover is placed, then zooms in.
  */
 export async function setSlider(thumb: Locator, value: number): Promise<void> {
   const min = Number(await thumb.getAttribute('aria-valuemin'));
   const max = Number(await thumb.getAttribute('aria-valuemax'));
-  const box = (await thumb.locator('xpath=ancestor::*[@data-slot="slider"][1]').boundingBox())!;
+  const slider = thumb.locator('xpath=ancestor::*[@data-slot="slider"][1]');
+
+  // Only the checks of a click, which wait until it hasn't moved for two frames.
+  await slider.click({ trial: true });
+
+  const box = (await slider.boundingBox())!;
   const now = async () => Number(await thumb.getAttribute('aria-valuenow'));
 
   await thumb.page().mouse.click(box.x + ((value - min) / (max - min)) * box.width, box.y + box.height / 2);
