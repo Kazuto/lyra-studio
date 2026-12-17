@@ -84,7 +84,8 @@ project wizard, automatic and tap timing, fixing the timing, style, and the expo
   Tapping starts at the selected syllable with a 2 s lead-in; click a syllable
   while tapping to start over there. Tap calibration measures how late your taps
   land and corrects for it. The playback volume and mute are remembered on your
-  computer and don't change the exported video.
+  computer and don't change the exported video. With stems, a vocal balance turns
+  the singer up over the music, or takes them out to hear the instrumental.
 - **Timeline:** the waveform with every timed syllable. Drag an edge, or a whole
   syllable to slide it between its neighbours (Alt keeps the neighbours in place,
   Shift turns off snapping). Shift+click selects a range; Delete clears its timing.
