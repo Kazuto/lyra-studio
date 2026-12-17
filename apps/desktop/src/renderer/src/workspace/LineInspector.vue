@@ -96,9 +96,17 @@ function setSinger(id: unknown): void {
   if (typeof id === 'string' && id) project.execute(setLinesSinger(lineIds.value, id));
 }
 
-/** Whether `line` starts a page (or a new screen, rolling) in `project`, after the first one. */
+const planOf = (p: Project) => placeLines(p.lines, p.paging, p.singers.map((s) => s.id));
+
+/**
+ * Whether `line` starts a page (or a new screen, rolling) in `project`, after the first one; with
+ * singers apart, after the first one in its singer's box.
+ */
 function startsPage(p: Project, line: Line): boolean {
-  return placeLines(p.lines, p.paging).pages.some((page) => page.index > 0 && page.lineIds[0] === line.id);
+  const { pages } = planOf(p);
+  const page = pages.find((pg) => pg.lineIds[0] === line.id);
+
+  return !!page && pages.some((pg) => pg.box === page.box && pg.index < page.index);
 }
 
 /** When the one selected line is on screen, and whether it starts a page. */
@@ -108,7 +116,7 @@ const screen = computed(() => {
   if (!line) return null;
 
   const p = doc.value;
-  const plan = placeLines(p.lines, p.paging);
+  const plan = planOf(p);
   const placement = plan.placements.find((pl) => pl.lineId === line.id) ?? null;
   const page = line.backing ? null : plan.pages.find((pg) => pg.lineIds.includes(line.id));
   const timingLineId = placement?.timingLineId ?? line.id;

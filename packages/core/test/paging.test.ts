@@ -277,10 +277,10 @@ describe('singers apart', () => {
 
     expect(plan.boxes).toBe(2);
     // Pages in singing order of their first lines: Mira's lines 0 and 2, Theo's 1 and 3, Mira's 4.
-    expect(plan.pages.map((p) => [p.index, p.lineIds])).toEqual([
-      [0, [duetIds[0], duetIds[2]]],
-      [1, [duetIds[1], duetIds[3]]],
-      [2, [duetIds[4]]],
+    expect(plan.pages.map((p) => [p.index, p.box, p.lineIds])).toEqual([
+      [0, 0, [duetIds[0], duetIds[2]]],
+      [1, 1, [duetIds[1], duetIds[3]]],
+      [2, 0, [duetIds[4]]],
     ]);
     expect(lead(plan)).toEqual([
       [0, 0, 0, 0, 8300, 0],

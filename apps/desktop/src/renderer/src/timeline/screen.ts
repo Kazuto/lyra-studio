@@ -8,7 +8,7 @@ export interface ScreenSpan {
   timingLineId: string;
   /** The lines shown during it. */
   lineIds: readonly string[];
-  /** Pages share one row; rolling lines take their slot's. */
+  /** Pages share a row per box; rolling lines take their slot's in their box. */
   row: number;
   showAt: Ms;
   /** Infinity while the last line is still being tapped. */
@@ -20,6 +20,8 @@ export interface ScreenSpan {
 export function screenSpans(plan: LinePlan, paging: Paging): { rows: number; spans: ScreenSpan[] } {
   const moved = (kind: 'showAt' | 'clearAt', id: string) =>
     paging.overrides.some((o) => o.kind === kind && o.lineId === id);
+  // With singers apart, each box's rows go below the box before.
+  const perBox = paging.mode === 'rolling' ? paging.linesPerPage : 1;
   const spans = new Map<string, ScreenSpan>();
 
   for (const p of plan.placements) {
@@ -35,7 +37,7 @@ export function screenSpans(plan: LinePlan, paging: Paging): { rows: number; spa
     spans.set(p.timingLineId, {
       timingLineId: p.timingLineId,
       lineIds: [p.lineId],
-      row: paging.mode === 'rolling' ? p.slot : 0,
+      row: p.box * perBox + (paging.mode === 'rolling' ? p.slot : 0),
       showAt: p.showAt,
       clearAt: p.clearAt,
       movedShow: moved('showAt', p.timingLineId),
@@ -43,7 +45,7 @@ export function screenSpans(plan: LinePlan, paging: Paging): { rows: number; spa
     });
   }
 
-  return { rows: paging.mode === 'rolling' ? paging.linesPerPage : 1, spans: [...spans.values()] };
+  return { rows: plan.boxes * perBox, spans: [...spans.values()] };
 }
 
 export interface SpanHit {

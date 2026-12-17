@@ -7,6 +7,8 @@ import type { Line, Ms, Paging } from '../model/schema';
  */
 export interface Page {
   index: number;
+  /** The singer's box it shows in with singers apart, 0 at the top; 0 with singers together. */
+  box: number;
   lineIds: readonly string[];
   /** When the page appears. A page with showAt === clearAt is never shown (no timing yet). */
   showAt: Ms;
@@ -159,6 +161,7 @@ function groupSpan(
 
 const pageOf = (g: Group, index: number, showAt: Ms, clearAt: Ms): Page => ({
   index,
+  box: 0,
   lineIds: g.lines.map((l) => l.id),
   showAt,
   clearAt,
@@ -365,14 +368,14 @@ function apart(lines: readonly Line[], paging: Paging, o: Overrides, singerIds: 
   );
   const order = new Map(lines.map((l, i) => [l.id, i]));
   const pages = parts
-    .flatMap((part) => part.pages)
+    .flatMap((part, box) => part.pages.map((page) => ({ ...page, box })))
     .sort((a, b) => order.get(a.lineIds[0]!)! - order.get(b.lineIds[0]!)!);
-  const index = new Map(pages.map((page, i) => [page, i]));
+  const index = new Map(pages.map((page, i) => [`${page.box} ${page.index}`, i]));
   const placements = parts.flatMap((part, box) =>
     part.placements.map((p) => ({
       ...p,
       box,
-      page: p.page === null ? null : index.get(part.pages[p.page]!)!,
+      page: p.page === null ? null : index.get(`${box} ${p.page}`)!,
     })),
   );
 
