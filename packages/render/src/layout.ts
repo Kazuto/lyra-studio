@@ -89,12 +89,35 @@ export interface TitleCardLayout {
   until: Ms;
 }
 
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** A singer's box when singers are apart: where it is, for moving it, and what its lines cover. */
+export interface BoxLayout {
+  singerId: string;
+  /** Whether it was moved; otherwise it stacks with the others. */
+  placed: boolean;
+  /** Where its lines line up: their left edge, middle or right edge, by its alignment. */
+  x: number;
+  /** A text size above its first baseline, and its last baseline: the edges Singer.place keeps. */
+  top: number;
+  bottom: number;
+  /** All its lines cover over the song, with their singer names and countdowns. */
+  bounds: Rect;
+}
+
 export interface OverlayLayout {
   size: Size;
   fadeMs: number;
   softEdge: boolean;
   lines: LineLayout[];
   titleCard: TitleCardLayout | null;
+  /** The singers' boxes, when singers are apart. */
+  boxes: BoxLayout[];
 }
 
 /** The title card is shown only if there is at least this much time before the first line. */
@@ -138,11 +161,23 @@ interface BoxLook {
   align: LineAlign;
 }
 
-/** A box's text size, and the baseline distance between its lines and to a line with a singer name above it. */
-interface BoxMetrics {
+/** A box as the geometry needs it: its text size and, if it was moved, where to (see Singer.place). */
+interface BoxSpec {
+  size: number;
+  place: { x: number; y: number } | undefined;
+}
+
+interface BoxGeometry {
   basePx: number;
+  /** The baseline distance between its lines, and to a line with a singer name above it. */
   spacing: number;
   namedSpacing: number;
+  /** Its first slot's baseline. */
+  first: number;
+  /** Where its lines line up when it was moved; null while it stacks with the others. */
+  x: number | null;
+  /** The box stacked right above it: its last line is the line above this one's first. */
+  above: number | null;
 }
 
 interface Geometry {
@@ -152,7 +187,7 @@ interface Geometry {
   left: number;
   right: number;
   maxWidth: number;
-  boxes: BoxMetrics[];
+  boxes: BoxGeometry[];
   /** Where a lead slot's lines go, unless one above them needs them further down (see layoutOverlay). */
   lead: (box: number, slot: number) => number;
   backing: (row: number) => number;
@@ -161,21 +196,21 @@ interface Geometry {
 /**
  * Baselines of the lead slots and backing rows. The lead block sits at the style's position: one box
  * of slots, or with singers apart a box per singer, each in its own text size, stacked with a gap
- * between them. Backing rows go at the top of the frame or right above the lead block, clear of a
- * singer name above its first line, and below the block when it is at the top, clear of how far
- * names can push its lines.
+ * between them. A box that was moved goes where it was put instead, and the others stack without it.
+ * Backing rows go at the top of the frame or right above the stack, clear of a singer name above its
+ * first line, and below the stack when it is at the top, clear of how far names can push its lines.
  */
 function geometry(
   style: Style,
   linesPerPage: number,
-  sizes: readonly number[],
+  specs: readonly BoxSpec[],
   size: Size,
   names: boolean,
 ): Geometry {
   const { height } = size;
   const basePx = style.font.size * height;
-  const boxes = sizes.map((s): BoxMetrics => {
-    const px = s * height;
+  const metrics = specs.map((spec) => {
+    const px = spec.size * height;
 
     return {
       basePx: px,
@@ -186,19 +221,29 @@ function geometry(
   const backingPx = basePx * style.backing.scale;
   const backingSpacing = style.lineSpacing * backingPx;
   const rows = linesPerPage - 1;
-  // Each box's first baseline below the stack's first one: the box above's lines, then half a line
-  // more than usual.
-  const offsets = [0];
+  // The boxes that stack, or the first box when all were moved (for the backing rows).
+  const stacked = specs.flatMap((spec, i) => (spec.place ? [] : [i]));
+  const stack = stacked.length > 0 ? stacked : [0];
+  // Each stacked box's first baseline below the stack's first one: the box above's lines, then half a
+  // line more than usual.
+  const offsets = new Map<number, number>();
+  let depth = 0;
 
-  boxes.slice(1).forEach((box, i) => {
-    const above = boxes[i]!;
+  stack.forEach((box, k) => {
+    if (k > 0) {
+      const above = metrics[stack[k - 1]!]!;
 
-    offsets.push(offsets[i]! + rows * above.spacing + ((1 + BOX_GAP) * (above.spacing + box.spacing)) / 2);
+      depth += rows * above.spacing + ((1 + BOX_GAP) * (above.spacing + metrics[box]!.spacing)) / 2;
+    }
+
+    offsets.set(box, depth);
   });
 
-  const first = boxes[0]!;
-  const last = boxes.at(-1)!;
-  const depth = offsets.at(-1)! + rows * last.spacing;
+  const first = metrics[stack[0]!]!;
+  const last = metrics[stack.at(-1)!]!;
+
+  depth += rows * last.spacing;
+
   const top =
     style.position === 'top'
       ? height * style.margin + first.basePx
@@ -206,26 +251,42 @@ function geometry(
         ? (height - depth) / 2 + 0.35 * first.basePx
         : height * (1 - style.margin) - depth;
 
-  const lead = (box: number, slot: number) => top + offsets[box]! + slot * boxes[box]!.spacing;
+  const boxes = metrics.map((m, i): BoxGeometry => {
+    const place = specs[i]!.place;
+    const k = stacked.indexOf(i);
+
+    if (!place) return { ...m, first: top + offsets.get(i)!, x: null, above: k > 0 ? stacked[k - 1]! : null };
+
+    // Its top in the upper half of the frame, its last baseline in the lower half.
+    const y = place.y * height;
+
+    return {
+      ...m,
+      first: place.y <= 0.5 ? y + m.basePx : y - rows * m.spacing,
+      x: place.x * size.width,
+      above: null,
+    };
+  });
+
+  const lead = (box: number, slot: number) => boxes[box]!.first + slot * boxes[box]!.spacing;
 
   const nameReach = names ? (NAME_BASELINE_EM + NAME_CAP_EM - ASCENT_EM) * first.basePx : 0;
-  // Every row but the first can go further down for a name.
+  // Every row of the stack but the first can go further down for a name.
   const pushed = names
-    ? boxes.reduce(
-        (sum, b, i) => sum + (i === 0 ? rows : linesPerPage) * Math.max(0, b.namedSpacing - b.spacing),
-        0,
-      )
+    ? stack.reduce((sum, box, k) => {
+        const b = metrics[box]!;
+
+        return sum + (k === 0 ? rows : linesPerPage) * Math.max(0, b.namedSpacing - b.spacing);
+      }, 0)
     : 0;
 
   const backing = (row: number) => {
     if (style.position === 'top')
-      return (
-        lead(boxes.length - 1, rows) + pushed + (last.spacing + backingSpacing) / 2 + row * backingSpacing
-      );
+      return lead(stack.at(-1)!, rows) + pushed + (last.spacing + backingSpacing) / 2 + row * backingSpacing;
 
     if (style.backing.position === 'top') return height * style.margin + backingPx + row * backingSpacing;
 
-    return lead(0, 0) - (first.spacing + backingSpacing) / 2 - nameReach - row * backingSpacing;
+    return lead(stack[0]!, 0) - (first.spacing + backingSpacing) / 2 - nameReach - row * backingSpacing;
   };
 
   const left = size.width * style.sideMargin;
@@ -349,15 +410,18 @@ export function layoutOverlay(
   const g = geometry(
     style,
     linesPerPage,
-    looks.map((l) => l.font.size),
+    looks.map((l, box) => ({ size: l.font.size, place: boxSingers[box]?.place })),
     size,
     names,
   );
-  // A line goes by its anchor, but never past a side margin.
+  // A line goes by its anchor (where its box was moved to, or a margin or the middle of the frame),
+  // but never past a side margin.
   const inFrame = (x: number, width: number) => Math.min(Math.max(x, g.left), g.right - width);
+  const anchorOf = (align: LineAlign, box: number | null) =>
+    (box === null ? null : g.boxes[box]!.x) ?? g.left + (g.right - g.left) * ALIGN_AT[align];
 
-  const xFor = (align: LineAlign) => {
-    const anchor = g.left + (g.right - g.left) * ALIGN_AT[align];
+  const xFor = (align: LineAlign, box: number | null) => {
+    const anchor = anchorOf(align, box);
 
     return (width: number) => inFrame(anchor - width * ALIGN_AT[align], width);
   };
@@ -385,13 +449,18 @@ export function layoutOverlay(
     return names && p.track === 'lead' && name && changes ? name : null;
   };
 
-  // Lead baselines, row by row from the top of the stack: each line at its slot's place, or further
-  // down to keep its distance from the lines on screen in the row above while it shows.
+  // Lead baselines, box by box and row by row from the top: each line at its slot's place, or further
+  // down to keep its distance from the lines on screen in the row above while it shows (the box
+  // stacked above's last row, for a box's first).
   const leadBaseline = new Map<string, number>();
   const rowOf = (p: Placement) => p.box * linesPerPage + p.slot;
   const leadPlacements = plan.placements
     .filter((p) => p.track === 'lead')
     .sort((a, b) => rowOf(a) - rowOf(b));
+  const rowAbove = (q: Placement, p: Placement) =>
+    p.slot > 0
+      ? q.box === p.box && q.slot === p.slot - 1
+      : q.box === g.boxes[p.box]!.above && q.slot === linesPerPage - 1;
 
   for (const p of leadPlacements) {
     const box = g.boxes[p.box]!;
@@ -401,8 +470,7 @@ export function layoutOverlay(
     for (const q of leadPlacements) {
       const together = q.showAt < p.clearAt && p.showAt < q.clearAt;
 
-      if (rowOf(q) === rowOf(p) - 1 && together)
-        baseline = Math.max(baseline, leadBaseline.get(q.lineId)! + distance);
+      if (rowAbove(q, p) && together) baseline = Math.max(baseline, leadBaseline.get(q.lineId)! + distance);
     }
 
     leadBaseline.set(p.lineId, baseline);
@@ -418,7 +486,15 @@ export function layoutOverlay(
     const font = (fontPx: number) => cssFont(look.font, fontPx, backing && style.backing.italic);
     const baseline = backing ? g.backing(placement.slot) : leadBaseline.get(line.id)!;
     const text = line.words.map((w) => w.syllables.map((s) => s.text).join('')).join(' ');
-    const fitted = fitText(text, font, px, g.maxWidth, baseline, measurer, xFor(look.align));
+    const fitted = fitText(
+      text,
+      font,
+      px,
+      g.maxWidth,
+      baseline,
+      measurer,
+      xFor(look.align, backing ? null : placement.box),
+    );
     const boxes: (WipeSegment & { word: number })[] = [];
     let prefix = '';
 
@@ -458,12 +534,84 @@ export function layoutOverlay(
     };
   });
 
+  const boxes = boxSingers.flatMap((singer, b): BoxLayout[] => {
+    if (!singer) return [];
+
+    const box = g.boxes[b]!;
+    const covered = lines.filter(
+      (_, i) => plan.placements[i]!.track === 'lead' && plan.placements[i]!.box === b,
+    );
+
+    return [
+      {
+        singerId: singer.id,
+        placed: singer.place !== undefined,
+        x: anchorOf(looks[b]!.align, b),
+        top: box.first - box.basePx,
+        bottom: box.first + (linesPerPage - 1) * box.spacing,
+        bounds: union(covered.flatMap(lineRects)),
+      },
+    ];
+  });
+
   return {
     size,
     fadeMs: style.fadeMs,
     softEdge: style.softEdge,
     lines,
     titleCard: titleCardFor(project, plan, size, g, measurer),
+    boxes,
+  };
+}
+
+/** What a line covers: its text with the outline, the singer name above it and the countdown dots. */
+export function lineRects(line: LineLayout): Rect[] {
+  const text = (t: TextLayout, outline: number): Rect => ({
+    x: t.x - outline,
+    y: t.baseline - ASCENT_EM * t.fontPx,
+    width: t.width + 2 * outline,
+    height: (ASCENT_EM + DESCENT_EM) * t.fontPx,
+  });
+  const rects = [text(line, line.outlinePx)];
+  const { label, countdown: c } = line;
+
+  if (label) rects.push(text(label, (line.outlinePx / line.fontPx) * label.fontPx));
+
+  if (c) {
+    rects.push({
+      x: c.x - c.radius,
+      y: c.y - c.radius,
+      width: (COUNTDOWN_DOTS - 1) * c.step + 2 * c.radius,
+      height: 2 * c.radius,
+    });
+  }
+
+  return rects;
+}
+
+/** The smallest rectangle around all of `rects`. */
+function union(rects: readonly Rect[]): Rect {
+  const x = Math.min(...rects.map((r) => r.x));
+  const y = Math.min(...rects.map((r) => r.y));
+
+  return {
+    x,
+    y,
+    width: Math.max(...rects.map((r) => r.x + r.width)) - x,
+    height: Math.max(...rects.map((r) => r.y + r.height)) - y,
+  };
+}
+
+/** Where a box goes when moved by (dx, dy) in the frame: what Singer.place holds for it. */
+export function movedPlace(box: BoxLayout, dx: number, dy: number, size: Size): { x: number; y: number } {
+  const top = box.top + dy;
+  const bottom = box.bottom + dy;
+  const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+  // Its top while its middle is in the upper half of the frame, its last baseline in the lower half.
+  return {
+    x: clamp01((box.x + dx) / size.width),
+    y: clamp01((top + bottom <= size.height ? top : bottom) / size.height),
   };
 }
 

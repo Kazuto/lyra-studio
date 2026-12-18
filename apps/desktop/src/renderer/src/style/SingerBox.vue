@@ -26,8 +26,11 @@ const style = computed(() => doc.value.style);
 const font = computed(() => ({ ...style.value.font, ...props.singer.font }));
 const sizePx = computed(() => Math.round(font.value.size * 1080));
 const color = computed(() => singerColors(style.value, doc.value, props.singer.id).sungFill);
-/** Whether anything about the box is the singer's own. */
+/** Whether the box's look is the singer's own. */
 const own = computed(() => props.singer.font !== undefined || props.singer.align !== undefined);
+const tags = computed(() =>
+  [own.value && 'Own look', props.singer.place && 'Moved'].filter(Boolean).join(' · '),
+);
 const align = computed({
   get: () => props.singer.align ?? style.value.align ?? 'center',
   set: (align: LineAlign) => change({ align }),
@@ -59,7 +62,7 @@ function setFamily(family: string): void {
     <span class="text-foreground min-w-0 flex-1 truncate" :style="{ fontFamily: cssFamily(font.family) }">
       {{ singer.name }}
     </span>
-    <span v-if="own" class="text-muted-foreground">Own look</span>
+    <span v-if="tags" class="text-muted-foreground">{{ tags }}</span>
     <Popover>
       <PopoverTrigger as-child>
         <Button
@@ -125,8 +128,23 @@ function setFamily(family: string): void {
             ]"
           />
         </div>
+        <div class="flex h-7 items-center justify-between gap-2 text-xs">
+          <span class="text-muted-foreground">{{
+            singer.place ? 'Moved in the preview' : 'Stacked with the others'
+          }}</span>
+          <Button
+            v-if="singer.place"
+            variant="ghost"
+            size="xs"
+            class="-mr-1.5"
+            @click="change({ place: undefined })"
+          >
+            Put back
+          </Button>
+        </div>
         <p class="text-muted-foreground text-xs text-pretty">
-          {{ singer.name }}’s lines take these over the style’s. Backing lines keep the style’s.
+          {{ singer.name }}’s lines take these over the style’s; backing lines keep the style’s. Drag the box
+          in the preview to move it.
         </p>
       </PopoverContent>
     </Popover>

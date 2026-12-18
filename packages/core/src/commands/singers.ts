@@ -46,13 +46,16 @@ export interface SingerBoxPatch {
   /** Merges into their font; a value left undefined goes back to the style's. */
   font?: Partial<Font> | undefined;
   align?: LineAlign | undefined;
+  place?: Singer['place'];
 }
 
-/** Sets how a singer's box looks when singers are apart, over the style. */
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+/** Sets how a singer's box looks and where it is when singers are apart, over the style. */
 export function setSingerBox(id: string, patch: SingerBoxPatch): Command {
   return {
     type: 'setSingerBox',
-    label: 'Change singer box',
+    label: 'place' in patch ? 'Move singer box' : 'Change singer box',
     recipe: (d) => {
       const singer = d.singers.find((s) => s.id === id);
 
@@ -72,6 +75,11 @@ export function setSingerBox(id: string, patch: SingerBoxPatch): Command {
       if ('align' in patch) {
         if (patch.align) singer.align = patch.align;
         else delete singer.align;
+      }
+
+      if ('place' in patch) {
+        if (patch.place) singer.place = { x: clamp01(patch.place.x), y: clamp01(patch.place.y) };
+        else delete singer.place;
       }
     },
   };

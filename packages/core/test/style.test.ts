@@ -144,6 +144,16 @@ describe('singers', () => {
     expect(h.doc.singers.map((s) => s.align)).toEqual([undefined]);
   });
 
+  test("a singer's box is moved within the frame, and put back with the others", () => {
+    const h = new History(makeProject());
+
+    h.execute(setSingerBox('singer-1', { place: { x: 0.25, y: 1.2 } }));
+    expect(h.doc.singers[0]!.place).toEqual({ x: 0.25, y: 1 });
+    expect(h.undoLabel()).toBe('Move singer box');
+    h.execute(setSingerBox('singer-1', { place: undefined }));
+    expect('place' in h.doc.singers[0]!).toBe(false);
+  });
+
   test('syllables go to another singer; a line all one singer sings becomes theirs', () => {
     const h = new History(makeProject());
 

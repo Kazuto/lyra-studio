@@ -17,6 +17,7 @@ import { overlayFonts } from '@lyra/render';
 import { useBackgroundStore } from '../stores/background';
 import { useProjectStore } from '../stores/project';
 import { useTransportStore } from '../stores/transport';
+import BoxHandles from './BoxHandles.vue';
 import { loopDistance, loopedSeconds } from './video-sync';
 
 /** How far a playing video may drift from the song before it is sought back. */
@@ -196,6 +197,7 @@ onBeforeUnmount(() => {
     ></canvas>
     <div v-if="media" class="absolute inset-0 size-full bg-black" :style="{ opacity: media.dim }"></div>
     <canvas ref="canvas" class="relative block size-full" data-testid="preview"></canvas>
+    <BoxHandles v-if="layout && layout.boxes.length > 0" :layout="layout" />
     <p v-if="background.preparing" :class="STATUS">Preparing video…</p>
     <p v-else-if="generated && unsupported" :class="STATUS">
       This computer can’t draw generated backgrounds, so the background color is used.

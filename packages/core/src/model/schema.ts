@@ -45,6 +45,14 @@ export const SingerSchema = z.object({
   font: FontSchema.partial().optional(),
   /** Their own alignment over the style's, when singers are apart. */
   align: LineAlignSchema.optional(),
+  /**
+   * Where their box is when singers are apart and it was moved, as fractions of the frame. `x` is where
+   * its lines line up (their left edge, middle or right edge, by its alignment). `y` is its top in the
+   * upper half (a text size above its first baseline) or its last baseline in the lower half, so a
+   * bigger text size grows the box away from the frame's edge. Left out, the box stacks with the
+   * others at the style's position.
+   */
+  place: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).optional(),
 });
 
 export const SyllableSchema = z
