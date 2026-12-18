@@ -2,12 +2,14 @@ import {
   lineTiming,
   placeLines,
   singerOf,
+  type Font,
   type Line,
   type LineAlign,
   type LinePlan,
   type Placement,
   type Ms,
   type Project,
+  type Singer,
   type Style,
   type Track,
   type WipeColors,
@@ -130,15 +132,27 @@ export function namedLineSpacing(lineSpacing: number): number {
   return gap + DESCENT_EM + NAME_BASELINE_EM + NAME_CAP_EM;
 }
 
+/** How a box's lead lines look: with singers apart, their singer's font and alignment over the style's. */
+interface BoxLook {
+  font: Font;
+  align: LineAlign;
+}
+
+/** A box's text size, and the baseline distance between its lines and to a line with a singer name above it. */
+interface BoxMetrics {
+  basePx: number;
+  spacing: number;
+  namedSpacing: number;
+}
+
 interface Geometry {
+  /** The style's text size, for backing lines and the title card. */
   basePx: number;
   /** The side margins: lines stay between them. */
   left: number;
   right: number;
   maxWidth: number;
-  /** Baseline distance between lead lines, and to a line with a singer name above it. */
-  spacing: number;
-  namedSpacing: number;
+  boxes: BoxMetrics[];
   /** Where a lead slot's lines go, unless one above them needs them further down (see layoutOverlay). */
   lead: (box: number, slot: number) => number;
   backing: (row: number) => number;
@@ -146,48 +160,78 @@ interface Geometry {
 
 /**
  * Baselines of the lead slots and backing rows. The lead block sits at the style's position: one box
- * of slots, or with singers apart a box per singer, stacked with a gap between them. Backing rows go
- * at the top of the frame or right above the lead block, clear of a singer name above its first
- * line, and below the block when it is at the top, clear of how far names can push its lines.
+ * of slots, or with singers apart a box per singer, each in its own text size, stacked with a gap
+ * between them. Backing rows go at the top of the frame or right above the lead block, clear of a
+ * singer name above its first line, and below the block when it is at the top, clear of how far
+ * names can push its lines.
  */
-function geometry(style: Style, linesPerPage: number, boxes: number, size: Size, names: boolean): Geometry {
+function geometry(
+  style: Style,
+  linesPerPage: number,
+  sizes: readonly number[],
+  size: Size,
+  names: boolean,
+): Geometry {
   const { height } = size;
   const basePx = style.font.size * height;
-  const spacing = style.lineSpacing * basePx;
-  const namedSpacing = namedLineSpacing(style.lineSpacing) * basePx;
+  const boxes = sizes.map((s): BoxMetrics => {
+    const px = s * height;
+
+    return {
+      basePx: px,
+      spacing: style.lineSpacing * px,
+      namedSpacing: namedLineSpacing(style.lineSpacing) * px,
+    };
+  });
   const backingPx = basePx * style.backing.scale;
   const backingSpacing = style.lineSpacing * backingPx;
-  const gap = BOX_GAP * spacing;
-  const last = boxes * linesPerPage - 1;
+  const rows = linesPerPage - 1;
+  // Each box's first baseline below the stack's first one: the box above's lines, then half a line
+  // more than usual.
+  const offsets = [0];
 
-  const lead = (box: number, slot: number) => {
-    const row = box * linesPerPage + slot;
+  boxes.slice(1).forEach((box, i) => {
+    const above = boxes[i]!;
 
-    if (style.position === 'top') return height * style.margin + basePx + row * spacing + box * gap;
+    offsets.push(offsets[i]! + rows * above.spacing + ((1 + BOX_GAP) * (above.spacing + box.spacing)) / 2);
+  });
 
-    if (style.position === 'center')
-      return height / 2 + (row - last / 2) * spacing + (box - (boxes - 1) / 2) * gap + 0.35 * basePx;
+  const first = boxes[0]!;
+  const last = boxes.at(-1)!;
+  const depth = offsets.at(-1)! + rows * last.spacing;
+  const top =
+    style.position === 'top'
+      ? height * style.margin + first.basePx
+      : style.position === 'center'
+        ? (height - depth) / 2 + 0.35 * first.basePx
+        : height * (1 - style.margin) - depth;
 
-    return height * (1 - style.margin) - (last - row) * spacing - (boxes - 1 - box) * gap;
-  };
+  const lead = (box: number, slot: number) => top + offsets[box]! + slot * boxes[box]!.spacing;
 
-  const between = (spacing + backingSpacing) / 2;
-  const nameReach = names ? (NAME_BASELINE_EM + NAME_CAP_EM - ASCENT_EM) * basePx : 0;
-  const pushed = names ? last * Math.max(0, namedSpacing - spacing) : 0;
+  const nameReach = names ? (NAME_BASELINE_EM + NAME_CAP_EM - ASCENT_EM) * first.basePx : 0;
+  // Every row but the first can go further down for a name.
+  const pushed = names
+    ? boxes.reduce(
+        (sum, b, i) => sum + (i === 0 ? rows : linesPerPage) * Math.max(0, b.namedSpacing - b.spacing),
+        0,
+      )
+    : 0;
 
   const backing = (row: number) => {
     if (style.position === 'top')
-      return lead(boxes - 1, linesPerPage - 1) + pushed + between + row * backingSpacing;
+      return (
+        lead(boxes.length - 1, rows) + pushed + (last.spacing + backingSpacing) / 2 + row * backingSpacing
+      );
 
     if (style.backing.position === 'top') return height * style.margin + backingPx + row * backingSpacing;
 
-    return lead(0, 0) - between - nameReach - row * backingSpacing;
+    return lead(0, 0) - (first.spacing + backingSpacing) / 2 - nameReach - row * backingSpacing;
   };
 
   const left = size.width * style.sideMargin;
   const right = size.width - left;
 
-  return { basePx, left, right, maxWidth: right - left, spacing, namedSpacing, lead, backing };
+  return { basePx, left, right, maxWidth: right - left, boxes, lead, backing };
 }
 
 /** Lays out text at `baseline`, shrunk to fit `maxWidth`, with its left edge where `xOf` puts its width. */
@@ -287,12 +331,37 @@ export function layoutOverlay(
   const lead = project.lines.filter((l) => !l.backing);
   const leadIndex = new Map(lead.map((l, i) => [l.id, i]));
   const names = style.singerNames && new Set(lead.map((l) => l.singerId)).size > 1;
-  const g = geometry(style, linesPerPage, plan.boxes, size, names);
-  const align = style.align ?? 'center';
-  const anchorX = g.left + (g.right - g.left) * ALIGN_AT[align];
+  const singersById = new Map(project.singers.map((s) => [s.id, s]));
+  // Each box's singer when singers are apart: their font and alignment go over the style's.
+  const boxSingers: (Singer | undefined)[] = Array.from({ length: plan.boxes }, () => undefined);
+
+  if (project.paging.singers === 'apart') {
+    for (const p of plan.placements) {
+      if (p.track === 'lead') boxSingers[p.box] = singersById.get(linesById.get(p.lineId)!.singerId);
+    }
+  }
+
+  const styleLook: BoxLook = { font: style.font, align: style.align ?? 'center' };
+  const looks = boxSingers.map((singer): BoxLook => ({
+    font: { ...style.font, ...singer?.font },
+    align: singer?.align ?? styleLook.align,
+  }));
+  const g = geometry(
+    style,
+    linesPerPage,
+    looks.map((l) => l.font.size),
+    size,
+    names,
+  );
   // A line goes by its anchor, but never past a side margin.
   const inFrame = (x: number, width: number) => Math.min(Math.max(x, g.left), g.right - width);
-  const xOf = (width: number) => inFrame(anchorX - width * ALIGN_AT[align], width);
+
+  const xFor = (align: LineAlign) => {
+    const anchor = g.left + (g.right - g.left) * ALIGN_AT[align];
+
+    return (width: number) => inFrame(anchor - width * ALIGN_AT[align], width);
+  };
+
   const pageOf = new Map(plan.placements.map((p) => [p.lineId, p.page]));
   const nameOf = new Map(project.singers.map((s) => [s.id, s.name.trim().toUpperCase()]));
   const lineBefore = (line: Line) => lead[(leadIndex.get(line.id) ?? 0) - 1];
@@ -325,7 +394,8 @@ export function layoutOverlay(
     .sort((a, b) => rowOf(a) - rowOf(b));
 
   for (const p of leadPlacements) {
-    const distance = nameAbove(p) ? g.namedSpacing : g.spacing;
+    const box = g.boxes[p.box]!;
+    const distance = nameAbove(p) ? box.namedSpacing : box.spacing;
     let baseline = g.lead(p.box, p.slot);
 
     for (const q of leadPlacements) {
@@ -341,11 +411,14 @@ export function layoutOverlay(
   const lines = plan.placements.map((placement): LineLayout => {
     const line = linesById.get(placement.lineId)!;
     const backing = placement.track === 'backing';
-    const px = backing ? g.basePx * style.backing.scale : g.basePx;
-    const font = (fontPx: number) => cssFont(style.font, fontPx, backing && style.backing.italic);
+    // Backing lines keep the style's look; lead lines take their box's.
+    const look = backing ? styleLook : looks[placement.box]!;
+    const basePx = g.boxes[placement.box]!.basePx;
+    const px = backing ? g.basePx * style.backing.scale : basePx;
+    const font = (fontPx: number) => cssFont(look.font, fontPx, backing && style.backing.italic);
     const baseline = backing ? g.backing(placement.slot) : leadBaseline.get(line.id)!;
     const text = line.words.map((w) => w.syllables.map((s) => s.text).join('')).join(' ');
-    const fitted = fitText(text, font, px, g.maxWidth, baseline, measurer, xOf);
+    const fitted = fitText(text, font, px, g.maxWidth, baseline, measurer, xFor(look.align));
     const boxes: (WipeSegment & { word: number })[] = [];
     let prefix = '';
 
@@ -363,11 +436,11 @@ export function layoutOverlay(
     const colors = lineColors(style, project, line);
     const before = lineBefore(line);
     const name = nameAbove(placement);
-    const named = name ? labelFor(name, style, fitted, g.basePx, measurer, align, inFrame) : null;
+    const named = name ? labelFor(name, look, fitted, basePx, measurer, inFrame) : null;
     const countdown = backing
       ? null
-      : countdownFor(line, before, style, placement.showAt, fitted, named, g.basePx, align);
-    const label = named && countdown && align === 'left' ? afterDots(named, countdown, g.basePx) : named;
+      : countdownFor(line, before, style, placement.showAt, fitted, named, basePx, look.align);
+    const label = named && countdown && look.align === 'left' ? afterDots(named, countdown, basePx) : named;
 
     return {
       ...fitted,
@@ -396,15 +469,14 @@ export function layoutOverlay(
 
 function labelFor(
   name: string,
-  style: Style,
+  { font: { family }, align }: BoxLook,
   fitted: TextLayout,
   basePx: number,
   measurer: TextMeasurer,
-  align: LineAlign,
   inFrame: (x: number, width: number) => number,
 ): TextLayout {
   const fontPx = NAME_SIZE_EM * basePx;
-  const font = cssFont({ family: style.font.family, weight: 700 }, fontPx);
+  const font = cssFont({ family, weight: 700 }, fontPx);
   const width = measurer.measure(name, font);
 
   // Above the line, lined up with it.

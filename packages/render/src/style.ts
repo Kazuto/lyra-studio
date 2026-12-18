@@ -72,9 +72,12 @@ export function overlayFonts(project: Project): { fonts: string[]; text: string 
     l.words.map((w) => w.syllables.map((s) => s.text).join('')).join(' '),
   );
   const names = project.singers.map((s) => s.name.toUpperCase());
+  // With singers apart, a singer's own font draws their lines.
+  const own =
+    project.paging.singers === 'apart' ? project.singers.map((s) => cssFont({ ...font, ...s.font }, 16)) : [];
 
   return {
-    fonts: [cssFont(font, 16), ...(backing.italic ? [cssFont(font, 16, true)] : [])],
+    fonts: [...new Set([cssFont(font, 16), ...(backing.italic ? [cssFont(font, 16, true)] : []), ...own])],
     text: [...lyrics, ...names, project.meta.title, project.meta.artist].join('\n'),
   };
 }

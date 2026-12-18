@@ -380,6 +380,51 @@ describe('singers apart', () => {
     expect(below.ooh!.baseline).toBeCloseTo(below['seven eight']!.baseline + between);
   });
 
+  test("a singer's own text size, font and alignment for their box; the boxes keep half a line between", () => {
+    const l = lines(text, (d) => {
+      d.style.singerNames = true;
+      d.singers[0]!.font = { size: 2 * STYLE.font.size, family: 'Lyra Oswald' };
+      d.singers[0]!.align = 'left';
+    });
+    const mira = l['one two']!;
+    const theo = l['three four']!;
+    const bottom = 1080 * (1 - STYLE.margin);
+
+    expect(mira.fontPx).toBeCloseTo(2 * BASE_PX);
+    expect(mira.font).toContain('Oswald');
+    expect(mira.label!.font).toContain('Oswald');
+    expect(mira.x).toBeCloseTo(1920 * STYLE.sideMargin);
+    expect(theo.fontPx).toBeCloseTo(BASE_PX);
+    expect(theo.font).not.toContain('Oswald');
+    expect(theo.x).toBeCloseTo((1920 - theo.width) / 2);
+    // Mira's lines are twice as far apart, and the gap between the boxes is between the two.
+    expect(l['seven eight']!.baseline).toBeCloseTo(bottom);
+    expect(l['five six']!.baseline - mira.baseline).toBeCloseTo(2 * SPACING);
+    expect(theo.baseline - l['five six']!.baseline).toBeCloseTo(1.5 * 1.5 * SPACING);
+  });
+
+  test("together, a singer's own look is left aside", () => {
+    const own = (singers: 'apart' | 'together') =>
+      project(text, (d) => {
+        d.paging.singers = singers;
+        d.singers[0]!.font = { size: 2 * STYLE.font.size, family: 'Lyra Oswald' };
+        d.singers[0]!.align = 'left';
+      });
+
+    expect(layoutOf(own('together'))).toEqual(
+      layoutOf(
+        produce(own('together'), (d) => {
+          d.singers = d.singers.map(({ font: _, align: __, ...s }) => s);
+        }),
+      ),
+    );
+    const oswald = (singers: 'apart' | 'together') =>
+      overlayFonts(own(singers)).fonts.filter((f) => f.includes('Oswald'));
+
+    expect(oswald('together')).toEqual([]);
+    expect(oswald('apart')).toHaveLength(1);
+  });
+
   test('with one singer, apart is the same as together', () => {
     const one = project('one\ntwo\nthree');
 
