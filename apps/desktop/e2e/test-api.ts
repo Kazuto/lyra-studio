@@ -42,6 +42,7 @@ declare global {
         variant?: {
           style?: Record<string, unknown>;
           paging?: Record<string, unknown>;
+          singers?: Record<string, unknown>[];
           background?: Record<string, unknown>;
         },
       ): Promise<string[]>;

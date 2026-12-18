@@ -158,9 +158,14 @@ The **Style** tab (or the **2** key) changes how the video looks. The preview sh
   above lines** shows who sings.
 - **Wipe:** by syllable, word or line, with an optional soft edge.
 - **Layout:** 1 to 4 lines on screen, **Rolling** (a line at a time) or **By page**, at the top, center or
-  bottom. With several singers, **Singers: Apart** gives each singer a box of their own, one under the
-  other in the order of their lanes. Each box shows its singer's next lines while another singer is still
-  singing, which suits duets where the singers take turns.
+  bottom, lined up **Left**, **Center** or **Right**. With several singers, **Singers: Apart** gives each
+  singer a box of their own, one under the other in the order of their lanes. Each box shows its singer's
+  next lines while another singer is still singing, which suits duets where the singers take turns.
+- **Singer boxes:** with **Apart**, each singer has a row under Layout. Its button opens their box: a font,
+  size and alignment of their own (backing lines keep the style's). Drag a box in the preview to put it
+  anywhere: it snaps to the middle and the margins and to the other boxes, and **Shift** moves it freely.
+  Or click it and use the arrow keys (**Shift** for single pixels). A double-click puts it back with the
+  others. A box that covers another singer's lines turns red: its badge lists when, with **Go there**.
 - **Background:** a color, a picture, a looping video, or a **Generated** pattern that lights up in the
   singers' colors as lines are sung. **Dim** darkens it so the lyrics stay readable.
 - **Between lines:** a **title card** before the singing starts and **countdown dots** before the first

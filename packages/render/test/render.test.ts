@@ -8,6 +8,7 @@ import {
   parseLyrics,
   syllableSequence,
   turnColors,
+  type LineAlign,
   type Project,
 } from '@lyra/core';
 import {
@@ -15,7 +16,10 @@ import {
   cssFamily,
   frameKey,
   frameState,
+  boxConflicts,
   layoutOverlay,
+  lineRects,
+  movedPlace,
   NAME_BASELINE_EM,
   namedLineSpacing,
   overlayFonts,
@@ -379,16 +383,155 @@ describe('singers apart', () => {
     expect(below.ooh!.baseline).toBeCloseTo(below['seven eight']!.baseline + between);
   });
 
-  test('with one singer, apart is the same as together', () => {
-    const one = project('one\ntwo\nthree');
+  test("a singer's own text size, font and alignment for their box; the boxes keep half a line between", () => {
+    const l = lines(text, (d) => {
+      d.style.singerNames = true;
+      d.singers[0]!.font = { size: 2 * STYLE.font.size, family: 'Lyra Oswald' };
+      d.singers[0]!.align = 'left';
+    });
+    const mira = l['one two']!;
+    const theo = l['three four']!;
+    const bottom = 1080 * (1 - STYLE.margin);
 
-    expect(
+    expect(mira.fontPx).toBeCloseTo(2 * BASE_PX);
+    expect(mira.font).toContain('Oswald');
+    expect(mira.label!.font).toContain('Oswald');
+    expect(mira.x).toBeCloseTo(1920 * STYLE.sideMargin);
+    expect(theo.fontPx).toBeCloseTo(BASE_PX);
+    expect(theo.font).not.toContain('Oswald');
+    expect(theo.x).toBeCloseTo((1920 - theo.width) / 2);
+    // Mira's lines are twice as far apart, and the gap between the boxes is between the two.
+    expect(l['seven eight']!.baseline).toBeCloseTo(bottom);
+    expect(l['five six']!.baseline - mira.baseline).toBeCloseTo(2 * SPACING);
+    expect(theo.baseline - l['five six']!.baseline).toBeCloseTo(1.5 * 1.5 * SPACING);
+  });
+
+  test("together, a singer's own look is left aside", () => {
+    const own = (singers: 'apart' | 'together') =>
+      project(text, (d) => {
+        d.paging.singers = singers;
+        d.singers[0]!.font = { size: 2 * STYLE.font.size, family: 'Lyra Oswald' };
+        d.singers[0]!.align = 'left';
+      });
+
+    expect(layoutOf(own('together'))).toEqual(
       layoutOf(
-        produce(one, (d) => {
-          d.paging.singers = 'apart';
+        produce(own('together'), (d) => {
+          d.singers = d.singers.map(({ font: _, align: __, ...s }) => s);
         }),
       ),
-    ).toEqual(layoutOf(one));
+    );
+    const oswald = (singers: 'apart' | 'together') =>
+      overlayFonts(own(singers)).fonts.filter((f) => f.includes('Oswald'));
+
+    expect(oswald('together')).toEqual([]);
+    expect(oswald('apart')).toHaveLength(1);
+  });
+
+  test('with one singer, apart lays out the same as together', () => {
+    const one = project('one\ntwo\nthree');
+    const apart = layoutOf(
+      produce(one, (d) => {
+        d.paging.singers = 'apart';
+      }),
+    );
+
+    expect(apart.lines).toEqual(layoutOf(one).lines);
+    expect(apart.boxes.map((b) => b.singerId)).toEqual([one.singers[0]!.id]);
+    expect(layoutOf(one).boxes).toEqual([]);
+  });
+
+  describe('a moved box', () => {
+    const moved = (place: { x: number; y: number }, edit: (d: Draft<Project>) => void = () => {}) =>
+      layoutOf(
+        project(text, (d) => {
+          d.paging.singers = 'apart';
+          d.singers[0]!.place = place;
+          edit(d);
+        }),
+      );
+    const byText = (layout: ReturnType<typeof layoutOf>) =>
+      Object.fromEntries(layout.lines.map((l) => [l.text, l]));
+
+    test('in the upper half keeps its top, in the lower half its last baseline; the others stack without it', () => {
+      const upper = byText(moved({ x: 0.5, y: 0.1 }));
+      const lower = byText(moved({ x: 0.5, y: 0.7 }));
+      const bottom = 1080 * (1 - STYLE.margin);
+
+      expect(upper['one two']!.baseline).toBeCloseTo(108 + BASE_PX);
+      expect(upper['five six']!.baseline).toBeCloseTo(108 + BASE_PX + SPACING);
+      expect(lower['five six']!.baseline).toBeCloseTo(756);
+      // Theo stacks alone at the bottom.
+      expect(upper['seven eight']!.baseline).toBeCloseTo(bottom);
+      expect(upper['three four']!.baseline).toBeCloseTo(bottom - SPACING);
+    });
+
+    test('its lines line up where it was put, within the side margins', () => {
+      const left = byText(moved({ x: 0.3, y: 0.1 }, (d) => (d.singers[0]!.align = 'left')));
+      const right = byText(moved({ x: 0.3, y: 0.1 }, (d) => (d.singers[0]!.align = 'right')));
+      const center = byText(moved({ x: 0.3, y: 0.1 }));
+      const edge = byText(moved({ x: 0.99, y: 0.1 }, (d) => (d.singers[0]!.align = 'left')));
+
+      expect(left['one two']!.x).toBeCloseTo(576);
+      expect(right['one two']!.x + right['one two']!.width).toBeCloseTo(576);
+      expect(center['one two']!.x + center['one two']!.width / 2).toBeCloseTo(576);
+      expect(edge['one two']!.x + edge['one two']!.width).toBeCloseTo(1920 * (1 - STYLE.sideMargin));
+    });
+
+    test('moving a box by some distance moves its lines by as much, across the middle too', () => {
+      const before = layoutOf(project(text, (d) => (d.paging.singers = 'apart')));
+      const mira = before.boxes[0]!;
+
+      for (const [dx, dy] of [
+        [-200, -400],
+        [150, -40],
+      ] as const) {
+        const after = moved(movedPlace(mira, dx, dy, SIZE));
+
+        expect(after.boxes[0]).toMatchObject({ placed: true, x: mira.x + dx, top: mira.top + dy });
+        expect(after.lines[0]!.baseline).toBeCloseTo(before.lines[0]!.baseline + dy);
+      }
+    });
+
+    test('boxes conflict where their lines overlap while both are on screen, merged per singer', () => {
+      // Mira's box moved onto Theo's: her pages (one two / five six) show with his.
+      const onTop = moved({ x: 0.5, y: 0.95 });
+      const conflicts = boxConflicts(onTop);
+      const [mira, theo] = onTop.boxes.map((b) => b.singerId);
+      const both = onTop.lines.filter((l) => l.text === 'one two' || l.text === 'three four');
+
+      expect(conflicts.get(mira!)).toEqual([
+        {
+          singerId: theo,
+          from: Math.max(...both.map((l) => l.showAt)),
+          // Until Mira's last page clears, before Theo's.
+          to: Math.max(...onTop.lines.filter((l) => l.box === 0).map((l) => l.clearAt)),
+        },
+      ]);
+      expect(conflicts.get(theo!)).toEqual([{ ...conflicts.get(mira!)![0], singerId: mira }]);
+      expect(boxConflicts(moved({ x: 0.5, y: 0.1 })).size).toBe(0);
+      expect(boxConflicts(layoutOf(project(text, (d) => (d.paging.singers = 'apart')))).size).toBe(0);
+    });
+
+    test("a box's bounds cover its lines, names and countdowns over the song", () => {
+      const layout = moved({ x: 0.5, y: 0.1 }, (d) => {
+        d.style.singerNames = true;
+        d.style.countdown.enabled = true;
+      });
+      const mira = layout.boxes[0]!.bounds;
+      const rects = layout.lines
+        .filter((l) => l.text === 'one two' || l.text === 'five six')
+        .flatMap(lineRects);
+
+      expect(rects.length).toBeGreaterThan(2);
+
+      for (const r of rects) {
+        expect(r.x).toBeGreaterThanOrEqual(mira.x);
+        expect(r.y).toBeGreaterThanOrEqual(mira.y);
+        expect(r.x + r.width).toBeLessThanOrEqual(mira.x + mira.width + 1e-9);
+        expect(r.y + r.height).toBeLessThanOrEqual(mira.y + mira.height + 1e-9);
+      }
+    });
   });
 });
 
@@ -440,6 +583,48 @@ describe('countdown', () => {
 
   test('not when switched off', () => {
     expect(countdown(false).lines.every((l) => l.countdown === null)).toBe(true);
+  });
+});
+
+describe('alignment', () => {
+  const MARGIN = 1920 * STYLE.sideMargin;
+  const first = (align: LineAlign | undefined, edit: (d: Draft<Project>) => void = () => {}) =>
+    layoutOf(
+      project('[Mira]\none two\n[Theo]\nthree', (d) => {
+        d.style.align = align;
+        edit(d);
+      }),
+    ).lines[0]!;
+
+  test('on the left or the right margin, or centered when left out', () => {
+    const left = first('left');
+    const right = first('right');
+    const center = first(undefined);
+
+    expect(left.x).toBeCloseTo(MARGIN);
+    expect(right.x + right.width).toBeCloseTo(1920 - MARGIN);
+    expect(center.x).toBeCloseTo((1920 - center.width) / 2);
+    expect(first('center')).toEqual(center);
+  });
+
+  test("a singer's name lines up with its line", () => {
+    const named = (align: LineAlign) => first(align, (d) => (d.style.singerNames = true));
+    const left = named('left');
+    const right = named('right');
+
+    expect(left.label!.x).toBeCloseTo(left.x);
+    expect(right.label!.x + right.label!.width).toBeCloseTo(right.x + right.width);
+  });
+
+  test('left-aligned, the countdown goes first and the name right after it', () => {
+    const line = first('left', (d) => {
+      d.style.singerNames = true;
+      d.style.countdown.enabled = true;
+    });
+    const dots = line.countdown!;
+
+    expect(dots.x - dots.radius).toBeCloseTo(line.x);
+    expect(line.label!.x).toBeCloseTo(dots.x + 2 * dots.step + dots.radius + 0.3 * BASE_PX);
   });
 });
 

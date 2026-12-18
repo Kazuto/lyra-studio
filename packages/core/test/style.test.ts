@@ -15,6 +15,7 @@ import {
   setLinesSinger,
   setPageBreak,
   setPageTime,
+  setSingerBox,
   setSingerColors,
   setStyle,
   setSyllablesSinger,
@@ -70,6 +71,18 @@ describe('style commands', () => {
     expect(h.doc.style).toEqual(defaultStyle());
   });
 
+  test('centered is the alignment left out, so a style set back to it matches its preset again', () => {
+    const h = new History(makeProject());
+    const classic = BUILT_IN_PRESETS[0]!.preset;
+
+    h.execute(setStyle({ align: 'left' }));
+    expect(h.doc.style.align).toBe('left');
+    expect(matchesPreset(h.doc.style, classic)).toBe(false);
+    h.execute(setStyle({ align: undefined }));
+    expect(matchesPreset(h.doc.style, classic)).toBe(true);
+    expect(serializeProject(h.doc)).not.toContain('"align"');
+  });
+
   test('a preset replaces the style and takes its background color, keeping a picture', () => {
     const h = new History(makeProject());
     const picture = {
@@ -111,6 +124,34 @@ describe('singers', () => {
     expect(h.doc.singers).toHaveLength(1);
     h.execute(setSingerColors('theo', {}));
     expect(h.doc.singers[0]!.colors).toBeUndefined();
+  });
+
+  test("a singer's box has its own font and alignment over the style's, merged and taken back", () => {
+    const h = new History(makeProject());
+    const singer = () => h.doc.singers[0]!;
+
+    h.execute(setSingerBox('singer-1', { font: { family: 'Lyra Oswald', size: 0.08 }, align: 'left' }));
+    h.execute(setSingerBox('singer-1', { font: { size: 0.1 } }));
+    expect(singer()).toMatchObject({ font: { family: 'Lyra Oswald', size: 0.1 }, align: 'left' });
+    expect(h.undoLabel()).toBe('Change singer box');
+
+    h.execute(setSingerBox('singer-1', { font: { family: undefined }, align: undefined }));
+    expect(singer().font).toEqual({ size: 0.1 });
+    expect('align' in singer()).toBe(false);
+    h.execute(setSingerBox('singer-1', { font: undefined }));
+    expect('font' in singer()).toBe(false);
+    h.execute(setSingerBox('nobody', { align: 'right' }));
+    expect(h.doc.singers.map((s) => s.align)).toEqual([undefined]);
+  });
+
+  test("a singer's box is moved within the frame, and put back with the others", () => {
+    const h = new History(makeProject());
+
+    h.execute(setSingerBox('singer-1', { place: { x: 0.25, y: 1.2 } }));
+    expect(h.doc.singers[0]!.place).toEqual({ x: 0.25, y: 1 });
+    expect(h.undoLabel()).toBe('Move singer box');
+    h.execute(setSingerBox('singer-1', { place: undefined }));
+    expect('place' in h.doc.singers[0]!).toBe(false);
   });
 
   test('syllables go to another singer; a line all one singer sings becomes theirs', () => {

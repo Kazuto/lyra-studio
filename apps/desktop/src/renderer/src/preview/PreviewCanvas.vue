@@ -1,22 +1,23 @@
 <script setup lang="ts">
 // The video as it will look: the background (color, picture or video, dimmed, or a generated one
 // drawn by WebGL) under a transparent canvas with the lyrics.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
   createGeneratedRenderer,
   generatedFrame,
   generatedSize,
   singingCues,
   type GeneratedRenderer,
-  type OverlayLayout,
   type SingingCues,
 } from '@lyra/render';
 import { drawFrame, layoutFor } from '../render/overlay';
 import { loadProjectFonts } from '../render/fonts';
 import { overlayFonts } from '@lyra/render';
 import { useBackgroundStore } from '../stores/background';
+import { useOverlayStore } from '../stores/overlay';
 import { useProjectStore } from '../stores/project';
 import { useTransportStore } from '../stores/transport';
+import BoxHandles from './BoxHandles.vue';
 import { loopDistance, loopedSeconds } from './video-sync';
 
 /** How far a playing video may drift from the song before it is sought back. */
@@ -41,7 +42,7 @@ const generated = computed(() => project.doc?.background.kind === 'generated');
 const unsupported = ref(false);
 let renderer: GeneratedRenderer | null = null;
 let cues: SingingCues | null = null;
-const layout = shallowRef<OverlayLayout | null>(null);
+const overlay = useOverlayStore();
 /** Counts finished font loads: the layout is measured again after each. */
 const fontLoads = ref(0);
 let raf = 0;
@@ -67,7 +68,7 @@ watch(
       }
     }
 
-    layout.value = doc ? layoutFor(doc) : null;
+    overlay.layout = doc ? layoutFor(doc) : null;
     cues = doc ? singingCues(doc) : null;
     dirty = true;
   },
@@ -109,7 +110,7 @@ function frame(): void {
   const el = canvas.value;
   const doc = project.doc;
 
-  if (!el || !doc || !layout.value) return;
+  if (!el || !doc || !overlay.layout) return;
 
   const t = transport.nowMs();
 
@@ -132,7 +133,7 @@ function frame(): void {
     renderer!.draw(g);
   }
 
-  drawFrame(el.getContext('2d')!, layout.value, t, el.width, el.height);
+  drawFrame(el.getContext('2d')!, overlay.layout, t, el.width, el.height);
   drawnAt = t;
   dirty = false;
 }
@@ -196,6 +197,7 @@ onBeforeUnmount(() => {
     ></canvas>
     <div v-if="media" class="absolute inset-0 size-full bg-black" :style="{ opacity: media.dim }"></div>
     <canvas ref="canvas" class="relative block size-full" data-testid="preview"></canvas>
+    <BoxHandles v-if="overlay.layout && overlay.layout.boxes.length > 0" :layout="overlay.layout" />
     <p v-if="background.preparing" :class="STATUS">Preparing video…</p>
     <p v-else-if="generated && unsupported" :class="STATUS">
       This computer can’t draw generated backgrounds, so the background color is used.

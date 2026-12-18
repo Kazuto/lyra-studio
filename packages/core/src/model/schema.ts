@@ -27,10 +27,32 @@ export const WipeColorsSchema = z.object({
   sungOutline: ColorSchema,
 });
 
+export const FontSchema = z.object({
+  /** CSS family name: a font the app bundles ("Lyra …") or one installed on the computer. */
+  family: z.string().min(1),
+  weight: z.number().int().min(100).max(900),
+  /** Text size as a fraction of the frame height. */
+  size: z.number().min(0.02).max(0.3),
+});
+
+export const LineAlignSchema = z.enum(['left', 'center', 'right']);
+
 export const SingerSchema = z.object({
   id: IdSchema,
   name: z.string(),
   colors: WipeColorsSchema.partial().optional(),
+  /** Their own font over the style's, for their lead lines when singers are apart. */
+  font: FontSchema.partial().optional(),
+  /** Their own alignment over the style's, when singers are apart. */
+  align: LineAlignSchema.optional(),
+  /**
+   * Where their box is when singers are apart and it was moved, as fractions of the frame. `x` is where
+   * its lines line up (their left edge, middle or right edge, by its alignment). `y` is its top in the
+   * upper half (a text size above its first baseline) or its last baseline in the lower half, so a
+   * bigger text size grows the box away from the frame's edge. Left out, the box stacks with the
+   * others at the style's position.
+   */
+  place: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).optional(),
 });
 
 export const SyllableSchema = z
@@ -84,14 +106,6 @@ export const PagingSchema = z.object({
   overrides: z.array(PageOverrideSchema),
 });
 
-export const FontSchema = z.object({
-  /** CSS family name: a font the app bundles ("Lyra …") or one installed on the computer. */
-  family: z.string().min(1),
-  weight: z.number().int().min(100).max(900),
-  /** Text size as a fraction of the frame height. */
-  size: z.number().min(0.02).max(0.3),
-});
-
 /** How backing-vocal lines look. Their colors are layered over their singer's. */
 export const BackingStyleSchema = z.object({
   /** At the top of the frame, or just above the lead lines. */
@@ -119,6 +133,8 @@ export const StyleSchema = z.object({
   sideMargin: z.number().min(0).max(0.3),
   /** Where the lead lines sit on the frame. */
   position: z.enum(['bottom', 'center', 'top']),
+  /** How the lines line up: on the left or right margin, or centered (left out). */
+  align: LineAlignSchema.optional(),
   /** Fade in and out of lines and pages. */
   fadeMs: MsSchema.max(2000),
   /** Each singer's colors default to these. */
@@ -217,6 +233,7 @@ export type PagingSettings = Omit<Paging, 'overrides'>;
 export type Font = z.infer<typeof FontSchema>;
 export type BackingStyle = z.infer<typeof BackingStyleSchema>;
 export type Style = z.infer<typeof StyleSchema>;
+export type LineAlign = z.infer<typeof LineAlignSchema>;
 export type ImageRef = z.infer<typeof ImageRefSchema>;
 export type VideoRef = z.infer<typeof VideoRefSchema>;
 export type Generated = z.infer<typeof GeneratedSchema>;

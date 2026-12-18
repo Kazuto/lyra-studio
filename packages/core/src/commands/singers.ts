@@ -1,6 +1,6 @@
 import type { Command } from '../history/command';
 import { singerOf } from '../model/queries';
-import type { Singer, WipeColors } from '../model/schema';
+import type { Font, LineAlign, Singer, WipeColors } from '../model/schema';
 import { clearLineTiming, fitsInTrack } from '../timing/tracks';
 
 export function addSinger(singer: Singer): Command {
@@ -37,6 +37,50 @@ export function setSingerColors(id: string, colors: Partial<WipeColors> | undefi
 
       if (colors && Object.keys(colors).length > 0) singer.colors = colors;
       else delete singer.colors;
+    },
+  };
+}
+
+/** A change to a singer's box: a value replaces theirs, undefined goes back to the style's. */
+export interface SingerBoxPatch {
+  /** Merges into their font; a value left undefined goes back to the style's. */
+  font?: Partial<Font> | undefined;
+  align?: LineAlign | undefined;
+  place?: Singer['place'];
+}
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+/** Sets how a singer's box looks and where it is when singers are apart, over the style. */
+export function setSingerBox(id: string, patch: SingerBoxPatch): Command {
+  return {
+    type: 'setSingerBox',
+    label: 'place' in patch ? 'Move singer box' : 'Change singer box',
+    recipe: (d) => {
+      const singer = d.singers.find((s) => s.id === id);
+
+      if (!singer) return;
+
+      if ('font' in patch) {
+        const font: Partial<Font> = patch.font ? { ...singer.font, ...patch.font } : {};
+
+        for (const key of Object.keys(font) as (keyof Font)[]) {
+          if (font[key] === undefined) delete font[key];
+        }
+
+        if (Object.keys(font).length > 0) singer.font = font;
+        else delete singer.font;
+      }
+
+      if ('align' in patch) {
+        if (patch.align) singer.align = patch.align;
+        else delete singer.align;
+      }
+
+      if ('place' in patch) {
+        if (patch.place) singer.place = { x: clamp01(patch.place.x), y: clamp01(patch.place.y) };
+        else delete singer.place;
+      }
     },
   };
 }
