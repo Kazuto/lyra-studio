@@ -8,6 +8,7 @@ import {
   parseLyrics,
   syllableSequence,
   turnColors,
+  type LineAlign,
   type Project,
 } from '@lyra/core';
 import {
@@ -440,6 +441,48 @@ describe('countdown', () => {
 
   test('not when switched off', () => {
     expect(countdown(false).lines.every((l) => l.countdown === null)).toBe(true);
+  });
+});
+
+describe('alignment', () => {
+  const MARGIN = 1920 * STYLE.sideMargin;
+  const first = (align: LineAlign | undefined, edit: (d: Draft<Project>) => void = () => {}) =>
+    layoutOf(
+      project('[Mira]\none two\n[Theo]\nthree', (d) => {
+        d.style.align = align;
+        edit(d);
+      }),
+    ).lines[0]!;
+
+  test('on the left or the right margin, or centered when left out', () => {
+    const left = first('left');
+    const right = first('right');
+    const center = first(undefined);
+
+    expect(left.x).toBeCloseTo(MARGIN);
+    expect(right.x + right.width).toBeCloseTo(1920 - MARGIN);
+    expect(center.x).toBeCloseTo((1920 - center.width) / 2);
+    expect(first('center')).toEqual(center);
+  });
+
+  test("a singer's name lines up with its line", () => {
+    const named = (align: LineAlign) => first(align, (d) => (d.style.singerNames = true));
+    const left = named('left');
+    const right = named('right');
+
+    expect(left.label!.x).toBeCloseTo(left.x);
+    expect(right.label!.x + right.label!.width).toBeCloseTo(right.x + right.width);
+  });
+
+  test('left-aligned, the countdown goes first and the name right after it', () => {
+    const line = first('left', (d) => {
+      d.style.singerNames = true;
+      d.style.countdown.enabled = true;
+    });
+    const dots = line.countdown!;
+
+    expect(dots.x - dots.radius).toBeCloseTo(line.x);
+    expect(line.label!.x).toBeCloseTo(dots.x + 2 * dots.step + dots.radius + 0.3 * BASE_PX);
   });
 });
 

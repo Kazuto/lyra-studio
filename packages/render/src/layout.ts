@@ -3,6 +3,7 @@ import {
   placeLines,
   singerOf,
   type Line,
+  type LineAlign,
   type LinePlan,
   type Placement,
   type Ms,
@@ -113,6 +114,10 @@ const NAME_CAP_EM = 0.72 * NAME_SIZE_EM;
 const MIN_NAME_GAP_EM = 0.25;
 /** The extra space between two singers' boxes, in line spacings. */
 const BOX_GAP = 0.5;
+/** The space between the last countdown dot and a singer name on its row, in em. */
+const DOTS_GAP_EM = 0.3;
+/** Where a line's anchor is along it: at its left edge, in its middle or at its right edge. */
+const ALIGN_AT: Record<LineAlign, number> = { left: 0, center: 0.5, right: 1 };
 
 /**
  * Baseline distance, in em, from a line to the one below it when that one has a singer name above
@@ -127,6 +132,9 @@ export function namedLineSpacing(lineSpacing: number): number {
 
 interface Geometry {
   basePx: number;
+  /** The side margins: lines stay between them. */
+  left: number;
+  right: number;
   maxWidth: number;
   /** Baseline distance between lead lines, and to a line with a singer name above it. */
   spacing: number;
@@ -176,18 +184,21 @@ function geometry(style: Style, linesPerPage: number, boxes: number, size: Size,
     return lead(0, 0) - between - nameReach - row * backingSpacing;
   };
 
-  return { basePx, maxWidth: size.width * (1 - 2 * style.sideMargin), spacing, namedSpacing, lead, backing };
+  const left = size.width * style.sideMargin;
+  const right = size.width - left;
+
+  return { basePx, left, right, maxWidth: right - left, spacing, namedSpacing, lead, backing };
 }
 
-/** Lays out text centered at `baseline`, shrunk to fit `maxWidth`. */
+/** Lays out text at `baseline`, shrunk to fit `maxWidth`, with its left edge where `xOf` puts its width. */
 function fitText(
   text: string,
   font: (px: number) => string,
   px: number,
   maxWidth: number,
-  width: number,
   baseline: number,
   m: TextMeasurer,
+  xOf: (width: number) => number,
 ): TextLayout {
   let fontPx = px;
   let measured = m.measure(text, font(fontPx));
@@ -197,7 +208,7 @@ function fitText(
     measured = m.measure(text, font(fontPx));
   }
 
-  return { text, font: font(fontPx), fontPx, x: (width - measured) / 2, baseline, width: measured };
+  return { text, font: font(fontPx), fontPx, x: xOf(measured), baseline, width: measured };
 }
 
 /** Wipe segments from syllable boxes: each syllable, each word, or the whole line. */
@@ -277,6 +288,11 @@ export function layoutOverlay(
   const leadIndex = new Map(lead.map((l, i) => [l.id, i]));
   const names = style.singerNames && new Set(lead.map((l) => l.singerId)).size > 1;
   const g = geometry(style, linesPerPage, plan.boxes, size, names);
+  const align = style.align ?? 'center';
+  const anchorX = g.left + (g.right - g.left) * ALIGN_AT[align];
+  // A line goes by its anchor, but never past a side margin.
+  const inFrame = (x: number, width: number) => Math.min(Math.max(x, g.left), g.right - width);
+  const xOf = (width: number) => inFrame(anchorX - width * ALIGN_AT[align], width);
   const pageOf = new Map(plan.placements.map((p) => [p.lineId, p.page]));
   const nameOf = new Map(project.singers.map((s) => [s.id, s.name.trim().toUpperCase()]));
   const lineBefore = (line: Line) => lead[(leadIndex.get(line.id) ?? 0) - 1];
@@ -329,7 +345,7 @@ export function layoutOverlay(
     const font = (fontPx: number) => cssFont(style.font, fontPx, backing && style.backing.italic);
     const baseline = backing ? g.backing(placement.slot) : leadBaseline.get(line.id)!;
     const text = line.words.map((w) => w.syllables.map((s) => s.text).join('')).join(' ');
-    const fitted = fitText(text, font, px, g.maxWidth, size.width, baseline, measurer);
+    const fitted = fitText(text, font, px, g.maxWidth, baseline, measurer, xOf);
     const boxes: (WipeSegment & { word: number })[] = [];
     let prefix = '';
 
@@ -347,7 +363,11 @@ export function layoutOverlay(
     const colors = lineColors(style, project, line);
     const before = lineBefore(line);
     const name = nameAbove(placement);
-    const label = name ? labelFor(name, style, fitted, g.basePx, measurer) : null;
+    const named = name ? labelFor(name, style, fitted, g.basePx, measurer, align, inFrame) : null;
+    const countdown = backing
+      ? null
+      : countdownFor(line, before, style, placement.showAt, fitted, named, g.basePx, align);
+    const label = named && countdown && align === 'left' ? afterDots(named, countdown, g.basePx) : named;
 
     return {
       ...fitted,
@@ -361,9 +381,7 @@ export function layoutOverlay(
       showAt: placement.showAt,
       clearAt: placement.clearAt,
       label,
-      countdown: backing
-        ? null
-        : countdownFor(line, before, style, placement.showAt, fitted, label, g.basePx),
+      countdown,
     };
   });
 
@@ -382,20 +400,29 @@ function labelFor(
   fitted: TextLayout,
   basePx: number,
   measurer: TextMeasurer,
+  align: LineAlign,
+  inFrame: (x: number, width: number) => number,
 ): TextLayout {
   const fontPx = NAME_SIZE_EM * basePx;
   const font = cssFont({ family: style.font.family, weight: 700 }, fontPx);
   const width = measurer.measure(name, font);
 
-  // Centered above the line.
+  // Above the line, lined up with it.
   return {
     text: name,
     font,
     fontPx,
-    x: fitted.x + (fitted.width - width) / 2,
+    x: inFrame(fitted.x + (fitted.width - width) * ALIGN_AT[align], width),
     baseline: fitted.baseline - NAME_BASELINE_EM * basePx,
     width,
   };
+}
+
+/** Where a name above a left-aligned line goes when the countdown is there: right after the dots. */
+function afterDots(label: TextLayout, countdown: Countdown, basePx: number): TextLayout {
+  const dotsEnd = countdown.x + (COUNTDOWN_DOTS - 1) * countdown.step + countdown.radius;
+
+  return { ...label, x: Math.max(label.x, dotsEnd + DOTS_GAP_EM * basePx) };
 }
 
 /** Dots before the song's first line, and before a line that follows a gap of at least the style's afterGapMs. */
@@ -407,6 +434,7 @@ function countdownFor(
   fitted: TextLayout,
   label: TextLayout | null,
   basePx: number,
+  align: LineAlign,
 ): Countdown | null {
   const { firstStart } = lineTiming(line);
 
@@ -424,11 +452,12 @@ function countdownFor(
 
   const radius = 0.09 * basePx;
   const step = 0.32 * basePx;
-  const gap = 0.3 * basePx;
-  // Above the start of the line, on the name's row; left of the name if they would touch.
+  const gap = DOTS_GAP_EM * basePx;
+  // Above the start of the line, on the name's row; left of the name if they would touch, unless the
+  // name starts where the line does (left-aligned): then the name goes after the dots (see afterDots).
   let x = fitted.x + radius;
 
-  if (label && x + (COUNTDOWN_DOTS - 1) * step + radius + gap > label.x) {
+  if (label && align !== 'left' && x + (COUNTDOWN_DOTS - 1) * step + radius + gap > label.x) {
     x = label.x - gap - (COUNTDOWN_DOTS - 1) * step - radius;
   }
 
@@ -473,9 +502,9 @@ function titleCardFor(
       (px) => cssFont({ family: style.font.family, weight: e.weight }, px),
       e.px,
       g.maxWidth,
-      size.width,
       baseline,
       measurer,
+      (width) => (size.width - width) / 2,
     );
 
     baseline += gap;

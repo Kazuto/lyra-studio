@@ -119,6 +119,8 @@ export const StyleSchema = z.object({
   sideMargin: z.number().min(0).max(0.3),
   /** Where the lead lines sit on the frame. */
   position: z.enum(['bottom', 'center', 'top']),
+  /** How the lines line up: on the left or right margin, or centered (left out). */
+  align: z.enum(['left', 'center', 'right']).optional(),
   /** Fade in and out of lines and pages. */
   fadeMs: MsSchema.max(2000),
   /** Each singer's colors default to these. */
@@ -217,6 +219,7 @@ export type PagingSettings = Omit<Paging, 'overrides'>;
 export type Font = z.infer<typeof FontSchema>;
 export type BackingStyle = z.infer<typeof BackingStyleSchema>;
 export type Style = z.infer<typeof StyleSchema>;
+export type LineAlign = NonNullable<Style['align']>;
 export type ImageRef = z.infer<typeof ImageRefSchema>;
 export type VideoRef = z.infer<typeof VideoRefSchema>;
 export type Generated = z.infer<typeof GeneratedSchema>;

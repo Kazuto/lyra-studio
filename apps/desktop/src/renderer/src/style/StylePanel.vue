@@ -10,6 +10,7 @@ import {
   removeSinger,
   renameSinger,
   setSingerColors,
+  type LineAlign,
   type Singer,
   type Style,
   type WipeColors,
@@ -95,6 +96,11 @@ const wipe = computed({ get: () => style.value.wipe, set: (wipe: Style['wipe']) 
 const position = computed({
   get: () => style.value.position,
   set: (position: Style['position']) => edit.set({ position }),
+});
+/** Centered is the alignment left out, so a style set back to it still matches its preset. */
+const align = computed({
+  get: () => style.value.align ?? 'center',
+  set: (align: LineAlign) => edit.set({ align: align === 'center' ? undefined : align }),
 });
 const linesPerPage = computed({
   get: () => doc.value.paging.linesPerPage,
@@ -369,6 +375,16 @@ const ICON_BUTTON = 'text-muted-foreground';
             { value: 'top', label: 'Top' },
             { value: 'center', label: 'Center' },
             { value: 'bottom', label: 'Bottom' },
+          ]"
+        />
+        <span>Align</span>
+        <SegmentedControl
+          v-model="align"
+          label="Align"
+          :options="[
+            { value: 'left', label: 'Left' },
+            { value: 'center', label: 'Center' },
+            { value: 'right', label: 'Right' },
           ]"
         />
         <template v-if="doc.singers.length > 1">

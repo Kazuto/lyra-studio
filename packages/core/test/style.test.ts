@@ -70,6 +70,18 @@ describe('style commands', () => {
     expect(h.doc.style).toEqual(defaultStyle());
   });
 
+  test('centered is the alignment left out, so a style set back to it matches its preset again', () => {
+    const h = new History(makeProject());
+    const classic = BUILT_IN_PRESETS[0]!.preset;
+
+    h.execute(setStyle({ align: 'left' }));
+    expect(h.doc.style.align).toBe('left');
+    expect(matchesPreset(h.doc.style, classic)).toBe(false);
+    h.execute(setStyle({ align: undefined }));
+    expect(matchesPreset(h.doc.style, classic)).toBe(true);
+    expect(serializeProject(h.doc)).not.toContain('"align"');
+  });
+
   test('a preset replaces the style and takes its background color, keeping a picture', () => {
     const h = new History(makeProject());
     const picture = {
