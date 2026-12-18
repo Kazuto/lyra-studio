@@ -1,7 +1,16 @@
-// The player: holds the song PCM and renders it, time-stretched by Rubber Band below rate 1. It
-// knows exactly which song frame each output quantum came from and reports that to SongClock.
+// The player: holds the song PCM (and its stems, mixed in at their gains) and renders it, time-stretched
+// by Rubber Band below rate 1. It knows exactly which song frame each output quantum came from and reports
+// that to SongClock.
 import { RubberBand, RubberBandOption as O } from '@lyra/rubberband';
-import { PLAYER_PROCESSOR, type PlayerCommand, type PlayerOptions, type PlayerReport, type StretchEngine } from './player-protocol';
+import { Mixer } from './mixer';
+import {
+  PLAYER_PROCESSOR,
+  type LoopRange,
+  type PlayerCommand,
+  type PlayerOptions,
+  type PlayerReport,
+  type StretchEngine,
+} from './player-protocol';
 
 // AudioWorkletGlobalScope; TypeScript ships no lib for it.
 declare const currentTime: number;
@@ -113,9 +122,20 @@ class Stretcher {
   }
 }
 
+/** Fades one quantum of output in or out, linearly. */
+function ramp(left: Float32Array, right: Float32Array, direction: 'in' | 'out'): void {
+  const n = left.length;
+
+  for (let i = 0; i < n; i++) {
+    const gain = direction === 'in' ? i / n : (n - 1 - i) / n;
+
+    left[i] = left[i]! * gain;
+    right[i] = right[i]! * gain;
+  }
+}
+
 class Player extends AudioWorkletProcessor {
-  #left: Float32Array = new Float32Array(0);
-  #right: Float32Array = new Float32Array(0);
+  readonly #mixer = new Mixer(sampleRate);
   #playing = false;
   #rate = 1;
   /** Song frame where the current stream started, and output frames emitted since. */
@@ -125,6 +145,13 @@ class Player extends AudioWorkletProcessor {
   #feedFrame = 0;
   #quanta = 0;
   #reportNow = true;
+  /**
+   * Played over and over: a stream that started before its end goes back to its start on reaching
+   * the end. One that started after the end (a seek past the loop) plays on.
+   */
+  #loop: LoopRange | null = null;
+  /** The next quantum follows a jump back to the loop's start, so it fades in. */
+  #fadeIn = false;
   #rb: RubberBand | null = null;
   #engine: StretchEngine;
   #stretcher: Stretcher | null = null;
@@ -152,11 +179,20 @@ class Player extends AudioWorkletProcessor {
   #command(c: PlayerCommand): void {
     switch (c.type) {
       case 'load':
-        this.#left = c.left;
-        this.#right = c.right;
-        this.#playing = false;
-        this.#restart(0);
-        this.#post({ type: 'loaded', frames: c.left.length });
+        this.#mixer.set(c.track, { left: c.left, right: c.right });
+
+        if (c.track === 'song') {
+          this.#playing = false;
+          this.#restart(0);
+        }
+
+        this.#post({ type: 'loaded', track: c.track, frames: c.left.length });
+        break;
+      case 'unload':
+        this.#mixer.set(c.track, null);
+        break;
+      case 'gains':
+        this.#mixer.setGains(c.gains);
         break;
       case 'play':
         this.#restart(c.frame);
@@ -168,6 +204,9 @@ class Player extends AudioWorkletProcessor {
         break;
       case 'seek':
         this.#restart(c.frame);
+        break;
+      case 'loop':
+        this.#loop = c.range && c.range.to > c.range.from ? { ...c.range } : null;
         break;
       case 'rate':
         this.#setRate(c.rate);
@@ -193,7 +232,7 @@ class Player extends AudioWorkletProcessor {
   }
 
   #restart(frame: number): void {
-    this.#startFrame = Math.max(0, Math.min(Math.round(frame), this.#left.length));
+    this.#startFrame = Math.max(0, Math.min(Math.round(frame), this.#mixer.frames));
     this.#feedFrame = this.#startFrame;
     this.#emitted = 0;
 
@@ -204,20 +243,29 @@ class Player extends AudioWorkletProcessor {
   }
 
   #read = (l: Float32Array, r: Float32Array): void => {
-    const from = Math.min(this.#feedFrame, this.#left.length);
-    const to = Math.min(from + l.length, this.#left.length);
-
-    l.set(this.#left.subarray(from, to));
-    r.set(this.#right.subarray(from, to));
+    this.#mixer.read(this.#feedFrame, l, r);
     this.#feedFrame += l.length;
   };
+
+  /** Whether the stream is in the loop (or before it) and has reached its end. */
+  get #loopEnded(): boolean {
+    const loop = this.#loop;
+
+    return loop !== null && this.#startFrame < loop.to && this.#songFrame >= loop.to;
+  }
 
   process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     const [outL, outR] = outputs[0] as [Float32Array, Float32Array];
 
-    if (this.#playing && this.#songFrame >= this.#left.length) {
+    if (this.#playing && this.#loopEnded) {
+      this.#restart(this.#loop!.from);
+      this.#fadeIn = true;
+      this.#reportNow = true;
+    }
+
+    if (this.#playing && this.#songFrame >= this.#mixer.frames) {
       this.#playing = false;
-      this.#restart(this.#left.length);
+      this.#restart(this.#mixer.frames);
       this.#reportNow = true;
       this.#post({ type: 'ended' });
     }
@@ -239,6 +287,12 @@ class Player extends AudioWorkletProcessor {
         this.#emitted += outL.length;
       }
       // Stretching before Rubber Band has loaded: stay silent and hold position.
+
+      // A quantum on either side of a jump back to the loop's start ramps, so the jump doesn't click.
+      if (this.#fadeIn) ramp(outL, outR, 'in');
+      else if (this.#loopEnded) ramp(outL, outR, 'out');
+
+      this.#fadeIn = false;
     }
 
     return true;

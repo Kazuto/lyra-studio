@@ -52,7 +52,7 @@ const STYLED_STARTS = [3000, 4800, 9000, 9400];
 const styledTiming: Timing = (line, k) => [STYLED_STARTS[line]! + k * 400, STYLED_STARTS[line]! + (k + 1) * 400];
 const PAGES_OF_3 = { mode: 'pageSwap', linesPerPage: 3 };
 
-type Variant = { style?: Record<string, unknown>; paging?: Record<string, unknown> };
+type Variant = { style?: Record<string, unknown>; paging?: Record<string, unknown>; singers?: Record<string, unknown>[] };
 
 const STYLED_FRAMES: [name: string, ms: number, variant: Variant][] = [
   ['rolling', 7200, {}], // the third line has taken the first line's place
@@ -65,6 +65,20 @@ const STYLED_FRAMES: [name: string, ms: number, variant: Variant][] = [
   ['soft-edge', 3200, { style: { softEdge: true } }], // halfway through "Hel"
   ['countdown', 1500, { style: { countdown: { enabled: true } } }], // two dots left
   ['title-card', 1000, { style: { titleCard: true }, paging: { leadInMs: 500 } }],
+  // Mira's lines are sung in her box; Theo's waits in his, below it.
+  ['singers-apart', 7000, { paging: { singers: 'apart' } }],
+  // The countdown first, then the name; the line on the left margin.
+  ['align-left', 1500, { style: { align: 'left', singerNames: true, countdown: { enabled: true } } }],
+  ['align-right', 7200, { style: { align: 'right' } }],
+  // Mira's box moved to the top left, bigger, in Oswald and left-aligned; Theo's alone at the bottom.
+  [
+    'singer-box-moved',
+    7000,
+    {
+      paging: { singers: 'apart' },
+      singers: [{ font: { family: 'Lyra Oswald', size: 0.1 }, align: 'left', place: { x: 0.08, y: 0.1 } }],
+    },
+  ],
 ];
 
 test('golden frames of the styles', async () => {
