@@ -10,6 +10,8 @@ import SegmentedControl from '../components/SegmentedControl.vue';
 import { Button } from '../components/ui/button';
 import { Label } from '../components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
+import BoxWarning from '../preview/BoxWarning.vue';
+import { useOverlayStore } from '../stores/overlay';
 import { useProjectStore } from '../stores/project';
 import FontSelect from './FontSelect.vue';
 
@@ -20,6 +22,7 @@ const props = defineProps<{
 }>();
 
 const project = useProjectStore();
+const overlay = useOverlayStore();
 
 const doc = computed(() => project.doc!);
 const style = computed(() => doc.value.style);
@@ -59,10 +62,15 @@ function setFamily(family: string): void {
 <template>
   <div class="flex w-full items-center gap-2 text-xs" data-testid="singer-box">
     <span class="size-2 shrink-0 rounded-full" :style="{ backgroundColor: color }" aria-hidden="true"></span>
-    <span class="text-foreground min-w-0 flex-1 truncate" :style="{ fontFamily: cssFamily(font.family) }">
+    <span class="text-foreground min-w-0 truncate" :style="{ fontFamily: cssFamily(font.family) }">
       {{ singer.name }}
     </span>
-    <span v-if="tags" class="text-muted-foreground">{{ tags }}</span>
+    <span class="text-muted-foreground min-w-0 flex-1 truncate text-right" :title="tags">{{ tags }}</span>
+    <BoxWarning
+      v-if="overlay.conflicts.has(singer.id)"
+      :singer-id="singer.id"
+      :conflicts="overlay.conflicts.get(singer.id)!"
+    />
     <Popover>
       <PopoverTrigger as-child>
         <Button

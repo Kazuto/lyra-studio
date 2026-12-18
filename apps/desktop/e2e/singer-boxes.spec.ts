@@ -17,7 +17,7 @@ async function savedSingers(page: Page, folder: string): Promise<SavedSinger[]> 
     .singers;
 }
 
-test('singer boxes: a look of their own, dragged and nudged in the preview, put back with a double-click', async () => {
+test('singer boxes: a look of their own, moved in the preview, and a warning where they overlap', async () => {
   const dir = await tempDir();
   const first = await launch();
   const folder = await setupProject(first, {
@@ -78,6 +78,34 @@ test('singer boxes: a look of their own, dragged and nudged in the preview, put 
   await mira.dblclick();
   expect((await savedSingers(page, folder))[0]!.place).toBeUndefined();
   expect((await savedSingers(page, folder))[1]).toEqual({ id: expect.any(String), name: 'Theo' });
+
+  // Dropped onto Theo's lines, both boxes warn, in the preview and on the Style tab; the badge says
+  // where, and goes there.
+  const theo = (await boxes.getByLabel('Theo’s box').boundingBox())!;
+  const start = (await mira.boundingBox())!;
+
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.keyboard.down('Shift');
+  await page.mouse.move(theo.x + theo.width / 2, theo.y + theo.height / 2, { steps: 6 });
+  await page.keyboard.up('Shift');
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: 'Mira’s box overlaps Theo’s lines' })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Theo’s box overlaps Mira’s lines' })).toHaveCount(2);
+  await boxes.getByRole('button', { name: 'Mira’s box overlaps Theo’s lines' }).click();
+  const overlaps = page.getByTestId('box-overlaps');
+
+  await expect(overlaps.getByRole('listitem')).toHaveCount(1);
+  await expect(page.getByTestId('position')).toHaveText(/^0:00\.000/);
+  await overlaps.getByRole('button', { name: 'Go there' }).click();
+  await expect(page.getByTestId('position')).not.toHaveText(/^0:00\.000/);
+  await page.keyboard.press('Escape');
+
+  // Put back from the popover, nothing overlaps.
+  await page.getByRole('button', { name: 'Mira’s box', exact: true }).click();
+  await settings.getByRole('button', { name: 'Put back' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: /overlaps/ })).toHaveCount(0);
 
   await app.close();
   await rm(dir, { recursive: true, force: true });

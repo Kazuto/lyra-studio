@@ -1,11 +1,14 @@
 <script setup lang="ts">
 // The singers' boxes over the preview when singers are apart. Drag one to move it, or focus it and use
 // the arrow keys (Shift for single pixels); double-click puts it back with the others. A dragged box
-// snaps to the middle and margins of the frame and to the other boxes; Shift moves it freely.
+// snaps to the middle and margins of the frame and to the other boxes; Shift moves it freely. A box
+// that covers another singer's lines is outlined in red, with a badge that says where.
 import { computed, ref } from 'vue';
 import { setSingerBox } from '@lyra/core';
 import { movedPlace, type BoxLayout, type OverlayLayout } from '@lyra/render';
+import { useOverlayStore } from '../stores/overlay';
 import { useProjectStore } from '../stores/project';
+import BoxWarning from './BoxWarning.vue';
 import { snapMove, type Guides } from './box-snap';
 
 const props = defineProps<{ layout: OverlayLayout }>();
@@ -22,6 +25,7 @@ const KEYS: Record<string, [number, number]> = {
 };
 
 const project = useProjectStore();
+const overlay = useOverlayStore();
 const root = ref<HTMLElement | null>(null);
 /** The box being dragged, and the guides it snapped to. */
 const dragging = ref<string | null>(null);
@@ -72,6 +76,9 @@ function onPointerDown(e: PointerEvent, box: BoxLayout): void {
 
   const el = e.currentTarget as HTMLElement;
 
+  // No text selection, and no dragging of one (a double-click selects a word), which would take the
+  // pointer away from the box.
+  e.preventDefault();
   el.setPointerCapture(e.pointerId);
   el.focus();
   drag = { box, pointerId: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
@@ -90,9 +97,19 @@ function onPointerMove(e: PointerEvent): void {
   move(drag.box, dx * scale(), dy * scale(), !e.shiftKey, `move-${drag.box.singerId}`);
 }
 
-function onPointerUp(): void {
+/**
+ * Drops the box where the pointer is let go: the browser merges moves while the page is busy, and the
+ * last of them may never come.
+ */
+function onPointerUp(e: PointerEvent): void {
+  onPointerMove(e);
+
   if (drag?.moved) project.endGesture(`move-${drag.box.singerId}`);
 
+  onPointerCancel();
+}
+
+function onPointerCancel(): void {
   drag = null;
   dragging.value = null;
   snapped.value = { x: null, y: null };
@@ -117,16 +134,20 @@ function putBack(box: BoxLayout): void {
 </script>
 
 <template>
-  <div ref="root" class="group/boxes absolute inset-0" data-testid="singer-boxes">
-    <!-- Always a dashed outline; only its color changes, so the browser's focus ring never shows. -->
+  <div ref="root" class="group/boxes absolute inset-0 select-none" data-testid="singer-boxes">
+    <!-- Always a dashed outline; only its color changes, so the browser's focus ring never shows. The
+         focused (last pressed) box comes to the front, so one dropped onto another can be grabbed again;
+         the warning badges stay above all boxes. -->
     <div
       v-for="box in layout.boxes"
       :key="box.singerId"
       :class="[
-        'absolute cursor-move rounded-sm outline-1 outline-offset-2 outline-dashed transition-[outline-color]',
-        dragging === box.singerId
-          ? 'outline-white'
-          : 'group-hover/boxes:outline-white/50 outline-transparent hover:outline-white focus-visible:outline-white',
+        'absolute cursor-move rounded-sm outline-1 outline-offset-2 outline-dashed transition-[outline-color] focus-within:z-10',
+        overlay.conflicts.has(box.singerId)
+          ? 'outline-red-500'
+          : dragging === box.singerId
+            ? 'outline-white'
+            : 'group-hover/boxes:outline-white/50 outline-transparent hover:outline-white focus-visible:outline-white',
       ]"
       :style="boxStyle(box)"
       tabindex="0"
@@ -136,11 +157,22 @@ function putBack(box: BoxLayout): void {
       @pointerdown="onPointerDown($event, box)"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
-      @pointercancel="onPointerUp"
+      @pointercancel="onPointerCancel"
       @dblclick="putBack(box)"
       @keydown="onKeyDown($event, box)"
       @keyup="project.endGesture(`nudge-${box.singerId}`)"
-    ></div>
+    >
+      <!-- Pressing the badge opens it rather than moving the box. -->
+      <div
+        v-if="overlay.conflicts.has(box.singerId)"
+        class="absolute -top-2.5 -right-2.5 z-20 cursor-default"
+        @pointerdown.stop
+        @dblclick.stop
+        @keydown.stop
+      >
+        <BoxWarning :singer-id="box.singerId" :conflicts="overlay.conflicts.get(box.singerId)!" />
+      </div>
+    </div>
     <div
       v-if="snapped.x !== null"
       class="pointer-events-none absolute inset-y-0 w-px bg-sky-400/80"

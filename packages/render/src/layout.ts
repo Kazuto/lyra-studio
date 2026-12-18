@@ -65,6 +65,8 @@ export interface ColorRun {
 export interface LineLayout extends TextLayout {
   lineId: string;
   track: Track;
+  /** The box its lead line is in: its singer's with singers apart, otherwise (and for backing lines) 0. */
+  box: number;
   outlinePx: number;
   segments: WipeSegment[];
   /** The line's singer's colors. */
@@ -116,8 +118,15 @@ export interface OverlayLayout {
   softEdge: boolean;
   lines: LineLayout[];
   titleCard: TitleCardLayout | null;
-  /** The singers' boxes, when singers are apart. */
+  /** The singers' boxes when singers are apart, in box order. */
   boxes: BoxLayout[];
+}
+
+/** Another singer's box that covers a box while both show lines, and from when to when. */
+export interface BoxConflict {
+  singerId: string;
+  from: Ms;
+  to: Ms;
 }
 
 /** The title card is shown only if there is at least this much time before the first line. */
@@ -522,6 +531,7 @@ export function layoutOverlay(
       ...fitted,
       lineId: line.id,
       track: placement.track,
+      box: placement.box,
       outlinePx: style.outline * fitted.fontPx,
       segments: segmentsOf(boxes, style.wipe),
       colors,
@@ -587,6 +597,50 @@ export function lineRects(line: LineLayout): Rect[] {
   }
 
   return rects;
+}
+
+const overlap = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/**
+ * Where the singers' boxes cover each other: for each singer, the other singers whose lines overlap
+ * theirs while both are on screen, with when, merged where those stretches meet.
+ */
+export function boxConflicts(layout: OverlayLayout): Map<string, BoxConflict[]> {
+  const lead = layout.lines.filter((l) => l.track === 'lead');
+  const rects = lead.map(lineRects);
+  const found = new Map<string, BoxConflict[]>();
+
+  lead.forEach((a, i) => {
+    lead.forEach((b, j) => {
+      const from = Math.max(a.showAt, b.showAt);
+      const to = Math.min(a.clearAt, b.clearAt);
+
+      if (a.box === b.box || from >= to || !rects[i]!.some((r) => rects[j]!.some((q) => overlap(r, q))))
+        return;
+
+      const singer = layout.boxes[a.box]!.singerId;
+      const list = found.get(singer) ?? [];
+
+      list.push({ singerId: layout.boxes[b.box]!.singerId, from, to });
+      found.set(singer, list);
+    });
+  });
+
+  for (const [singer, list] of found) {
+    const merged: BoxConflict[] = [];
+
+    for (const c of list.sort((a, b) => a.from - b.from)) {
+      const last = merged.findLast((m) => m.singerId === c.singerId);
+
+      if (last && c.from <= last.to) last.to = Math.max(last.to, c.to);
+      else merged.push({ ...c });
+    }
+
+    found.set(singer, merged);
+  }
+
+  return found;
 }
 
 /** The smallest rectangle around all of `rects`. */

@@ -16,6 +16,7 @@ import {
   cssFamily,
   frameKey,
   frameState,
+  boxConflicts,
   layoutOverlay,
   lineRects,
   movedPlace,
@@ -490,6 +491,26 @@ describe('singers apart', () => {
         expect(after.boxes[0]).toMatchObject({ placed: true, x: mira.x + dx, top: mira.top + dy });
         expect(after.lines[0]!.baseline).toBeCloseTo(before.lines[0]!.baseline + dy);
       }
+    });
+
+    test('boxes conflict where their lines overlap while both are on screen, merged per singer', () => {
+      // Mira's box moved onto Theo's: her pages (one two / five six) show with his.
+      const onTop = moved({ x: 0.5, y: 0.95 });
+      const conflicts = boxConflicts(onTop);
+      const [mira, theo] = onTop.boxes.map((b) => b.singerId);
+      const both = onTop.lines.filter((l) => l.text === 'one two' || l.text === 'three four');
+
+      expect(conflicts.get(mira!)).toEqual([
+        {
+          singerId: theo,
+          from: Math.max(...both.map((l) => l.showAt)),
+          // Until Mira's last page clears, before Theo's.
+          to: Math.max(...onTop.lines.filter((l) => l.box === 0).map((l) => l.clearAt)),
+        },
+      ]);
+      expect(conflicts.get(theo!)).toEqual([{ ...conflicts.get(mira!)![0], singerId: mira }]);
+      expect(boxConflicts(moved({ x: 0.5, y: 0.1 })).size).toBe(0);
+      expect(boxConflicts(layoutOf(project(text, (d) => (d.paging.singers = 'apart')))).size).toBe(0);
     });
 
     test("a box's bounds cover its lines, names and countdowns over the song", () => {
