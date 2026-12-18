@@ -4,9 +4,11 @@ import {
   History,
   setBackground,
   setPagingSettings,
+  setSingerBox,
   setStyle,
   type Background,
   type PagingSettings,
+  type SingerBoxPatch,
   type StylePatch,
 } from '@lyra/core';
 import { AUDIO_SAMPLE_RATE } from '../../shared/audio-format';
@@ -203,10 +205,12 @@ async function renderBench(
   return { frames, drawn, fps: frames / ((performance.now() - started) / 1000) };
 }
 
-/** Style, paging and background changes to render the open project with, without changing it. */
+/** Style, paging, singer box and background changes to render the open project with, without changing it. */
 export interface StillsVariant {
   style?: StylePatch;
   paging?: Partial<PagingSettings>;
+  /** For the project's singers in order. */
+  singers?: SingerBoxPatch[];
   background?: Background;
 }
 
@@ -225,6 +229,8 @@ async function renderStills(
   if (variant.style) history.execute(setStyle(variant.style));
 
   if (variant.paging) history.execute(setPagingSettings(variant.paging));
+
+  variant.singers?.forEach((patch, i) => history.execute(setSingerBox(history.doc.singers[i]!.id, patch)));
 
   if (variant.background) history.execute(setBackground(variant.background));
 
