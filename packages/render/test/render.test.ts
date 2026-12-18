@@ -306,6 +306,92 @@ describe('singer names', () => {
   });
 });
 
+describe('singers apart', () => {
+  // Mira and Theo take turns line by line, so each box holds its singer's two lines.
+  const text = '[Mira]\none two\n[Theo]\nthree four\n[Mira]\nfive six\n[Theo]\nseven eight';
+  const SPACING = STYLE.lineSpacing * BASE_PX;
+  const lines = (t: string, edit: (d: Draft<Project>) => void = () => {}) =>
+    Object.fromEntries(
+      layoutOf(
+        project(t, (d) => {
+          d.paging.singers = 'apart';
+          edit(d);
+        }),
+      ).lines.map((l) => [l.text, l]),
+    );
+
+  test("each singer's lines in a box of their own, stacked at the bottom with half a line between", () => {
+    const l = lines(text);
+    const bottom = 1080 * (1 - STYLE.margin);
+
+    expect(l['seven eight']!.baseline).toBeCloseTo(bottom);
+    expect(l['three four']!.baseline).toBeCloseTo(bottom - SPACING);
+    expect(l['five six']!.baseline).toBeCloseTo(bottom - 2.5 * SPACING);
+    expect(l['one two']!.baseline).toBeCloseTo(bottom - 3.5 * SPACING);
+  });
+
+  test.each([
+    ['top', (first: number) => expect(first).toBeCloseTo(1080 * STYLE.margin + BASE_PX)],
+    ['center', (first: number) => expect(first + 1.75 * SPACING).toBeCloseTo(540 + 0.35 * BASE_PX)],
+  ] as const)('the stack can sit at the %s', (position, expectFirst) => {
+    const l = lines(text, (d) => (d.style.position = position));
+
+    expectFirst(l['one two']!.baseline);
+    expect(l['seven eight']!.baseline - l['one two']!.baseline).toBeCloseTo(3.5 * SPACING);
+  });
+
+  test("a box's next page takes its place, whatever the other box shows", () => {
+    // Mira's pages are "a b" and "c"; Theo's "d" is in his box all along.
+    const l = lines('[Mira]\na\nb\nc\n[Theo]\nd');
+
+    expect(l.c!.baseline).toBe(l.a!.baseline);
+    expect(l.d!.baseline - l.a!.baseline).toBeCloseTo(2.5 * SPACING);
+  });
+
+  test("a name goes above each of a box's pages", () => {
+    const labels = (singers: 'apart' | 'together') =>
+      Object.values(
+        lines(text, (d) => {
+          d.style.singerNames = true;
+          d.paging.singers = singers;
+        }),
+      )
+        .sort((a, b) => a.showAt - b.showAt || a.baseline - b.baseline)
+        .map((l) => [l.text, l.label?.text ?? null]);
+
+    expect(labels('apart')).toEqual([
+      ['one two', 'MIRA'],
+      ['five six', null],
+      ['three four', 'THEO'],
+      ['seven eight', null],
+    ]);
+    // Together, every line changes the singer.
+    expect(labels('together').map(([, label]) => label)).toEqual(['MIRA', 'THEO', 'MIRA', 'THEO']);
+  });
+
+  test('backing lines go right above the stack, or below it when it is at the top', () => {
+    const px = BASE_PX * STYLE.backing.scale;
+    const between = (SPACING + STYLE.lineSpacing * px) / 2;
+    const above = lines(`${text}\n(ooh)`, (d) => (d.style.backing.position = 'aboveLead'));
+    const below = lines(`${text}\n(ooh)`, (d) => (d.style.position = 'top'));
+
+    expect(above.ooh!.baseline).toBeCloseTo(above['one two']!.baseline - between);
+    expect(below.ooh!.baseline).toBeCloseTo(below['seven eight']!.baseline + between);
+  });
+
+  test('with one singer, apart is the same as together', () => {
+    const one = project('one\ntwo\nthree');
+
+    expect(
+      layoutOf(
+        produce(one, (d) => {
+          d.paging.singers = 'apart';
+        }),
+      ),
+    ).toEqual(layoutOf(one));
+  });
+});
+
 describe('a line two singers sing', () => {
   // Theo sings "lo dear" in Mira's line.
   const p = project('[Mira]\nhel/lo dear world\n[Theo]\nfive six', (d) => {

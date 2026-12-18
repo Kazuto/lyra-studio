@@ -104,6 +104,11 @@ const mode = computed({
   get: () => doc.value.paging.mode,
   set: (mode: 'pageSwap' | 'rolling') => edit.paging({ mode }),
 });
+/** Each singer's lines in a box of their own, or all together. */
+const singers = computed({
+  get: () => doc.value.paging.singers ?? 'together',
+  set: (singers: 'together' | 'apart') => edit.paging({ singers }),
+});
 
 onMounted(async () => {
   await ui.run(() => presets.load());
@@ -366,6 +371,17 @@ const ICON_BUTTON = 'text-muted-foreground';
             { value: 'bottom', label: 'Bottom' },
           ]"
         />
+        <template v-if="doc.singers.length > 1">
+          <span>Singers</span>
+          <SegmentedControl
+            v-model="singers"
+            label="Singers"
+            :options="[
+              { value: 'together', label: 'Together' },
+              { value: 'apart', label: 'Apart' },
+            ]"
+          />
+        </template>
       </div>
       <RangeField
         label="Line spacing"

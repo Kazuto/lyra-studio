@@ -91,9 +91,11 @@ const timedOf = (track: Track) =>
 const lead = computed(() => timedOf('lead'));
 const backing = computed(() => timedOf('backing'));
 const hasBacking = computed(() => project.doc?.lines.some((l) => l.backing) ?? false);
-const screen = computed(() =>
-  project.doc ? screenSpans(placeLines(project.doc.lines, project.doc.paging), project.doc.paging) : null,
-);
+const screen = computed(() => {
+  const doc = project.doc;
+
+  return doc ? screenSpans(placeLines(doc.lines, doc.paging, doc.singers.map((s) => s.id)), doc.paging) : null;
+});
 
 /** A lead lane per singer once there are several, in their order. */
 const singerLanes = computed(() => {

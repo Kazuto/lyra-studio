@@ -40,13 +40,16 @@ const counts = computed(() => {
   return { total, timed };
 });
 
-/** Lines that start a page (or, rolling, a new screen after a break), after the first one. */
+/**
+ * Lines that start a page (or, rolling, a new screen after a break), after the first one. With
+ * singers apart, a page in any singer's box.
+ */
 const pageStarts = computed(() => {
   const doc = project.doc;
 
   if (!doc) return new Map<string, number>();
 
-  const { pages } = placeLines(doc.lines, doc.paging);
+  const { pages } = placeLines(doc.lines, doc.paging, doc.singers.map((s) => s.id));
 
   return new Map(pages.slice(1).map((p) => [p.lineIds[0]!, p.index + 1]));
 });

@@ -14,6 +14,7 @@ const paging = (mode: Paging['mode'], overrides: Paging['overrides'] = []): Pagi
 const placed = (lineId: string, slot: number, showAt: number, clearAt: number, timingLineId = lineId): Placement => ({
   lineId,
   track: 'lead',
+  box: 0,
   slot,
   showAt,
   clearAt,
@@ -21,7 +22,7 @@ const placed = (lineId: string, slot: number, showAt: number, clearAt: number, t
   timingLineId,
 });
 
-const plan = (placements: Placement[]): LinePlan => ({ pages: [], placements });
+const plan = (placements: Placement[]): LinePlan => ({ pages: [], placements, boxes: 1 });
 
 describe('screen spans', () => {
   test('page swap: a span per page, on one row', () => {
@@ -47,6 +48,29 @@ describe('screen spans', () => {
     expect(spans.map((s) => [s.timingLineId, s.row])).toEqual([
       ['a', 0],
       ['b', 1],
+    ]);
+  });
+
+  test('singers apart: each box has its rows, below the box before', () => {
+    // Mira's "a" and Theo's "c" in their boxes' first slots, Theo's "d" in his second.
+    const theo = (p: Placement): Placement => ({ ...p, box: 1 });
+    const boxes = (mode: Paging['mode']) =>
+      screenSpans(
+        { ...plan([placed('a', 0, 0, 3000), theo(placed('c', 0, 1000, 4000)), theo(placed('d', 1, 1000, 4000))]), boxes: 2 },
+        paging(mode),
+      );
+
+    expect(boxes('rolling').rows).toBe(4);
+    expect(boxes('rolling').spans.map((s) => [s.timingLineId, s.row])).toEqual([
+      ['a', 0],
+      ['c', 2],
+      ['d', 3],
+    ]);
+    expect(boxes('pageSwap').rows).toBe(2);
+    expect(boxes('pageSwap').spans.map((s) => [s.timingLineId, s.row])).toEqual([
+      ['a', 0],
+      ['c', 1],
+      ['d', 1],
     ]);
   });
 });

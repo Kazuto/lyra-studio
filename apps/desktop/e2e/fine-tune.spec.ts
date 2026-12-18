@@ -21,21 +21,17 @@ async function saved(page: Page, folder: string): Promise<SavedSyllable[]> {
 
 const times = (syllables: SavedSyllable[]) => syllables.map((s) => [s.start, s.end]);
 
-/** Where `locator` is once the dialog has finished zooming in. */
+/**
+ * Where `locator` is once `dialog` has finished zooming in as it opens. A drag before then lands off by
+ * the zoom still to come; two equal boxes in a row can't tell, as a busy page may not draw in between.
+ */
 async function settledBox(
-  page: Page,
+  dialog: Locator,
   locator: Locator,
 ): Promise<{ x: number; y: number; width: number; height: number }> {
-  let last = await locator.boundingBox();
+  await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
 
-  for (;;) {
-    await page.waitForTimeout(50);
-    const box = await locator.boundingBox();
-
-    if (box && last && box.x === last.x && box.width === last.width) return box;
-
-    last = box;
-  }
+  return (await locator.boundingBox())!;
 }
 
 async function positionMs(page: Page): Promise<number> {
@@ -110,7 +106,7 @@ test('fine-tune: nudge, type and drag a syllable’s ends; Apply is one undo ste
   await page.getByRole('button', { name: 'Fine-tune timing…' }).click();
   await expect(dialog).toBeVisible();
   const zoom = dialog.getByTestId('syllable-zoom');
-  const box = await settledBox(page, zoom);
+  const box = await settledBox(dialog, zoom);
   // The view shows 4400 ms (the loop, 0–4000, and a twentieth of it each side) from −200 ms.
   const x = (t: number) => box.x + ((t + 200) / 4400) * box.width;
 

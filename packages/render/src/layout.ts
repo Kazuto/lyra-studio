@@ -111,6 +111,8 @@ const DESCENT_EM = 0.25;
 const NAME_SIZE_EM = 0.36;
 const NAME_CAP_EM = 0.72 * NAME_SIZE_EM;
 const MIN_NAME_GAP_EM = 0.25;
+/** The extra space between two singers' boxes, in line spacings. */
+const BOX_GAP = 0.5;
 
 /**
  * Baseline distance, in em, from a line to the one below it when that one has a singer name above
@@ -130,30 +132,35 @@ interface Geometry {
   spacing: number;
   namedSpacing: number;
   /** Where a lead slot's lines go, unless one above them needs them further down (see layoutOverlay). */
-  lead: (slot: number) => number;
+  lead: (box: number, slot: number) => number;
   backing: (row: number) => number;
 }
 
 /**
- * Baselines of the lead slots and backing rows. The lead block sits at the style's position. Backing
- * rows go at the top of the frame or right above the lead block, clear of a singer name above its
- * first line, and below the block when it is at the top, clear of how far names can push its lines.
+ * Baselines of the lead slots and backing rows. The lead block sits at the style's position: one box
+ * of slots, or with singers apart a box per singer, stacked with a gap between them. Backing rows go
+ * at the top of the frame or right above the lead block, clear of a singer name above its first
+ * line, and below the block when it is at the top, clear of how far names can push its lines.
  */
-function geometry(style: Style, linesPerPage: number, size: Size, names: boolean): Geometry {
+function geometry(style: Style, linesPerPage: number, boxes: number, size: Size, names: boolean): Geometry {
   const { height } = size;
   const basePx = style.font.size * height;
   const spacing = style.lineSpacing * basePx;
   const namedSpacing = namedLineSpacing(style.lineSpacing) * basePx;
   const backingPx = basePx * style.backing.scale;
   const backingSpacing = style.lineSpacing * backingPx;
-  const last = linesPerPage - 1;
+  const gap = BOX_GAP * spacing;
+  const last = boxes * linesPerPage - 1;
 
-  const lead = (slot: number) => {
-    if (style.position === 'top') return height * style.margin + basePx + slot * spacing;
+  const lead = (box: number, slot: number) => {
+    const row = box * linesPerPage + slot;
 
-    if (style.position === 'center') return height / 2 + (slot - last / 2) * spacing + 0.35 * basePx;
+    if (style.position === 'top') return height * style.margin + basePx + row * spacing + box * gap;
 
-    return height * (1 - style.margin) - (last - slot) * spacing;
+    if (style.position === 'center')
+      return height / 2 + (row - last / 2) * spacing + (box - (boxes - 1) / 2) * gap + 0.35 * basePx;
+
+    return height * (1 - style.margin) - (last - row) * spacing - (boxes - 1 - box) * gap;
   };
 
   const between = (spacing + backingSpacing) / 2;
@@ -161,11 +168,12 @@ function geometry(style: Style, linesPerPage: number, size: Size, names: boolean
   const pushed = names ? last * Math.max(0, namedSpacing - spacing) : 0;
 
   const backing = (row: number) => {
-    if (style.position === 'top') return lead(last) + pushed + between + row * backingSpacing;
+    if (style.position === 'top')
+      return lead(boxes - 1, linesPerPage - 1) + pushed + between + row * backingSpacing;
 
     if (style.backing.position === 'top') return height * style.margin + backingPx + row * backingSpacing;
 
-    return lead(0) - between - nameReach - row * backingSpacing;
+    return lead(0, 0) - between - nameReach - row * backingSpacing;
   };
 
   return { basePx, maxWidth: size.width * (1 - 2 * style.sideMargin), spacing, namedSpacing, lead, backing };
@@ -250,45 +258,64 @@ function colorRuns(
  * Singer names go above the first line of a page (or rolling run) and where the singer changes. A
  * line with a name goes further down from the line above it, for the name; which line is above it
  * changes while it shows (rolling), so it keeps clear of every one, and no line moves on screen.
+ * With singers apart, each singer's box goes by its own lines: a name goes above each of its pages.
  */
 export function layoutOverlay(
   project: Project,
   size: Size,
   measurer: TextMeasurer,
-  plan: LinePlan = placeLines(project.lines, project.paging),
+  plan: LinePlan = placeLines(
+    project.lines,
+    project.paging,
+    project.singers.map((s) => s.id),
+  ),
 ): OverlayLayout {
   const { style } = project;
+  const { linesPerPage } = project.paging;
   const linesById = new Map(project.lines.map((l) => [l.id, l]));
   const lead = project.lines.filter((l) => !l.backing);
   const leadIndex = new Map(lead.map((l, i) => [l.id, i]));
   const names = style.singerNames && new Set(lead.map((l) => l.singerId)).size > 1;
-  const g = geometry(style, project.paging.linesPerPage, size, names);
+  const g = geometry(style, linesPerPage, plan.boxes, size, names);
   const pageOf = new Map(plan.placements.map((p) => [p.lineId, p.page]));
   const nameOf = new Map(project.singers.map((s) => [s.id, s.name.trim().toUpperCase()]));
   const lineBefore = (line: Line) => lead[(leadIndex.get(line.id) ?? 0) - 1];
+  // The lead line before each one in its box: its singer's line before it when singers are apart.
+  const beforeInBox = new Map<string, Line | undefined>();
+  const lastInBox = new Map<string, Line>();
+
+  for (const line of lead) {
+    const box = plan.boxes > 1 ? line.singerId : '';
+
+    beforeInBox.set(line.id, lastInBox.get(box));
+    lastInBox.set(box, line);
+  }
 
   const nameAbove = (p: Placement): string | null => {
     const line = linesById.get(p.lineId)!;
-    const before = lineBefore(line);
+    const before = beforeInBox.get(line.id);
     const name = nameOf.get(line.singerId);
     const changes = !before || before.singerId !== line.singerId || pageOf.get(before.id) !== p.page;
 
     return names && p.track === 'lead' && name && changes ? name : null;
   };
 
-  // Lead baselines, slot by slot from the top: each line at its slot's place, or further down to keep
-  // its distance from the lines on screen in the slot above while it shows.
+  // Lead baselines, row by row from the top of the stack: each line at its slot's place, or further
+  // down to keep its distance from the lines on screen in the row above while it shows.
   const leadBaseline = new Map<string, number>();
-  const leadPlacements = plan.placements.filter((p) => p.track === 'lead').sort((a, b) => a.slot - b.slot);
+  const rowOf = (p: Placement) => p.box * linesPerPage + p.slot;
+  const leadPlacements = plan.placements
+    .filter((p) => p.track === 'lead')
+    .sort((a, b) => rowOf(a) - rowOf(b));
 
   for (const p of leadPlacements) {
     const distance = nameAbove(p) ? g.namedSpacing : g.spacing;
-    let baseline = g.lead(p.slot);
+    let baseline = g.lead(p.box, p.slot);
 
     for (const q of leadPlacements) {
       const together = q.showAt < p.clearAt && p.showAt < q.clearAt;
 
-      if (q.slot === p.slot - 1 && together)
+      if (rowOf(q) === rowOf(p) - 1 && together)
         baseline = Math.max(baseline, leadBaseline.get(q.lineId)! + distance);
     }
 
