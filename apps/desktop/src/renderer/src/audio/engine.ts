@@ -1,13 +1,16 @@
 import wasmUrl from '@lyra/rubberband/rubberband.wasm?url';
 import { AUDIO_SAMPLE_RATE } from '../../../shared/audio-format';
-import { PLAYER_PROCESSOR, type PlayerCommand, type PlayerReport, type StretchEngine } from './player-protocol';
+import { SONG_ONLY, type StereoPcm } from './mixer';
+import {
+  PLAYER_PROCESSOR,
+  type Gains,
+  type PlayerCommand,
+  type PlayerReport,
+  type StretchEngine,
+  type Track,
+} from './player-protocol';
 import { SongClock } from './song-clock';
 import workletUrl from './stretch-worklet.ts?worker&url';
-
-export interface StereoPcm {
-  left: Float32Array;
-  right: Float32Array;
-}
 
 /** Fetches interleaved stereo Float32 PCM (the main-process cache format) as two channels. */
 export async function fetchPcm(url: string): Promise<StereoPcm> {
@@ -81,12 +84,18 @@ export class AudioEngine {
   }
 }
 
-/** A song loaded into a player worklet, with a clock that says what is audible when. */
+/**
+ * A song (and the stems made from it) loaded into a player worklet, with a clock that says what is audible
+ * when.
+ */
 export class Player {
   readonly clock = new SongClock(AUDIO_SAMPLE_RATE);
   /** Rubber Band compiled and ready (playback at rate 1 doesn't need it). */
   readonly ready: Promise<void>;
+  /** The song's length; stems play along within it. */
   frames = 0;
+  /** The gains set last, which the worklet glides to. */
+  gains: Gains = { ...SONG_ONLY };
   onEnded: (() => void) | null = null;
   onError: ((message: string) => void) | null = null;
   #waiters: { match: (r: PlayerReport) => boolean; resolve: () => void }[] = [];
@@ -103,15 +112,34 @@ export class Player {
     return (this.frames / AUDIO_SAMPLE_RATE) * 1000;
   }
 
-  /** Moves the PCM into the worklet: `pcm`'s buffers are detached afterwards. */
-  async load(pcm: StereoPcm): Promise<void> {
+  /**
+   * Moves the PCM into the worklet as `track`: `pcm`'s buffers are detached afterwards. The song goes back to
+   * its start; a stem plays along from where playback is, at the gain set for it.
+   */
+  async load(pcm: StereoPcm, track: Track = 'song'): Promise<void> {
     const frames = pcm.left.length;
-    const loaded = this.#waitFor((r) => r.type === 'loaded');
+    const loaded = this.#waitFor((r) => r.type === 'loaded' && r.track === track);
 
-    this.clock.reset();
-    this.#send({ type: 'load', left: pcm.left, right: pcm.right }, [pcm.left.buffer, pcm.right.buffer]);
+    if (track === 'song') this.clock.reset();
+
+    this.#send({ type: 'load', track, left: pcm.left, right: pcm.right }, [
+      pcm.left.buffer,
+      pcm.right.buffer,
+    ]);
     await loaded;
-    this.frames = frames;
+
+    if (track === 'song') this.frames = frames;
+  }
+
+  /** Lets go of a stem's PCM. */
+  unload(track: Track): void {
+    this.#send({ type: 'unload', track });
+  }
+
+  /** How loud each track is heard (0–1); the change glides over a few milliseconds. */
+  setGains(gains: Gains): void {
+    this.gains = { ...gains };
+    this.#send({ type: 'gains', gains: this.gains });
   }
 
   /** Resolves once the worklet has taken the command (before any audio of it is rendered). */

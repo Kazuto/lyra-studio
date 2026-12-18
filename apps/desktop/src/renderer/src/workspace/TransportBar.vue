@@ -7,6 +7,7 @@ import { Slider } from '../components/ui/slider';
 import { formatDuration } from '../format';
 import { useProjectStore } from '../stores/project';
 import { PLAYBACK_RATES, useTransportStore } from '../stores/transport';
+import BalanceControl from './BalanceControl.vue';
 import CalibrationDialog from './CalibrationDialog.vue';
 
 const project = useProjectStore();
@@ -127,6 +128,7 @@ function jump(direction: -1 | 1): void {
           thumb-label="Volume"
           @update:model-value="(v) => v && transport.setVolume(v[0]! / 100)"
         />
+        <BalanceControl v-if="transport.stems.instrumental || transport.stems.vocals" />
       </div>
       <SegmentedControl v-model="rate" label="Speed" :options="RATES" />
       <Button

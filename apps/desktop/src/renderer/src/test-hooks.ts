@@ -12,7 +12,7 @@ import {
 import { AUDIO_SAMPLE_RATE } from '../../shared/audio-format';
 import { clickTimesMs, renderClickTrack } from './audio/calibration';
 import { AudioEngine } from './audio/engine';
-import type { StretchEngine } from './audio/player-protocol';
+import type { Gains, StretchEngine } from './audio/player-protocol';
 import { SongClock } from './audio/song-clock';
 import { drawExportFrame, generatedLayer, renderFrames } from './export/render-frames';
 import { installedFontFamilies, loadProjectFonts } from './render/fonts';
@@ -125,6 +125,45 @@ async function loopCheck(
   }));
 }
 
+/**
+ * Plays a song and its two stems, each a constant (0.5, 0.25 and 0.125), through the player worklet at
+ * `gains` in an OfflineAudioContext, and returns the output once the gains have glided there.
+ */
+async function mixCheck(gains: Gains): Promise<number> {
+  const sr = AUDIO_SAMPLE_RATE;
+  const frames = sr / 4;
+  const ctx = new OfflineAudioContext({ numberOfChannels: 2, length: frames, sampleRate: sr });
+  const player = (await AudioEngine.create(ctx)).createPlayer('finer');
+  const track = (value: number) => ({
+    left: new Float32Array(frames).fill(value),
+    right: new Float32Array(frames).fill(value),
+  });
+
+  await player.ready;
+  await player.load(track(0.5));
+  await player.load(track(0.25), 'instrumental');
+  await player.load(track(0.125), 'vocals');
+  player.setGains(gains);
+  await player.play(0);
+
+  const output = await ctx.startRendering();
+
+  player.dispose();
+
+  return output.getChannelData(0)[frames - 1]!;
+}
+
+/** The gains the editor's player was set to last, where its stems are, and the editor's balance. */
+function mixState() {
+  const transport = useTransportStore();
+
+  return {
+    gains: transport.player?.gains ?? null,
+    stems: { ...transport.stemStates },
+    balance: transport.balance,
+  };
+}
+
 /** Snapshot of the realtime audio path, for diagnosing playback in e2e runs. */
 function audioState() {
   const transport = useTransportStore();
@@ -230,6 +269,8 @@ export function installTestHooks(): void {
     __lyraTest: {
       stretchCheck,
       loopCheck,
+      mixCheck,
+      mixState,
       audioState,
       outputGain: async () => (await audioEngine()).gain,
       timelineStats: () => ({ ...timelineStats }),

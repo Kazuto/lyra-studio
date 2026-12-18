@@ -6,10 +6,12 @@ import {
   makeTone,
   retimeAndReopen,
   savedSyllables,
+  setSlider,
   setupProject,
   tempDir,
   type SavedSyllable,
 } from './app';
+import './test-api';
 
 async function saved(page: Page, folder: string): Promise<SavedSyllable[]> {
   await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 5000 });
@@ -161,11 +163,19 @@ test('fine-tune: the loop plays round the syllable, slowed down, from the vocal 
   const dialog = page.getByTestId('syllable-timing');
   const listen = dialog.getByRole('radiogroup', { name: 'Listen to' });
 
+  const gains = async () => (await page.evaluate(() => window.__lyraTest.mixState())).gains;
+
+  // The editor's balance, half way to the vocals, which the dialog sets aside while it is open.
+  await page.getByRole('button', { name: 'Vocal balance' }).click();
+  await setSlider(page.getByRole('slider', { name: 'Balance' }), 50);
+  await page.keyboard.press('Escape');
+
   await page.locator('.syl', { hasText: 'two' }).click();
   await page.keyboard.press('f');
   await expect(listen.getByRole('radio', { name: 'Vocals' })).toBeChecked();
   await expect(dialog.getByText('Preparing the vocals…')).toBeHidden({ timeout: 15_000 });
   await expect(dialog.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await expect.poll(gains).toEqual({ song: 0, instrumental: 0, vocals: 1 });
 
   // Just the line, from its start: a pass takes two seconds at half speed.
   for (const roll of ['Pre-roll', 'Post-roll']) {
@@ -192,6 +202,7 @@ test('fine-tune: the loop plays round the syllable, slowed down, from the vocal 
   // The full mix, and the loop turned off: playback goes on past it.
   await listen.getByRole('radio', { name: 'Full mix' }).click();
   await expect(listen.getByRole('radio', { name: 'Full mix' })).toBeChecked();
+  await expect.poll(gains).toEqual({ song: 1, instrumental: 0, vocals: 0 });
   await dialog.getByRole('button', { name: /^Looping/ }).click();
   await expect.poll(() => positionMs(page), { timeout: 5000 }).toBeGreaterThan(2300);
 
@@ -200,6 +211,7 @@ test('fine-tune: the loop plays round the syllable, slowed down, from the vocal 
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await expect(page.getByTestId('position')).toContainText('0:01.250');
+  await expect.poll(gains).toEqual({ song: 0.5, instrumental: 0, vocals: 0.5 });
 
   await app.close();
   await rm(dir, { recursive: true, force: true });

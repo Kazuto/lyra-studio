@@ -148,6 +148,12 @@ watch(
   () => audio.loaded,
   (loaded) => void ui.run(() => transport.load(loaded)),
 );
+// Its stems too, when the balance first needs them.
+watch(
+  () => [project.doc?.audio.instrumental, project.doc?.audio.vocals] as const,
+  ([instrumental, vocals]) => transport.setStems({ instrumental, vocals }),
+  { immediate: true },
+);
 watch(
   () => transport.error,
   (message) => message && (ui.error = message),

@@ -1,9 +1,12 @@
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef } from 'vue';
+import type { MediaRef } from '@lyra/core';
 import { DEFAULT_SETTINGS, type AppSettings, type LoadedAudio } from '../../../shared/ipc-contract';
+import { clampBalance, gainsAt, stemAt, STEMS, type Stem, type Stems } from '../audio/balance';
 import { correctTap } from '../audio/calibration';
 import { AudioEngine, fetchPcm, type Player } from '../audio/engine';
-import type { AudioSource } from './audio';
+import { useAudioStore, type AudioSource } from './audio';
+import { errorText } from './ui';
 
 export const PLAYBACK_RATES = [1, 0.75, 0.5, 0.25] as const;
 
@@ -33,19 +36,43 @@ function gainFor(volume: number, muted: boolean): number {
   return muted ? 0 : volume ** 2;
 }
 
+/** Where a stem the balance needs is: on its way into the player, in it, or not playable. */
+export type StemState = 'loading' | 'ready' | 'failed';
+
 /** Playback of the open song, and the clock everything time-related reads. */
 export const useTransportStore = defineStore('transport', () => {
-  const songPlayer = shallowRef<Player | null>(null);
-  /** The vocal stem, loaded the first time it is listened to, and the PCM it was loaded from. */
-  const vocalsPlayer = shallowRef<Player | null>(null);
-  let vocalsUrl = '';
-  /** Counts switches, so a slow one that a later one overtook gives way. */
-  let switches = 0;
-  /** What is heard: the song, or its vocal stem. Both play on the same clock. */
-  const source = ref<AudioSource>('original');
-  const player = computed(() => (source.value === 'vocals' ? vocalsPlayer.value : songPlayer.value));
+  /** Plays the song, with its stems mixed in at the balance, all on the song's clock. */
+  const player = shallowRef<Player | null>(null);
+  /** The open project's stems, which the balance mixes in. */
+  const stems = shallowRef<Partial<Record<Stem, MediaRef>>>({});
+  const hasStems = computed<Stems>(() => ({
+    instrumental: stems.value.instrumental !== undefined,
+    vocals: stems.value.vocals !== undefined,
+  }));
+  /** The stems in the player, or on their way: each is loaded the first time the balance needs it. */
+  const stemStates = shallowRef<Partial<Record<Stem, StemState>>>({});
+  /** The decoded stems in the player, for their waveforms. */
+  const stemAudio = shallowRef<Partial<Record<Stem, LoadedAudio>>>({});
+  /** Loading jobs by stem, with the stem they load: a failed one isn't tried again until the stems change. */
+  const stemJobs = new Map<Stem, { media: MediaRef; job: Promise<void> }>();
+  /**
+   * The editor's balance between the stems: −1 the instrumental alone, 0 the song as it is, 1 the vocals
+   * alone. Saved like the volume.
+   */
+  const balance = ref(DEFAULT_SETTINGS.balance);
+  /** A balance the fine-tune view listens at instead, until it lets go. */
+  const balanceOverride = ref<number | null>(null);
+  /** The balance wanted, as far as the project's stems allow. */
+  const targetBalance = computed(() => clampBalance(balanceOverride.value ?? balance.value, hasStems.value));
+  /** The balance heard: the song until the stem it needs is in the player. */
+  const heardBalance = computed(() => {
+    const stem = stemAt(targetBalance.value);
+
+    return stem && stemStates.value[stem] !== 'ready' ? 0 : targetBalance.value;
+  });
+  /** What is heard, as the fine-tune view offers it: the vocal stem alone, or the song. */
+  const source = computed<AudioSource>(() => (heardBalance.value === 1 ? 'vocals' : 'original'));
   const loading = ref(false);
-  const loadingVocals = ref(false);
   const playing = ref(false);
   const rate = ref<number>(1);
   const durationMs = ref(0);
@@ -63,20 +90,23 @@ export const useTransportStore = defineStore('transport', () => {
   const error = ref<string | null>(null);
   let raf = 0;
   let saveVolumeTimer = 0;
+  let saveBalanceTimer = 0;
 
   async function init(): Promise<void> {
     settings.value = await window.lyra.settings.get();
     volume.value = settings.value.volume;
     muted.value = settings.value.muted;
+    balance.value = settings.value.balance;
     applyVolume();
+    mix();
   }
 
   async function load(audio: LoadedAudio | null): Promise<void> {
     stop();
-    songPlayer.value?.dispose();
-    songPlayer.value = null;
-    dropVocals();
-    source.value = 'original';
+    player.value?.dispose();
+    player.value = null;
+    forgetStems(STEMS);
+    balanceOverride.value = null;
     loop.value = null;
     durationMs.value = 0;
     positionMs.value = 0;
@@ -88,8 +118,9 @@ export const useTransportStore = defineStore('transport', () => {
     try {
       const p = await createPlayer(audio.pcmUrl);
 
-      songPlayer.value = p;
+      player.value = p;
       durationMs.value = p.durationMs;
+      mix();
     } finally {
       loading.value = false;
     }
@@ -109,62 +140,108 @@ export const useTransportStore = defineStore('transport', () => {
     return p;
   }
 
-  function dropVocals(): void {
-    vocalsPlayer.value?.dispose();
-    vocalsPlayer.value = null;
-    vocalsUrl = '';
+  /** The open project's stems; one that changed is loaded again when the balance needs it. */
+  function setStems(next: Partial<Record<Stem, MediaRef>>): void {
+    forgetStems(STEMS.filter((stem) => next[stem] !== stems.value[stem]));
+    stems.value = { ...next };
+    mix();
+  }
+
+  /** Takes `which` out of the player, and forgets loading them. */
+  function forgetStems(which: readonly Stem[]): void {
+    if (which.length === 0) return;
+
+    const states = { ...stemStates.value };
+    const audio = { ...stemAudio.value };
+
+    for (const stem of which) {
+      if (stemJobs.has(stem)) player.value?.unload(stem);
+
+      stemJobs.delete(stem);
+      delete states[stem];
+      delete audio[stem];
+    }
+
+    stemStates.value = states;
+    stemAudio.value = audio;
+  }
+
+  /** Sets the gains for the balance heard, and loads the stem the balance wants if it isn't yet. */
+  function mix(): void {
+    const stem = stemAt(targetBalance.value);
+
+    if (stem) void loadStem(stem);
+
+    player.value?.setGains(gainsAt(heardBalance.value));
   }
 
   /**
-   * Switches what is heard, carrying on from the same moment. `vocals` is the decoded stem, loaded into
-   * its own player the first time (and again when the stem changed).
+   * Decodes `stem` (or finds it in the project's cache) and loads it into the player, once per player and
+   * stem; it comes in at its gain from where playback is. A failure shows, and the song plays on instead.
    */
-  async function listenTo(next: AudioSource, vocals: LoadedAudio | null = null): Promise<void> {
-    const request = ++switches;
-    const song = songPlayer.value;
+  function loadStem(stem: Stem): Promise<void> {
+    const media = stems.value[stem];
+    const p = player.value;
 
-    if (next === 'vocals') {
-      if (!vocals || !song) return;
+    if (!media || !p) return Promise.resolve();
 
-      if (vocalsUrl !== vocals.pcmUrl) {
-        if (source.value === 'vocals') await switchTo('original');
+    const known = stemJobs.get(stem);
 
-        dropVocals();
-        loadingVocals.value = true;
+    if (known?.media === media) return known.job;
 
-        try {
-          const p = await createPlayer(vocals.pcmUrl);
+    // Another song was loaded meanwhile, or the stem changed: this job's PCM belongs to it no more.
+    const current = () => player.value === p && stemJobs.get(stem)?.media === media;
+    const setState = (state: StemState) => (stemStates.value = { ...stemStates.value, [stem]: state });
+    const job = (async () => {
+      setState('loading');
 
-          // Another song was loaded meanwhile: this stem belongs to it no more.
-          if (songPlayer.value !== song) {
-            p.dispose();
+      try {
+        const loaded = await useAudioStore().loadStem(media);
+        const pcm = await fetchPcm(loaded.pcmUrl);
 
-            return;
-          }
+        if (!current()) return;
 
-          vocalsPlayer.value = p;
-          vocalsUrl = vocals.pcmUrl;
-        } finally {
-          loadingVocals.value = false;
-        }
+        await p.load(pcm, stem);
+
+        if (!current()) return;
+
+        stemAudio.value = { ...stemAudio.value, [stem]: loaded };
+        setState('ready');
+      } catch (e) {
+        if (!current()) return;
+
+        setState('failed');
+        error.value = `The ${stem === 'vocals' ? 'vocal stem' : 'instrumental'} can't be played: ${errorText(e)}`;
       }
-    }
 
-    if (request === switches) await switchTo(next);
+      mix();
+    })();
+
+    stemJobs.set(stem, { media, job });
+
+    return job;
   }
 
-  /** Hands playback to the other player at the same moment. */
-  async function switchTo(next: AudioSource): Promise<void> {
-    if (next === source.value || (next === 'vocals' && !vocalsPlayer.value)) return;
+  /**
+   * What the fine-tune view listens to: the vocal stem alone, or the song as it is, until it lets go
+   * (null) and the editor's balance comes back. Resolves once the stem is in the player, or failed to load.
+   */
+  async function listenTo(next: AudioSource | null): Promise<void> {
+    balanceOverride.value = next === null ? null : next === 'vocals' ? 1 : 0;
+    mix();
 
-    const wasPlaying = playing.value;
+    if (next === 'vocals') await loadStem('vocals');
+  }
 
-    if (wasPlaying) pause();
-
-    source.value = next;
-    player.value?.seek(positionMs.value);
-
-    if (wasPlaying) await play(positionMs.value);
+  /** Sets the editor's balance between the stems (−1 to 1), saved a moment after the last change. */
+  function setBalance(b: number): void {
+    balance.value = Math.min(1, Math.max(-1, b)) + 0;
+    mix();
+    clearTimeout(saveBalanceTimer);
+    saveBalanceTimer = window.setTimeout(
+      () => void window.lyra.settings.update({ balance: balance.value }),
+      300,
+    );
   }
 
   /** Audible song position right now (ms). */
@@ -245,25 +322,19 @@ export const useTransportStore = defineStore('transport', () => {
 
   function setRate(r: number): void {
     rate.value = r;
-
-    for (const p of players()) p.setRate(r);
+    player.value?.setRate(r);
   }
 
   /** Plays `range` over and over from when playback reaches it; null plays on. */
   function setLoop(range: Loop | null): void {
     loop.value = range && range.toMs > range.fromMs ? { ...range } : null;
-
-    for (const p of players()) p.setLoop(loop.value);
-  }
-
-  function players(): Player[] {
-    return [songPlayer.value, vocalsPlayer.value].filter((p) => p !== null);
+    player.value?.setLoop(loop.value);
   }
 
   async function updateSettings(patch: Partial<AppSettings>): Promise<void> {
     settings.value = await window.lyra.settings.update(patch);
 
-    if (patch.stretchEngine) for (const p of players()) p.setEngine(patch.stretchEngine);
+    if (patch.stretchEngine) player.value?.setEngine(patch.stretchEngine);
   }
 
   /** Sets the volume (0–1) and unmutes, as moving a volume slider does. */
@@ -305,8 +376,12 @@ export const useTransportStore = defineStore('transport', () => {
   return {
     player,
     source,
+    stems: hasStems,
+    stemStates,
+    stemAudio,
+    balance,
+    heardBalance,
     loading,
-    loadingVocals,
     playing,
     rate,
     durationMs,
@@ -318,7 +393,9 @@ export const useTransportStore = defineStore('transport', () => {
     error,
     init,
     load,
+    setStems,
     listenTo,
+    setBalance,
     nowMs,
     eventMs,
     play,

@@ -21,7 +21,8 @@ and its lyrics as text.
 
 Stems help, but you don't need them:
 
-- A **vocal stem**, the singing on its own, makes automatic timing much more accurate.
+- A **vocal stem**, the singing on its own, makes automatic timing much more accurate, and lets you turn
+  the singer up while you time.
 - An **instrumental stem**, the music without the singing, is what a karaoke video usually plays.
 
 Lyra Studio doesn't make stems itself. [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui)
@@ -100,6 +101,11 @@ Tap timing is the classic way: play the song and press a key as each syllable st
 4. Press **Escape** or **Space** to stop. To start over at a syllable, click it while tapping.
 
 Slow the song down for fast passages: **0.25×, 0.5× or 0.75×** under the preview keep its pitch.
+
+With stems, the **vocal balance** (the microphone next to the volume) changes what you hear. Slide it
+toward **Vocals** to turn the music down and hear the singer clearly, or toward **Instrumental** to take
+the singing out and hear what the video will sound like. The middle is the song as it is; double-click the
+slider to go back there. It goes as far as the stems you added and is remembered on your computer.
 
 **Tap calibration** (the stopwatch next to the speeds) measures how late your taps land: you hear clicks
 and tap along, and every tap is then shifted by that amount. Use the headphones or speakers you time
