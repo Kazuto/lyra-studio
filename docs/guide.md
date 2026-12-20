@@ -21,7 +21,8 @@ and its lyrics as text.
 
 Stems help, but you don't need them:
 
-- A **vocal stem**, the singing on its own, makes automatic timing much more accurate.
+- A **vocal stem**, the singing on its own, makes automatic timing much more accurate, and lets you turn
+  the singer up while you time.
 - An **instrumental stem**, the music without the singing, is what a karaoke video usually plays.
 
 Lyra Studio doesn't make stems itself. [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui)
@@ -86,7 +87,8 @@ Syllables it is unsure of are **flagged for review**: an amber mark in the lyric
 flagged** in the panel on the right jumps to the next one.
 
 In the editor you can time selected lines again at any point: select them and click **Auto-time
-lines…**. Only the selected lines change.
+lines…**, or right-click them and choose **Auto-time line**, which starts right away with the vocal stem
+and the model you used last. Only the selected lines change.
 
 ## Tap timing
 
@@ -99,6 +101,11 @@ Tap timing is the classic way: play the song and press a key as each syllable st
 4. Press **Escape** or **Space** to stop. To start over at a syllable, click it while tapping.
 
 Slow the song down for fast passages: **0.25×, 0.5× or 0.75×** under the preview keep its pitch.
+
+With stems, the **vocal balance** (the microphone next to the volume) changes what you hear. Slide it
+toward **Vocals** to turn the music down and hear the singer clearly, or toward **Instrumental** to take
+the singing out and hear what the video will sound like. The middle is the song as it is; double-click the
+slider to go back there. It goes as far as the stems you added and is remembered on your computer.
 
 **Tap calibration** (the stopwatch next to the speeds) measures how late your taps land: you hear clicks
 and tap along, and every tap is then shifted by that amount. Use the headphones or speakers you time
@@ -116,13 +123,27 @@ The **timeline** shows the waveform and every timed syllable. Ctrl+wheel zooms i
 - **Click** selects a syllable, **double-click** its word, **triple-click** its line, and **Shift+click**
   a range. **Delete** clears the timing of what is selected.
 - **Space** plays and pauses from the playhead.
+- **Right-click** a syllable, in the lyrics list or on the timeline, for a menu of what you can do with
+  it, or with the selection it is part of.
+
+To get a syllable exactly right, select it and press **F** (or click **Fine-tune timing…**). The
+**Syllable timing** window shows its line and plays it over and over, slowed down, from a second before
+to a second after. It plays the vocal stem if you added one, so you hear the voice alone.
+
+- Drag the **Start** and **End** handles, or use **←/→** for the start and **Shift+←/→** for the end
+  (10 ms a press). The ± buttons move 10 ms, or 1 ms with Shift. You can also type a time.
+- A syllable touching its neighbour moves it along; hold **Alt** to move only this one.
+- **↑/↓** go to the previous or next syllable. **Apply** keeps the changes as one undo step; **Cancel**
+  takes them all back.
+- Pre-roll, post-roll, loop speed and what you listen to are remembered.
 
 With several singers, each has a **lane**: drag syllables into another singer's lane to give them to that
 singer, for example a word sung by both. **Backing vocals** have their own lane and are timed on their
 own, as they are sung over the lead.
 
 The **Screen** lane shows when each page is on screen. Drag the ends of a page to show it earlier or
-clear it later. To start a new page at a line, select it and click **New page from this line**.
+clear it later. To start a new page at a line, select it and click **New page from this line**. With
+singers apart, each singer's box has its own row.
 
 ## Style
 
@@ -137,7 +158,14 @@ The **Style** tab (or the **2** key) changes how the video looks. The preview sh
   above lines** shows who sings.
 - **Wipe:** by syllable, word or line, with an optional soft edge.
 - **Layout:** 1 to 4 lines on screen, **Rolling** (a line at a time) or **By page**, at the top, center or
-  bottom.
+  bottom, lined up **Left**, **Center** or **Right**. With several singers, **Singers: Apart** gives each
+  singer a box of their own, one under the other in the order of their lanes. Each box shows its singer's
+  next lines while another singer is still singing, which suits duets where the singers take turns.
+- **Singer boxes:** with **Apart**, each singer has a row under Layout. Its button opens their box: a font,
+  size and alignment of their own (backing lines keep the style's). Drag a box in the preview to put it
+  anywhere: it snaps to the middle and the margins and to the other boxes, and **Shift** moves it freely.
+  Or click it and use the arrow keys (**Shift** for single pixels). A double-click puts it back with the
+  others. A box that covers another singer's lines turns red: its badge lists when, with **Go there**.
 - **Background:** a color, a picture, a looping video, or a **Generated** pattern that lights up in the
   singers' colors as lines are sung. **Dim** darkens it so the lyrics stay readable.
 - **Between lines:** a **title card** before the singing starts and **countdown dots** before the first

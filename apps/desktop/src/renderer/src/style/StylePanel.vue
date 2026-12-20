@@ -10,11 +10,12 @@ import {
   removeSinger,
   renameSinger,
   setSingerColors,
+  type LineAlign,
   type Singer,
   type Style,
   type WipeColors,
 } from '@lyra/core';
-import { BUNDLED_FONTS, bundledFont, cssFamily, singerColors } from '@lyra/render';
+import { bundledFont, singerColors } from '@lyra/render';
 import ColorSwatch from '../components/ColorSwatch.vue';
 import RangeField from '../components/RangeField.vue';
 import SegmentedControl from '../components/SegmentedControl.vue';
@@ -36,7 +37,9 @@ import { installedFontFamilies } from '../render/fonts';
 import { usePresetsStore } from '../stores/presets';
 import { useProjectStore } from '../stores/project';
 import { useUiStore } from '../stores/ui';
+import FontSelect from './FontSelect.vue';
 import SavePresetDialog from './SavePresetDialog.vue';
+import SingerBox from './SingerBox.vue';
 import { useStyleEdit } from './style-edit';
 
 const project = useProjectStore();
@@ -78,12 +81,6 @@ const presetTag = computed(() =>
   preset.value ? `Preset · ${preset.value.preset.name}${edited.value ? ' · edited' : ''}` : 'Custom',
 );
 
-/** The project's font when it is neither bundled nor among the installed ones listed. */
-const otherFont = computed(() => {
-  const { family } = style.value.font;
-
-  return bundledFont(family) || installed.value?.includes(family) ? null : family;
-});
 const weights = computed(() => {
   const [lightest, heaviest] = bundledFont(style.value.font.family)?.weights ?? [100, 900];
 
@@ -96,6 +93,11 @@ const position = computed({
   get: () => style.value.position,
   set: (position: Style['position']) => edit.set({ position }),
 });
+/** Centered is the alignment left out, so a style set back to it still matches its preset. */
+const align = computed({
+  get: () => style.value.align ?? 'center',
+  set: (align: LineAlign) => edit.set({ align: align === 'center' ? undefined : align }),
+});
 const linesPerPage = computed({
   get: () => doc.value.paging.linesPerPage,
   set: (linesPerPage: 1 | 2 | 3 | 4) => edit.paging({ linesPerPage }),
@@ -103,6 +105,11 @@ const linesPerPage = computed({
 const mode = computed({
   get: () => doc.value.paging.mode,
   set: (mode: 'pageSwap' | 'rolling') => edit.paging({ mode }),
+});
+/** Each singer's lines in a box of their own, or all together. */
+const singers = computed({
+  get: () => doc.value.paging.singers ?? 'together',
+  set: (singers: 'together' | 'apart') => edit.paging({ singers }),
 });
 
 onMounted(async () => {
@@ -198,29 +205,7 @@ const ICON_BUTTON = 'text-muted-foreground';
       <div class="section-label">Text</div>
       <div class="flex flex-col gap-2">
         <Label for="style-font">Font</Label>
-        <Select :model-value="style.font.family" @update:model-value="(family) => setFamily(String(family))">
-          <SelectTrigger id="style-font" class="w-full"><SelectValue /></SelectTrigger>
-          <SelectContent class="max-h-80">
-            <SelectGroup>
-              <SelectLabel>Bundled</SelectLabel>
-              <SelectItem
-                v-for="f in BUNDLED_FONTS"
-                :key="f.family"
-                :value="f.family"
-                :style="{ fontFamily: cssFamily(f.family) }"
-              >
-                {{ f.name }}
-              </SelectItem>
-            </SelectGroup>
-            <SelectGroup v-if="installed && installed.length > 0">
-              <SelectLabel>Installed</SelectLabel>
-              <SelectItem v-for="family in installed" :key="family" :value="family">{{ family }}</SelectItem>
-            </SelectGroup>
-            <SelectItem v-if="otherFont" :value="otherFont">
-              {{ otherFont }}{{ installed ? ' (not installed)' : '' }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
+        <FontSelect id="style-font" :model-value="style.font.family" :installed="installed" @update:model-value="setFamily" />
       </div>
       <div class="flex flex-col gap-2">
         <Label for="style-weight">Weight</Label>
@@ -366,6 +351,33 @@ const ICON_BUTTON = 'text-muted-foreground';
             { value: 'bottom', label: 'Bottom' },
           ]"
         />
+        <span>Align</span>
+        <SegmentedControl
+          v-model="align"
+          label="Align"
+          :options="[
+            { value: 'left', label: 'Left' },
+            { value: 'center', label: 'Center' },
+            { value: 'right', label: 'Right' },
+          ]"
+        />
+        <template v-if="doc.singers.length > 1">
+          <span>Singers</span>
+          <SegmentedControl
+            v-model="singers"
+            label="Singers"
+            :options="[
+              { value: 'together', label: 'Together' },
+              { value: 'apart', label: 'Apart' },
+            ]"
+          />
+          <template v-if="singers === 'apart'">
+            <span></span>
+            <div class="flex w-full flex-col gap-0.5 justify-self-stretch">
+              <SingerBox v-for="singer in doc.singers" :key="singer.id" :singer="singer" :installed="installed" />
+            </div>
+          </template>
+        </template>
       </div>
       <RangeField
         label="Line spacing"

@@ -4,20 +4,23 @@ import {
   History,
   setBackground,
   setPagingSettings,
+  setSingerBox,
   setStyle,
   type Background,
   type PagingSettings,
+  type SingerBoxPatch,
   type StylePatch,
 } from '@lyra/core';
 import { AUDIO_SAMPLE_RATE } from '../../shared/audio-format';
 import { clickTimesMs, renderClickTrack } from './audio/calibration';
 import { AudioEngine } from './audio/engine';
-import type { StretchEngine } from './audio/player-protocol';
+import type { Gains, StretchEngine } from './audio/player-protocol';
+import { SongClock } from './audio/song-clock';
 import { drawExportFrame, generatedLayer, renderFrames } from './export/render-frames';
 import { installedFontFamilies, loadProjectFonts } from './render/fonts';
 import { layoutFor } from './render/overlay';
 import { useProjectStore } from './stores/project';
-import { audioEngine, useTransportStore } from './stores/transport';
+import { audioEngine, useTransportStore, type Loop } from './stores/transport';
 import { resetTimelineStats, timelineStats } from './timeline/stats';
 
 export interface StretchCheck {
@@ -27,26 +30,46 @@ export interface StretchCheck {
   realtimeFactor: number;
 }
 
+interface HeardClicks {
+  /** For each click in the output: when it was heard (output ms) and the song time the player's clock says. */
+  clicks: { atMs: number; songMs: number }[];
+  realtimeFactor: number;
+}
+
 /**
- * Plays the calibration click track through the player worklet in an OfflineAudioContext at
- * `rate`, finds each click in the output, and asks the player's clock which song time that output
- * moment corresponds to. Measures the stretcher alignment end to end.
+ * Plays the calibration click track through the player worklet in an OfflineAudioContext at `rate`,
+ * from `fromMs` for `seconds` of output (to the track's end by default), and finds each click in the
+ * output.
  */
-async function stretchCheck(rate: number, engine: StretchEngine): Promise<StretchCheck> {
+async function heardClicks(
+  rate: number,
+  engine: StretchEngine,
+  opts: { fromMs?: number; seconds?: number; loop?: Loop } = {},
+): Promise<HeardClicks> {
   const sr = AUDIO_SAMPLE_RATE;
   const track = renderClickTrack(sr);
-  const seconds = track.left.length / sr / rate;
+  const fromMs = opts.fromMs ?? 0;
+  const seconds = opts.seconds ?? (track.left.length / sr - fromMs / 1000) / rate;
   const ctx = new OfflineAudioContext({
     numberOfChannels: 2,
     length: Math.ceil(seconds * sr),
     sampleRate: sr,
   });
   const player = (await AudioEngine.create(ctx)).createPlayer(engine);
+  // The player's clock keeps the last two seconds of reports; this one keeps the whole render.
+  const clock = new SongClock(sr, Infinity);
+  const push = player.clock.push.bind(player.clock);
+
+  player.clock.push = (report) => {
+    clock.push(report);
+    push(report);
+  };
 
   await player.ready;
   await player.load(track);
   player.setRate(rate);
-  await player.play(0);
+  player.setLoop(opts.loop ?? null);
+  await player.play(fromMs);
 
   const started = performance.now();
   const output = await ctx.startRendering();
@@ -55,26 +78,92 @@ async function stretchCheck(rate: number, engine: StretchEngine): Promise<Stretc
   await new Promise((r) => setTimeout(r, 100)); // let the last clock reports arrive
 
   const out = output.getChannelData(0);
-  const clicks = clickTimesMs();
-  const errorsMs: number[] = [];
+  const clicks: HeardClicks['clicks'] = [];
   let last = -Infinity;
 
   for (let i = 0; i < out.length; i++) {
     if (Math.abs(out[i]!) < 0.05 || i - last < sr * 0.2) continue;
 
     last = i;
-    const songMs = player.clock.songMsAt(i / sr);
+    const songMs = clock.songMsAt(i / sr);
 
-    if (songMs === null) continue;
-
-    const nearest = clicks.reduce((a, b) => (Math.abs(b - songMs) < Math.abs(a - songMs) ? b : a));
-
-    errorsMs.push(Math.round((songMs - nearest) * 10) / 10);
+    if (songMs !== null) clicks.push({ atMs: (i / sr) * 1000, songMs });
   }
 
   player.dispose();
 
+  return { clicks, realtimeFactor };
+}
+
+/**
+ * The click track played through the player at `rate`: which song time the player's clock gives each
+ * click in the output. Measures the stretcher alignment end to end.
+ */
+async function stretchCheck(rate: number, engine: StretchEngine): Promise<StretchCheck> {
+  const { clicks, realtimeFactor } = await heardClicks(rate, engine);
+  const times = clickTimesMs();
+  const errorsMs = clicks.map(({ songMs }) => {
+    const nearest = times.reduce((a, b) => (Math.abs(b - songMs) < Math.abs(a - songMs) ? b : a));
+
+    return Math.round((songMs - nearest) * 10) / 10;
+  });
+
   return { errorsMs, realtimeFactor };
+}
+
+/** The click track played `times` times round a loop from `loop.fromMs`, at `rate`. */
+async function loopCheck(
+  rate: number,
+  engine: StretchEngine,
+  loop: Loop,
+  times: number,
+): Promise<HeardClicks['clicks']> {
+  const seconds = ((loop.toMs - loop.fromMs) * times) / 1000 / rate;
+  const { clicks } = await heardClicks(rate, engine, { fromMs: loop.fromMs, seconds, loop });
+
+  return clicks.map(({ atMs, songMs }) => ({
+    atMs: Math.round(atMs * 10) / 10,
+    songMs: Math.round(songMs * 10) / 10,
+  }));
+}
+
+/**
+ * Plays a song and its two stems, each a constant (0.5, 0.25 and 0.125), through the player worklet at
+ * `gains` in an OfflineAudioContext, and returns the output once the gains have glided there.
+ */
+async function mixCheck(gains: Gains): Promise<number> {
+  const sr = AUDIO_SAMPLE_RATE;
+  const frames = sr / 4;
+  const ctx = new OfflineAudioContext({ numberOfChannels: 2, length: frames, sampleRate: sr });
+  const player = (await AudioEngine.create(ctx)).createPlayer('finer');
+  const track = (value: number) => ({
+    left: new Float32Array(frames).fill(value),
+    right: new Float32Array(frames).fill(value),
+  });
+
+  await player.ready;
+  await player.load(track(0.5));
+  await player.load(track(0.25), 'instrumental');
+  await player.load(track(0.125), 'vocals');
+  player.setGains(gains);
+  await player.play(0);
+
+  const output = await ctx.startRendering();
+
+  player.dispose();
+
+  return output.getChannelData(0)[frames - 1]!;
+}
+
+/** The gains the editor's player was set to last, where its stems are, and the editor's balance. */
+function mixState() {
+  const transport = useTransportStore();
+
+  return {
+    gains: transport.player?.gains ?? null,
+    stems: { ...transport.stemStates },
+    balance: transport.balance,
+  };
 }
 
 /** Snapshot of the realtime audio path, for diagnosing playback in e2e runs. */
@@ -116,10 +205,12 @@ async function renderBench(
   return { frames, drawn, fps: frames / ((performance.now() - started) / 1000) };
 }
 
-/** Style, paging and background changes to render the open project with, without changing it. */
+/** Style, paging, singer box and background changes to render the open project with, without changing it. */
 export interface StillsVariant {
   style?: StylePatch;
   paging?: Partial<PagingSettings>;
+  /** For the project's singers in order. */
+  singers?: SingerBoxPatch[];
   background?: Background;
 }
 
@@ -138,6 +229,8 @@ async function renderStills(
   if (variant.style) history.execute(setStyle(variant.style));
 
   if (variant.paging) history.execute(setPagingSettings(variant.paging));
+
+  variant.singers?.forEach((patch, i) => history.execute(setSingerBox(history.doc.singers[i]!.id, patch)));
 
   if (variant.background) history.execute(setBackground(variant.background));
 
@@ -181,6 +274,9 @@ export function installTestHooks(): void {
   Object.assign(window, {
     __lyraTest: {
       stretchCheck,
+      loopCheck,
+      mixCheck,
+      mixState,
       audioState,
       outputGain: async () => (await audioEngine()).gain,
       timelineStats: () => ({ ...timelineStats }),

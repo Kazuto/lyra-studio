@@ -47,6 +47,46 @@ describe('SongClock', () => {
     expect(c.songMsAt(2.9)).toBeCloseTo(900);
   });
 
+  test('what a play starts is heard from its first report on, after an output latency', async () => {
+    const c = new SongClock(SR);
+
+    let take = () => {};
+
+    c.push({ contextTime: 1, songFrame: 24_000, rate: 1, playing: false }); // paused at 500 ms
+    const played = c.awaitPlay(new Promise<void>((resolve) => (take = resolve)));
+
+    expect(c.heardMsAt(1.05)).toBeNull(); // on its way to the worklet
+    c.push({ contextTime: 1.1, songFrame: 24_000, rate: 1, playing: false });
+    take();
+    await played;
+    c.push({ contextTime: 1.2, songFrame: 96_000, rate: 1, playing: true }); // plays from 2 s
+
+    // Still the paused song in the speakers: songMsAt says so, heardMsAt waits.
+    expect(c.songMsAt(1.15)).toBeCloseTo(500);
+    expect(c.heardMsAt(1.15)).toBeNull();
+    expect(c.heardMsAt(1.3)).toBeCloseTo(2100);
+  });
+
+  test('a play overtaken by another is heard from where the last one starts', async () => {
+    const c = new SongClock(SR);
+    const takers: (() => void)[] = [];
+    const play = () => c.awaitPlay(new Promise<void>((resolve) => takers.push(resolve)));
+
+    c.push({ contextTime: 1, songFrame: 0, rate: 1, playing: false });
+    const first = play();
+    const second = play();
+
+    takers[0]!();
+    await first;
+    c.push({ contextTime: 1.1, songFrame: 48_000, rate: 1, playing: true }); // the first play's stream
+    expect(c.heardMsAt(1.15)).toBeNull();
+    takers[1]!();
+    await second;
+    c.push({ contextTime: 1.2, songFrame: 96_000, rate: 1, playing: true });
+    expect(c.heardMsAt(1.15)).toBeNull();
+    expect(c.heardMsAt(1.25)).toBeCloseTo(2050);
+  });
+
   test('history is bounded, and a context restart drops stale reports', () => {
     const c = new SongClock(SR);
 

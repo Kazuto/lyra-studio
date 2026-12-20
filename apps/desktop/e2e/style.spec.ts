@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { choose, launch, retimeAndReopen, setSlider, setupProject, tempDir } from './app';
 
@@ -69,9 +69,16 @@ test('presets, singer colors and own presets on the Style tab', async () => {
   await choose(page, preset, 'Mira Night');
   await expect(page.getByRole('radio', { name: 'Word' })).toBeChecked();
 
+  // With two singers, each can get a box of their own: saved with the project, not the preset.
+  await page.getByRole('radio', { name: 'Apart' }).check();
+  await expect(tag).toHaveText('Preset · Mira Night');
+  await expect(page.locator('.save-state')).toHaveText('Saved', { timeout: 5000 });
+  expect(JSON.parse(await readFile(join(folder, 'project.json'), 'utf8')).paging.singers).toBe('apart');
+
   // Own presets stay with the app, and can be deleted.
   ({ app, page } = await retimeAndReopen({ app, page, projects: '' }, folder, 300, env));
   await page.getByRole('tab', { name: 'Style' }).click();
+  await expect(page.getByRole('radio', { name: 'Apart' })).toBeChecked();
   await expect(page.getByTestId('preset-tag')).toHaveText('Preset · Mira Night');
   await page.getByRole('button', { name: 'Delete this preset' }).click();
   await expect(page.getByTestId('preset-tag')).toHaveText('Custom');

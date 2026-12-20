@@ -162,5 +162,18 @@ export const useTappingStore = defineStore('tapping', () => {
     if (ids.length > 0) project.execute(clearTiming(ids));
   }
 
-  return { selectedId, selectedIds, session, active, currentId, select, selectAround, start, stop, key, clearSelected };
+  return {
+    selectedRange,
+    selectedId,
+    selectedIds,
+    session,
+    active,
+    currentId,
+    select,
+    selectAround,
+    start,
+    stop,
+    key,
+    clearSelected,
+  };
 });
